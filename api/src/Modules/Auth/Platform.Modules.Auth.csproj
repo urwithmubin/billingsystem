@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Platform.SharedKernel\Platform.SharedKernel.csproj" />
+    <ProjectReference Include="..\Core\Platform.Modules.Core.csproj" />
+  </ItemGroup>
+</Project>

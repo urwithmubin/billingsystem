@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: billing
+          POSTGRES_PASSWORD: billing
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U billing"
+          --health-interval 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      - name: Create a non-superuser test role (superusers bypass row-level security)
+        run: psql -h localhost -U billing -d postgres -c "CREATE ROLE app_test LOGIN PASSWORD 'app_test' CREATEDB;"
+        env:
+          PGPASSWORD: billing
+      - name: Test (includes tenant isolation tests against PostgreSQL)
+        run: dotnet test --no-build -c Release
+        env:
+          TEST_DATABASE_URL: Host=localhost;Port=5432;Database=postgres;Username=app_test;Password=app_test
+      - name: Check migrations match the model
+        run: dotnet tool restore && dotnet ef migrations has-pending-model-changes -p src/Platform.Api -s src/Platform.Api
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
