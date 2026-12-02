@@ -80,8 +80,13 @@ public static partial class NumberPattern
         }
     }
 
-    /// <summary>Renders every token except {SEQ}; the result is the sequence scope.</summary>
-    public static string RenderScope(string pattern, NumberingContext c) => pattern
+    /// <summary>
+    /// Renders every token except {SEQ}; the result is the sequence scope. A token with no value (no branch on the
+    /// document) is dropped with its separator, so INV/{FY}/{BRANCH}/{SEQ} gives INV/2026-27/00001, not INV/2026-27//00001.
+    /// </summary>
+    public static string RenderScope(string pattern, NumberingContext c) => System.Text.RegularExpressions.Regex.Replace(Substitute(pattern, c), "([/\\-_.])\\1+", "$1");
+
+    private static string Substitute(string pattern, NumberingContext c) => pattern
         .Replace("{FY}", c.FinancialYearCode ?? c.Date.Year.ToString())
         .Replace("{COMPANY}", c.CompanyCode ?? "")
         .Replace("{BRANCH}", c.BranchCode ?? "")

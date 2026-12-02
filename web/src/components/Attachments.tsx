@@ -23,7 +23,7 @@ export function Attachments({ entityType, entityId, canEdit }: { entityType: str
       await work()
       await queryClient.invalidateQueries({ queryKey: key })
     } catch (e) {
-      setError(e instanceof ApiError ? Object.values(e.problem.errors ?? {}).flat().join(' ') || e.problem.title : 'Something went wrong.')
+      setError(e instanceof ApiError ? Object.values(e.problem.errors ?? {}).flat().join(' ') || e.problem.title || 'Something went wrong.' : 'Something went wrong.')
     } finally {
       setBusy(false)
     }

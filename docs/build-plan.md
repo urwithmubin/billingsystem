@@ -25,7 +25,7 @@ at the end of milestone 3.
 | Sprint | Builds | Status |
 | --- | --- | --- |
 | 4. Store | Stores and locations; opening, receipt (GRN), issue to project, transfer, returns, adjustment and physical count; moving-average valuation; immutable stock ledger; stock on hand, low stock, project consumption | Done |
-| 5. Sales | Customer POs and work orders; invoices with stored tax lines; receipts with allocation; approval workflow; attachments | Next |
+| 5. Sales | Customer POs and work orders; invoices with stored tax lines; receipts with allocation; approval workflow; attachments | Done |
 
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.

@@ -167,7 +167,7 @@ function Editor({ doc, newType }: { doc: StockDocument | null; newType: number }
 
       <Card title="Lines">
         {lineErrors.length > 0 && <div className="mb-4"><Alert>{lineErrors.map(([k, v]) => `${k.replace(/^lines\[(\d+)\]\.?/i, (_, n) => `Line ${Number(n) + 1} `)}: ${v.join(' ')}`).join(' · ')}</Alert></div>}
-        <fieldset disabled={!editable} className="-mx-5 overflow-x-auto">
+        <fieldset disabled={!editable} className="-mx-5 min-w-0 overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
               <tr>
