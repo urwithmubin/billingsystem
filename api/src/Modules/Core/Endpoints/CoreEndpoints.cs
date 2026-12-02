@@ -7,6 +7,7 @@ using Platform.Modules.Core.Domain;
 using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Http;
 using Platform.SharedKernel.Persistence;
+using Platform.SharedKernel.Security;
 
 namespace Platform.Modules.Core.Endpoints;
 
@@ -16,18 +17,19 @@ internal static class CoreEndpoints
     {
         api.MapGet("/currencies", ListCurrencies).WithTags("Currencies");
 
+        const string view = Permissions.Setup.CompaniesView, manage = Permissions.Setup.CompaniesManage;
         var companies = api.MapGroup("/companies").WithTags("Companies");
-        companies.MapGet("/", ListCompanies);
-        companies.MapGet("/{id:guid}", GetCompany).WithName("GetCompany");
-        companies.MapPost("/", CreateCompany);
-        companies.MapPut("/{id:guid}", UpdateCompany);
+        companies.MapGet("/", ListCompanies).RequirePermission(view, manage);
+        companies.MapGet("/{id:guid}", GetCompany).WithName("GetCompany").RequirePermission(view, manage);
+        companies.MapPost("/", CreateCompany).RequirePermission(manage);
+        companies.MapPut("/{id:guid}", UpdateCompany).RequirePermission(manage);
 
-        companies.MapGet("/{companyId:guid}/branches", ListBranches).WithTags("Branches");
-        companies.MapPost("/{companyId:guid}/branches", CreateBranch).WithTags("Branches");
-        api.MapPut("/branches/{id:guid}", UpdateBranch).WithTags("Branches");
+        companies.MapGet("/{companyId:guid}/branches", ListBranches).WithTags("Branches").RequirePermission(view, manage);
+        companies.MapPost("/{companyId:guid}/branches", CreateBranch).WithTags("Branches").RequirePermission(manage);
+        api.MapPut("/branches/{id:guid}", UpdateBranch).WithTags("Branches").RequirePermission(manage);
 
-        companies.MapGet("/{companyId:guid}/financial-years", ListFinancialYears).WithTags("Financial years");
-        companies.MapPost("/{companyId:guid}/financial-years", CreateFinancialYear).WithTags("Financial years");
+        companies.MapGet("/{companyId:guid}/financial-years", ListFinancialYears).WithTags("Financial years").RequirePermission(view, manage);
+        companies.MapPost("/{companyId:guid}/financial-years", CreateFinancialYear).WithTags("Financial years").RequirePermission(manage);
     }
 
     private static async Task<List<CurrencyDto>> ListCurrencies(PlatformDbContext db, CancellationToken ct) =>
@@ -42,9 +44,17 @@ internal static class CoreEndpoints
             new AddressDto(c.Address.Line1, c.Address.Line2, c.Address.City, c.Address.State, c.Address.PostalCode, c.Address.Country),
             c.Email, c.Phone, c.InvoiceFooter, c.Status, c.Branches.Count, c.RowVersion));
 
-    private static async Task<PagedResult<CompanyDto>> ListCompanies([AsParameters] PageQuery page, PlatformDbContext db, CancellationToken ct)
+    /// <summary>Companies the caller may see: all of the tenant's, or only those granted to a restricted user.</summary>
+    internal static async Task<IQueryable<Company>> VisibleCompanies(PlatformDbContext db, IAccessControl access, CancellationToken ct)
     {
-        var q = db.Set<Company>().AsNoTracking();
+        var allowed = await access.AllowedCompanyIdsAsync(ct);
+        var q = db.Set<Company>().AsQueryable();
+        return allowed is null ? q : q.Where(c => allowed.Contains(c.Id));
+    }
+
+    private static async Task<PagedResult<CompanyDto>> ListCompanies([AsParameters] PageQuery page, PlatformDbContext db, IAccessControl access, CancellationToken ct)
+    {
+        var q = (await VisibleCompanies(db, access, ct)).AsNoTracking();
         if (!string.IsNullOrWhiteSpace(page.Search))
         {
             var term = $"%{page.Search.Trim()}%";
@@ -54,9 +64,9 @@ internal static class CoreEndpoints
         return await ProjectCompanies(q.OrderBy(c => c.Code)).ToPagedAsync(page, ct);
     }
 
-    private static async Task<Results<Ok<CompanyDto>, NotFound>> GetCompany(Guid id, PlatformDbContext db, CancellationToken ct)
+    private static async Task<Results<Ok<CompanyDto>, NotFound>> GetCompany(Guid id, PlatformDbContext db, IAccessControl access, CancellationToken ct)
     {
-        var dto = await ProjectCompanies(db.Set<Company>().AsNoTracking().Where(c => c.Id == id)).SingleOrDefaultAsync(ct);
+        var dto = await ProjectCompanies((await VisibleCompanies(db, access, ct)).AsNoTracking().Where(c => c.Id == id)).SingleOrDefaultAsync(ct);
         return dto is null ? TypedResults.NotFound() : TypedResults.Ok(dto);
     }
 
@@ -79,9 +89,9 @@ internal static class CoreEndpoints
     }
 
     private static async Task<Results<Ok<CompanyDto>, NotFound, ValidationProblem>> UpdateCompany(
-        Guid id, CompanyRequest request, PlatformDbContext db, CancellationToken ct)
+        Guid id, CompanyRequest request, PlatformDbContext db, IAccessControl access, CancellationToken ct)
     {
-        var company = await db.Set<Company>().SingleOrDefaultAsync(c => c.Id == id, ct);
+        var company = await (await VisibleCompanies(db, access, ct)).SingleOrDefaultAsync(c => c.Id == id, ct);
         if (company is null)
         {
             return TypedResults.NotFound();
@@ -158,9 +168,9 @@ internal static class CoreEndpoints
             new AddressDto(b.Address.Line1, b.Address.Line2, b.Address.City, b.Address.State, b.Address.PostalCode, b.Address.Country),
             b.Status, b.RowVersion));
 
-    private static async Task<Results<Ok<List<BranchDto>>, NotFound>> ListBranches(Guid companyId, PlatformDbContext db, CancellationToken ct)
+    private static async Task<Results<Ok<List<BranchDto>>, NotFound>> ListBranches(Guid companyId, PlatformDbContext db, IAccessControl access, CancellationToken ct)
     {
-        if (!await db.Set<Company>().AnyAsync(c => c.Id == companyId, ct))
+        if (!await (await VisibleCompanies(db, access, ct)).AnyAsync(c => c.Id == companyId, ct))
         {
             return TypedResults.NotFound();
         }
@@ -170,9 +180,9 @@ internal static class CoreEndpoints
     }
 
     private static async Task<Results<Created<BranchDto>, NotFound, ValidationProblem>> CreateBranch(
-        Guid companyId, BranchRequest request, PlatformDbContext db, CancellationToken ct)
+        Guid companyId, BranchRequest request, PlatformDbContext db, IAccessControl access, CancellationToken ct)
     {
-        if (!await db.Set<Company>().AnyAsync(c => c.Id == companyId, ct))
+        if (!await (await VisibleCompanies(db, access, ct)).AnyAsync(c => c.Id == companyId, ct))
         {
             return TypedResults.NotFound();
         }
@@ -193,10 +203,10 @@ internal static class CoreEndpoints
     }
 
     private static async Task<Results<Ok<BranchDto>, NotFound, ValidationProblem>> UpdateBranch(
-        Guid id, BranchRequest request, PlatformDbContext db, CancellationToken ct)
+        Guid id, BranchRequest request, PlatformDbContext db, IAccessControl access, CancellationToken ct)
     {
         var branch = await db.Set<Branch>().SingleOrDefaultAsync(b => b.Id == id, ct);
-        if (branch is null)
+        if (branch is null || !await access.CanAccessCompanyAsync(branch.CompanyId, ct))
         {
             return TypedResults.NotFound();
         }
@@ -243,9 +253,9 @@ internal static class CoreEndpoints
         return v;
     }
 
-    private static async Task<Results<Ok<List<FinancialYearDto>>, NotFound>> ListFinancialYears(Guid companyId, PlatformDbContext db, CancellationToken ct)
+    private static async Task<Results<Ok<List<FinancialYearDto>>, NotFound>> ListFinancialYears(Guid companyId, PlatformDbContext db, IAccessControl access, CancellationToken ct)
     {
-        if (!await db.Set<Company>().AnyAsync(c => c.Id == companyId, ct))
+        if (!await (await VisibleCompanies(db, access, ct)).AnyAsync(c => c.Id == companyId, ct))
         {
             return TypedResults.NotFound();
         }
@@ -259,9 +269,9 @@ internal static class CoreEndpoints
     }
 
     private static async Task<Results<Created<FinancialYearDto>, NotFound, ValidationProblem>> CreateFinancialYear(
-        Guid companyId, FinancialYearRequest request, PlatformDbContext db, CancellationToken ct)
+        Guid companyId, FinancialYearRequest request, PlatformDbContext db, IAccessControl access, CancellationToken ct)
     {
-        if (!await db.Set<Company>().AnyAsync(c => c.Id == companyId, ct))
+        if (!await (await VisibleCompanies(db, access, ct)).AnyAsync(c => c.Id == companyId, ct))
         {
             return TypedResults.NotFound();
         }

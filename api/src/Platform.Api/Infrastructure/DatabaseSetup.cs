@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Platform.Modules.Auth.Domain;
 using Platform.Modules.Auth.Services;
 using Platform.Modules.Core.Domain;
 using Platform.SharedKernel.Persistence;
@@ -26,37 +25,30 @@ internal static class DatabaseSetup
 }
 
 /// <summary>Creates a DEMO tenant with one admin, a company, a branch and a financial year for local work.</summary>
-internal sealed class DevelopmentSeeder(PlatformDbContext db, PasswordService passwords, IConfiguration configuration, TimeProvider clock)
+internal sealed class DevelopmentSeeder(PlatformDbContext db, TenantProvisioner provisioner, IConfiguration configuration)
 {
     public const string TenantCode = "DEMO";
 
     public async Task SeedAsync(CancellationToken ct)
     {
-        var tenant = await db.Set<Tenant>().SingleOrDefaultAsync(t => t.Code == TenantCode, ct);
-        if (tenant is not null)
+        if (await provisioner.ExistsAsync(TenantCode, ct))
         {
             return;
         }
 
-        tenant = new Tenant { Code = TenantCode, Name = "Demo Services Pvt Ltd", CreatedAt = clock.GetUtcNow() };
-        db.Add(tenant);
-        await db.SaveChangesAsync(ct);
+        // Note: a local database created before roles and numbering existed has neither for DEMO.
+        // Drop the local database to re-seed (see README).
+
+        var tenant = await provisioner.ProvisionAsync(
+            TenantCode,
+            "Demo Services Pvt Ltd",
+            configuration["Seed:AdminEmail"] ?? "admin@demo.local",
+            "Demo Admin",
+            configuration["Seed:AdminPassword"] ?? throw new InvalidOperationException("Seed:AdminPassword is required when Database:SeedDemoData is on."),
+            ct);
 
         using var scope = TenantScope.Begin(tenant.Id);
         var inr = await db.Set<Currency>().SingleAsync(c => c.Code == "INR", ct);
-
-        var email = configuration["Seed:AdminEmail"] ?? "admin@demo.local";
-        var admin = new User
-        {
-            Email = email,
-            NormalizedEmail = email.ToLowerInvariant(),
-            DisplayName = "Demo Admin",
-            IsTenantAdmin = true,
-        };
-        admin.PasswordHash = passwords.Hash(admin, configuration["Seed:AdminPassword"]
-            ?? throw new InvalidOperationException("Seed:AdminPassword is required when Database:SeedDemoData is on."));
-        db.Add(admin);
-
         var company = new Company
         {
             Code = "DEMO",

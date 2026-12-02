@@ -1,0 +1,143 @@
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Platform.SharedKernel.Domain;
+using Platform.SharedKernel.Numbering;
+using Platform.SharedKernel.Persistence;
+using Platform.SharedKernel.Tenancy;
+
+namespace Platform.Modules.Core.Numbering;
+
+/// <summary>
+/// Pattern for one document type, optionally specific to a company. Tokens: {FY} {COMPANY} {BRANCH} {PROJECT}
+/// {CUSTOMER} {YYYY} {YY} {MM} {SEQ}. The sequence restarts whenever the text around {SEQ} changes, so
+/// INV/{FY}/{BRANCH}/{SEQ} counts separately per financial year and branch.
+/// </summary>
+public sealed class NumberingRule : TenantEntity
+{
+    public required string DocumentType { get; set; }
+    public required string Name { get; set; }
+    public Guid? CompanyId { get; set; }
+    public required string Pattern { get; set; }
+    public int MinDigits { get; set; } = 5;
+}
+
+/// <summary>Last number issued per rule and scope (the pattern rendered without {SEQ}).</summary>
+public sealed class NumberingSequence : TenantEntity
+{
+    public Guid RuleId { get; set; }
+    public required string ScopeKey { get; set; }
+    public long LastValue { get; set; }
+}
+
+public static class NumberingDefaults
+{
+    public static IReadOnlyList<(string DocumentType, string Name, string Pattern)> Rules { get; } =
+    [
+        (DocumentTypes.Invoice, "Sales invoice", "INV/{FY}/{BRANCH}/{SEQ}"),
+        (DocumentTypes.Receipt, "Receipt", "REC/{FY}/{BRANCH}/{SEQ}"),
+        (DocumentTypes.Expense, "Expense", "EXP/{FY}/{SEQ}"),
+        (DocumentTypes.CustomerPo, "Customer purchase order", "PO/{FY}/{CUSTOMER}/{SEQ}"),
+        (DocumentTypes.WorkOrder, "Work order", "WO/{FY}/{CUSTOMER}/{SEQ}"),
+        (DocumentTypes.StockReceipt, "Material receipt (GRN)", "GRN/{FY}/{SEQ}"),
+        (DocumentTypes.StockIssue, "Material issue", "ISS/{FY}/{SEQ}"),
+        (DocumentTypes.StockTransfer, "Stock transfer", "TRF/{FY}/{SEQ}"),
+        (DocumentTypes.StockReturn, "Material return", "RTN/{FY}/{SEQ}"),
+        (DocumentTypes.StockAdjustment, "Stock adjustment", "ADJ/{FY}/{SEQ}"),
+        (DocumentTypes.TravelRequest, "Travel request", "TRV/{FY}/{SEQ}"),
+        (DocumentTypes.Advance, "Employee advance", "ADV/{FY}/{SEQ}"),
+        (DocumentTypes.Reimbursement, "Reimbursement", "RMB/{FY}/{SEQ}"),
+        (DocumentTypes.VendorBill, "Vendor bill", "VB/{FY}/{SEQ}"),
+    ];
+}
+
+public static partial class NumberPattern
+{
+    public static readonly string[] Tokens = ["{FY}", "{COMPANY}", "{BRANCH}", "{PROJECT}", "{CUSTOMER}", "{YYYY}", "{YY}", "{MM}", "{SEQ}"];
+
+    [GeneratedRegex(@"\{[A-Z]+\}")]
+    private static partial Regex TokenRegex();
+
+    public static IEnumerable<string> Validate(string? pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+        {
+            yield return "Required.";
+            yield break;
+        }
+
+        if (pattern.Split("{SEQ}").Length != 2)
+        {
+            yield return "Must contain {SEQ} exactly once.";
+        }
+
+        foreach (Match token in TokenRegex().Matches(pattern))
+        {
+            if (!Tokens.Contains(token.Value))
+            {
+                yield return $"Unknown token {token.Value}.";
+            }
+        }
+    }
+
+    /// <summary>Renders every token except {SEQ}; the result is the sequence scope.</summary>
+    public static string RenderScope(string pattern, NumberingContext c) => pattern
+        .Replace("{FY}", c.FinancialYearCode ?? c.Date.Year.ToString())
+        .Replace("{COMPANY}", c.CompanyCode ?? "")
+        .Replace("{BRANCH}", c.BranchCode ?? "")
+        .Replace("{PROJECT}", c.ProjectCode ?? "")
+        .Replace("{CUSTOMER}", c.CustomerCode ?? "")
+        .Replace("{YYYY}", c.Date.ToString("yyyy"))
+        .Replace("{YY}", c.Date.ToString("yy"))
+        .Replace("{MM}", c.Date.ToString("MM"));
+
+    public static string Format(string scope, long value, int minDigits) => scope.Replace("{SEQ}", value.ToString().PadLeft(minDigits, '0'));
+}
+
+public sealed class NumberGenerator(PlatformDbContext db, ITenantContext tenant) : INumberGenerator
+{
+    public async Task<string> NextAsync(string documentType, NumberingContext context, CancellationToken ct = default)
+    {
+        var rules = await db.Set<NumberingRule>().AsNoTracking()
+            .Where(r => r.DocumentType == documentType && (r.CompanyId == null || r.CompanyId == context.CompanyId))
+            .ToListAsync(ct);
+        var rule = rules.OrderByDescending(r => r.CompanyId.HasValue).FirstOrDefault()
+            ?? throw new InvalidOperationException($"No numbering rule for document type {documentType}.");
+
+        var scope = NumberPattern.RenderScope(rule.Pattern, context);
+
+        // Atomic upsert: the row lock is held until the caller's transaction commits, so concurrent
+        // callers queue on it and each gets the next value. A rollback releases the number.
+        var value = await db.Database.SqlQuery<long>($"""
+            INSERT INTO system.numbering_sequences (id, tenant_id, rule_id, scope_key, last_value, created_at)
+            VALUES ({Guid.CreateVersion7()}, {tenant.TenantId}, {rule.Id}, {scope}, 1, now())
+            ON CONFLICT (rule_id, scope_key) DO UPDATE SET last_value = numbering_sequences.last_value + 1, updated_at = now()
+            RETURNING last_value AS "Value"
+            """).ToListAsync(ct);
+
+        return NumberPattern.Format(scope, value.Single(), rule.MinDigits);
+    }
+}
+
+internal sealed class NumberingRuleConfiguration : IEntityTypeConfiguration<NumberingRule>
+{
+    public void Configure(EntityTypeBuilder<NumberingRule> b)
+    {
+        b.ToTable("numbering_rules", "system", t => t.HasCheckConstraint("ck_numbering_rules_min_digits", "min_digits BETWEEN 1 AND 12"));
+        b.Property(x => x.DocumentType).HasMaxLength(20);
+        b.Property(x => x.Name).HasMaxLength(100);
+        b.Property(x => x.Pattern).HasMaxLength(100);
+        b.HasIndex(x => new { x.TenantId, x.DocumentType, x.CompanyId }).IsUnique().AreNullsDistinct(false);
+    }
+}
+
+internal sealed class NumberingSequenceConfiguration : IEntityTypeConfiguration<NumberingSequence>
+{
+    public void Configure(EntityTypeBuilder<NumberingSequence> b)
+    {
+        b.ToTable("numbering_sequences", "system");
+        b.Property(x => x.ScopeKey).HasMaxLength(150);
+        b.HasOne<NumberingRule>().WithMany().HasForeignKey(x => x.RuleId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.RuleId, x.ScopeKey }).IsUnique();
+    }
+}

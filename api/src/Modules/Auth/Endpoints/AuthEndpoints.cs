@@ -23,12 +23,13 @@ public sealed record AuthResponse(string AccessToken, DateTimeOffset AccessToken
 internal static class AuthEndpoints
 {
     public const string RateLimitPolicy = "auth";
+    public const string RefreshRateLimitPolicy = "auth-refresh";
 
     public static void Map(IEndpointRouteBuilder api)
     {
         var auth = api.MapGroup("/auth").WithTags("Auth");
         auth.MapPost("/login", Login).AllowAnonymous().RequireRateLimiting(RateLimitPolicy);
-        auth.MapPost("/refresh", Refresh).AllowAnonymous().RequireRateLimiting(RateLimitPolicy);
+        auth.MapPost("/refresh", Refresh).AllowAnonymous().RequireRateLimiting(RefreshRateLimitPolicy);
         auth.MapPost("/logout", Logout).AllowAnonymous();
         auth.MapGet("/me", Me);
     }

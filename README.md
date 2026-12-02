@@ -38,6 +38,9 @@ Prerequisites: .NET 10 SDK, Node 22, and PostgreSQL 16+ (or Docker).
 3. Web: `cd web && npm install && npm run dev`, then open http://localhost:5173.
 4. Sign in with organization `DEMO`, email `admin@demo.local`, password `Demo@12345`.
 
+The demo data is only seeded into an empty database. After pulling changes that add seed data (roles, numbering
+rules, sample masters), drop and recreate the local `billing` database.
+
 Full stack in containers: `cd deploy && docker compose --env-file ../.env up --build`, then open http://localhost:8080.
 
 ## Tests

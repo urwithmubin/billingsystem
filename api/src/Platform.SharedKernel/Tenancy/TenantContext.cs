@@ -14,6 +14,7 @@ public interface ITenantContext
 {
     Guid? TenantId { get; }
     Guid? UserId { get; }
+    string? IpAddress => null;
 }
 
 /// <summary>
@@ -44,6 +45,8 @@ public sealed class HttpTenantContext(IHttpContextAccessor accessor) : ITenantCo
     public Guid? TenantId => TenantScope.Override ?? ReadGuid(PlatformClaims.TenantId);
 
     public Guid? UserId => ReadGuid(PlatformClaims.UserId) ?? ReadGuid(ClaimTypes.NameIdentifier);
+
+    public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     private Guid? ReadGuid(string claim)
     {

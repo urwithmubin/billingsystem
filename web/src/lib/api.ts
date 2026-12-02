@@ -75,11 +75,12 @@ export function restoreSession(): Promise<User | null> {
     const refreshToken = localStorage.getItem(REFRESH_KEY)
     if (!refreshToken) return null
     const response = await send('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) })
-    if (!response.ok) {
+    if (response.status === 401) {
       localStorage.removeItem(REFRESH_KEY)
       accessToken = null
       return null
     }
+    if (!response.ok) return null // e.g. rate limited or offline: keep the refresh token and try again later
     return store(await response.json())
   })().finally(() => {
     refreshing = null

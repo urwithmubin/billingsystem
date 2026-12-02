@@ -1,18 +1,30 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { useAccess } from '../lib/access'
 import { Button } from './ui'
 
 // Modules from PRD section 5. Items without a route are shown as upcoming so the navigation shape is settled early.
-const navigation: { section: string; items: { label: string; to?: string }[] }[] = [
+type NavItem = { label: string; to?: string; permissions?: string[] }
+const navigation: { section: string; items: NavItem[] }[] = [
   { section: 'Overview', items: [{ label: 'Dashboard', to: '/' }] },
-  { section: 'Setup', items: [{ label: 'Companies & branches', to: '/companies' }, { label: 'Users & roles' }, { label: 'Numbering' }] },
+  {
+    section: 'Setup',
+    items: [
+      { label: 'Companies & branches', to: '/companies', permissions: ['setup.companies.view', 'setup.companies.manage'] },
+      { label: 'Users', to: '/setup/users', permissions: ['setup.users.view', 'setup.users.manage'] },
+      { label: 'Roles', to: '/setup/roles', permissions: ['setup.users.view', 'setup.users.manage'] },
+      { label: 'Numbering', to: '/setup/numbering', permissions: ['setup.numbering.manage'] },
+      { label: 'Audit trail', to: '/setup/audit', permissions: ['audit.view'] },
+    ],
+  },
   { section: 'Masters', items: [{ label: 'Customers' }, { label: 'Vendors' }, { label: 'Materials' }, { label: 'Services' }, { label: 'Taxes' }, { label: 'Projects' }] },
   { section: 'Transactions', items: [{ label: 'Store' }, { label: 'Invoices' }, { label: 'Receipts' }, { label: 'Expenses' }] },
 ]
 
 export function AppShell() {
   const { user, logout } = useAuth()
+  const { can } = useAccess()
   const [open, setOpen] = useState(false)
 
   return (
@@ -26,7 +38,7 @@ export function AppShell() {
             <div key={group.section}>
               <p className="px-2 pb-1.5 text-xs font-medium tracking-wide text-slate-400 uppercase">{group.section}</p>
               <ul className="space-y-0.5">
-                {group.items.map((item) => (
+                {group.items.filter((item) => !item.permissions || can(...item.permissions)).map((item) => (
                   <li key={item.label}>
                     {item.to ? (
                       <NavLink

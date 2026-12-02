@@ -4,12 +4,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Platform.Modules.Auth.Domain;
 using Platform.Modules.Auth.Endpoints;
 using Platform.Modules.Auth.Services;
-using Platform.Modules.Core.Domain;
-using Platform.SharedKernel.Persistence;
-using Platform.SharedKernel.Tenancy;
 
 namespace Platform.Tests;
 
@@ -67,24 +63,11 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
         return connection;
     }
 
-    /// <summary>Creates another tenant with its own admin, through the application's own data layer.</summary>
+    /// <summary>Creates another tenant with its own admin through the same provisioning code the product uses.</summary>
     public async Task<string> CreateTenantAsync(string code, string adminEmail)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
-        var passwords = scope.ServiceProvider.GetRequiredService<PasswordService>();
-        var tenant = new Tenant { Code = code, Name = $"{code} Ltd", CreatedAt = DateTimeOffset.UtcNow };
-        db.Add(tenant);
-        await db.SaveChangesAsync();
-
-        using (TenantScope.Begin(tenant.Id))
-        {
-            var user = new User { Email = adminEmail, NormalizedEmail = adminEmail.ToLowerInvariant(), DisplayName = "Admin", IsTenantAdmin = true };
-            user.PasswordHash = passwords.Hash(user, AdminPassword);
-            db.Add(user);
-            await db.SaveChangesAsync();
-        }
-
+        await scope.ServiceProvider.GetRequiredService<TenantProvisioner>().ProvisionAsync(code, $"{code} Ltd", adminEmail, "Admin", AdminPassword, CancellationToken.None);
         return code;
     }
 

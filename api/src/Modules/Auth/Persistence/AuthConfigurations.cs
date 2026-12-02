@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Platform.Modules.Auth.Domain;
+using Platform.Modules.Core.Domain;
 
 namespace Platform.Modules.Auth.Persistence;
 
@@ -39,5 +40,38 @@ internal sealed class LoginHistoryConfiguration : IEntityTypeConfiguration<Login
         b.Property(x => x.IpAddress).HasMaxLength(45);
         b.Property(x => x.UserAgent).HasMaxLength(500);
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
+    }
+}
+
+internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
+{
+    public void Configure(EntityTypeBuilder<Role> b)
+    {
+        b.ToTable("roles", "auth");
+        b.Property(x => x.Name).HasMaxLength(100);
+        b.Property(x => x.Description).HasMaxLength(500);
+        b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+    }
+}
+
+internal sealed class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
+{
+    public void Configure(EntityTypeBuilder<UserRole> b)
+    {
+        b.ToTable("user_roles", "auth");
+        b.HasOne<User>().WithMany(u => u.Roles).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Role).WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.UserId, x.RoleId }).IsUnique();
+    }
+}
+
+internal sealed class UserCompanyAccessConfiguration : IEntityTypeConfiguration<UserCompanyAccess>
+{
+    public void Configure(EntityTypeBuilder<UserCompanyAccess> b)
+    {
+        b.ToTable("user_company_access", "auth");
+        b.HasOne<User>().WithMany(u => u.CompanyAccess).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.UserId, x.CompanyId }).IsUnique();
     }
 }

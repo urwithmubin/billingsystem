@@ -8,6 +8,7 @@ using Platform.Api.Infrastructure;
 using Platform.Modules.Auth;
 using Platform.Modules.Auth.Services;
 using Platform.Modules.Core;
+using Platform.SharedKernel.Auditing;
 using Platform.SharedKernel.Modules;
 using Platform.SharedKernel.Persistence;
 using Platform.SharedKernel.Tenancy;
@@ -30,6 +31,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
 builder.Services.AddScoped<TenantConnectionInterceptor>();
+builder.Services.AddScoped<IAuditLog, AuditLog>();
 
 var connectionString = builder.Configuration.GetConnectionString("Platform")
     ?? throw new InvalidOperationException("ConnectionStrings:Platform is not configured.");
@@ -65,6 +67,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = authPermitsPerMinute, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy("auth-refresh", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = authPermitsPerMinute * 6, Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.AddProblemDetails();
