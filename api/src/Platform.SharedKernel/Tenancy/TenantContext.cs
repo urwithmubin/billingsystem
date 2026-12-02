@@ -15,6 +15,9 @@ public interface ITenantContext
     Guid? TenantId { get; }
     Guid? UserId { get; }
     string? IpAddress => null;
+
+    /// <summary>Display name from the token, copied onto history rows so they read well without joining users.</summary>
+    string? UserName => null;
 }
 
 /// <summary>
@@ -47,6 +50,8 @@ public sealed class HttpTenantContext(IHttpContextAccessor accessor) : ITenantCo
     public Guid? UserId => ReadGuid(PlatformClaims.UserId) ?? ReadGuid(ClaimTypes.NameIdentifier);
 
     public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+
+    public string? UserName => accessor.HttpContext?.User.FindFirst("name")?.Value;
 
     private Guid? ReadGuid(string claim)
     {

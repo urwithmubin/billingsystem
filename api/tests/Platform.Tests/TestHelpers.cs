@@ -46,6 +46,10 @@ internal static class TestHelpers
     }
 
     public static async Task<HttpClient> CreateUserClientAsync(this PlatformFactory factory, HttpClient admin, IReadOnlyList<string> permissions,
+        bool allCompanies = true, IReadOnlyList<Guid>? companyIds = null) =>
+        (await factory.CreateUserWithRoleAsync(admin, permissions, allCompanies, companyIds)).Client;
+
+    public static async Task<(HttpClient Client, Guid RoleId)> CreateUserWithRoleAsync(this PlatformFactory factory, HttpClient admin, IReadOnlyList<string> permissions,
         bool allCompanies = true, IReadOnlyList<Guid>? companyIds = null)
     {
         var suffix = Unique();
@@ -54,7 +58,7 @@ internal static class TestHelpers
         var created = await admin.PostAsJsonAsync("/api/v1/users",
             new CreateUserRequest(email, $"User {suffix}", PlatformFactory.AdminPassword, false, allCompanies, [role.Id], companyIds));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        return await factory.CreateSignedInClientAsync("DEMO", email);
+        return (await factory.CreateSignedInClientAsync("DEMO", email), role.Id);
     }
 
     /// <summary>A stock item with base unit PCS and 1 BOX = 10 PCS.</summary>

@@ -33,6 +33,9 @@ services:
       Database__SeedDemoData: "true"
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?set SEED_ADMIN_PASSWORD in .env}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
+      Storage__Path: /data/files
+    volumes:
+      - files:/data/files
     ports:
       - "5080:8080"
 
@@ -45,3 +48,4 @@ services:
 
 volumes:
   pgdata:
+  files:

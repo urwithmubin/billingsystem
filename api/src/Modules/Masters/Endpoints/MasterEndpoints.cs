@@ -189,7 +189,7 @@ internal static class MasterEndpoints
             Project = c => new CustomerDto(c.Id, c.Code, c.LegalName, c.TradeName, c.Category, c.TaxRegistrationNo, c.Pan,
                 new AddressModel(c.BillingAddress.Line1, c.BillingAddress.Line2, c.BillingAddress.City, c.BillingAddress.State, c.BillingAddress.PostalCode, c.BillingAddress.Country),
                 new AddressModel(c.ShippingAddress.Line1, c.ShippingAddress.Line2, c.ShippingAddress.City, c.ShippingAddress.State, c.ShippingAddress.PostalCode, c.ShippingAddress.Country),
-                c.ContactName, c.Email, c.Phone, c.PaymentTermsDays, c.CreditLimit, c.CurrencyId, c.DefaultTaxDeductionId, c.Status, c.RowVersion),
+                c.ContactName, c.Email, c.Phone, c.PaymentTermsDays, c.CreditLimit, c.CurrencyId, c.DefaultTaxDeductionId, c.Status, c.RowVersion, c.RequiresPurchaseOrder),
             Create = r => new Customer { LegalName = r.LegalName },
             Apply = (c, r) =>
             {
@@ -198,6 +198,7 @@ internal static class MasterEndpoints
                 ApplyAddress(c.BillingAddress, r.BillingAddress); ApplyAddress(c.ShippingAddress, r.ShippingAddress ?? r.BillingAddress);
                 c.ContactName = r.ContactName?.Trim(); c.Email = r.Email?.Trim(); c.Phone = r.Phone?.Trim();
                 c.PaymentTermsDays = r.PaymentTermsDays ?? c.PaymentTermsDays; c.CreditLimit = r.CreditLimit; c.CurrencyId = r.CurrencyId;
+                c.RequiresPurchaseOrder = r.RequiresPurchaseOrder ?? c.RequiresPurchaseOrder;
                 c.DefaultTaxDeductionId = r.DefaultTaxDeductionId; c.Status = r.Status ?? c.Status;
             },
             Validate = async (r, _, db, ct) =>

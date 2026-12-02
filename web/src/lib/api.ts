@@ -53,7 +53,7 @@ function store(auth: AuthResponse) {
 
 async function send(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
-  if (init.body) headers.set('Content-Type', 'application/json')
+  if (typeof init.body === 'string') headers.set('Content-Type', 'application/json')
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   return fetch(`/api/v1${path}`, { ...init, headers })
 }
@@ -103,6 +103,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (response.status === 401) onSignedOut()
   return parse<T>(response)
+}
+
+/** Downloads a protected file (attachments, exports) as a blob. */
+export async function apiBlob(path: string): Promise<Blob> {
+  let response = await send(path)
+  if (response.status === 401 && (await restoreSession())) response = await send(path)
+  if (!response.ok) throw new ApiError(response.status, (await response.json().catch(() => ({}))) as Problem)
+  return response.blob()
 }
 
 export const json = (body: unknown, method = 'POST'): RequestInit => ({ method, body: JSON.stringify(body) })

@@ -11,5 +11,6 @@ WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
+RUN mkdir -p /data/files && chown app /data/files
 USER app
 ENTRYPOINT ["dotnet", "Platform.Api.dll"]

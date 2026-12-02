@@ -1,0 +1,87 @@
+using Platform.SharedKernel.Auditing;
+using Platform.SharedKernel.Domain;
+
+namespace Platform.Modules.Workflow.Domain;
+
+/// <summary>Kinds of document that go through approval (PRD section 28).</summary>
+public enum ApprovalKind
+{
+    Invoice = 1,
+    Expense = 2,
+    TravelRequest = 3,
+    Advance = 4,
+    Reimbursement = 5,
+}
+
+/// <summary>
+/// One approval step for a kind of document. A level applies when the document amount is at least
+/// <see cref="MinAmount"/>, so small invoices can need one approval and large ones two. Approvers are the given
+/// user, holders of the given role, or (when neither is set) anyone with the kind's approve permission.
+/// </summary>
+public sealed class ApprovalLevel : TenantEntity
+{
+    public ApprovalKind Kind { get; set; }
+    public int Level { get; set; }
+    public required string Name { get; set; }
+    public decimal MinAmount { get; set; }
+    public Guid? RoleId { get; set; }
+    public Guid? UserId { get; set; }
+}
+
+public enum ApprovalStepAction
+{
+    Submitted = 1,
+    Approved = 2,
+    Returned = 3,
+    Cancelled = 4,
+}
+
+/// <summary>Append-only history of who did what at which level.</summary>
+[NotAudited]
+public sealed class ApprovalHistory : TenantEntity
+{
+    public ApprovalKind Kind { get; set; }
+    public Guid DocumentId { get; set; }
+    public int Level { get; set; }
+    public ApprovalStepAction Action { get; set; }
+    public Guid? UserId { get; set; }
+    public string? UserName { get; set; }
+    public string? Remarks { get; set; }
+    public DateTimeOffset At { get; set; }
+}
+
+public enum ApprovalTaskStatus
+{
+    Open = 1,
+    Done = 2,
+}
+
+/// <summary>An open approval for the inbox: one row per document waiting at a level.</summary>
+[NotAudited]
+public sealed class ApprovalTask : TenantEntity
+{
+    public ApprovalKind Kind { get; set; }
+    public Guid DocumentId { get; set; }
+    public string? DocumentNo { get; set; }
+    public string Summary { get; set; } = "";
+    public decimal Amount { get; set; }
+    public Guid? CompanyId { get; set; }
+    public int Level { get; set; }
+    public string LevelName { get; set; } = "";
+    public Guid? ApproverRoleId { get; set; }
+    public Guid? ApproverUserId { get; set; }
+    public Guid? SubmittedBy { get; set; }
+    public string? SubmittedByName { get; set; }
+    public DateTimeOffset SubmittedAt { get; set; }
+    public ApprovalTaskStatus Status { get; set; } = ApprovalTaskStatus.Open;
+}
+
+/// <summary>Implemented by documents that use the approval engine.</summary>
+public interface IApprovable
+{
+    Guid Id { get; }
+
+    /// <summary>Level the document is waiting at, or null when it is not waiting for approval.</summary>
+    int? PendingApprovalLevel { get; set; }
+    Guid? SubmittedBy { get; set; }
+}

@@ -2,19 +2,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, json } from '../../lib/api'
-import type { Paged } from '../../lib/types'
+import { useList } from '../../lib/options'
 import { useAccess } from '../../lib/access'
 import { useSave } from '../../lib/useSave'
 import { date, money, qty, today } from '../../lib/format'
 import { DataTable } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
+import { Attachments } from '../../components/Attachments'
 import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
 import { documentTypes, movementTypes, needsApproval, type StockDocument, type StockLine } from './storeTypes'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Option = { id: string; code: string; name?: string; legalName?: string; [key: string]: any }
-const useList = (path: string) =>
-  useQuery({ queryKey: ['options', path], queryFn: () => api<Paged<Option>>(`${path}?pageSize=200&status=active`), staleTime: 30_000 }).data?.items ?? []
 
 type Header = Omit<StockDocument, 'id' | 'lines' | 'movements' | 'status' | 'createdAt' | 'approvedAt' | 'postedAt' | 'documentNo' | 'companyId' | 'warehouseCode' | 'rowVersion'>
 const emptyLine = (): StockLine => ({ materialId: '', uomId: '', quantity: null, unitCost: null, brandId: null, locationId: null, toLocationId: null, batchNo: null, remarks: null })
@@ -266,6 +264,8 @@ function Editor({ doc, newType }: { doc: StockDocument | null; newType: number }
           />
         </Card>
       )}
+
+      {doc && <Attachments entityType="StockDocument" entityId={doc.id} canEdit={can('store.manage') && status !== 5} />}
 
       <Modal title={status === 2 ? 'Return or cancel' : 'Cancel transaction'} open={cancelOpen} onClose={() => setCancelOpen(false)}>
         <div className="space-y-4">
