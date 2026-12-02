@@ -34,6 +34,12 @@ at the end of milestone 3.
 | 6. People cost | Employees with effective-dated cost rates; project allocations (capped at 100%); timesheets; project employee cost by timesheet hours or allocation share | Done |
 | 7. Expenses and travel | Expense categories; employee and vendor expenses with GST and TDS; travel requests; advances with settlement (refund or extra reimbursement); reimbursement claims; approve, return, reject, cancel, pay | Done |
 
+## Milestone 4 sprints
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 8. Project finance and insight | Project budget vs actual and profitability (revenue, material, people, expenses); revenue/cost trend; management dashboard; vendor summary; CSV export; in-app notifications | Done |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 

@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useAccess } from '../lib/access'
 import { Button } from './ui'
+import { NotificationBell } from './Notifications'
 
 // Modules from PRD section 5. Items without a route are shown as upcoming so the navigation shape is settled early.
 type NavItem = { label: string; to?: string; permissions?: string[] }
@@ -78,7 +79,15 @@ const navigation: { section: string; items: NavItem[] }[] = [
       { label: 'Employees', to: '/masters/employees', permissions: ['employees.view', 'employees.manage'] },
       { label: 'Project allocations', to: '/people/allocations', permissions: ['employees.view', 'employees.manage', 'projects.view'] },
       { label: 'Timesheets', to: '/people/timesheets' },
+    ],
+  },
+  {
+    section: 'Reports',
+    items: [
+      { label: 'Project finance', to: '/reports/projects', permissions: ['reports.view'] },
+      { label: 'Vendor summary', to: '/reports/vendors', permissions: ['reports.view'] },
       { label: 'Project employee cost', to: '/people/cost', permissions: ['employees.view', 'employees.manage', 'reports.view'] },
+      { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'] },
     ],
   },
 ]
@@ -132,6 +141,7 @@ export function AppShell() {
           <Button variant="ghost" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">☰</Button>
           <span className="truncate text-sm text-slate-500">{user?.tenantName}</span>
           <div className="flex items-center gap-3">
+            <NotificationBell />
             <span className="hidden text-sm text-slate-700 sm:inline">{user?.displayName}</span>
             <Button variant="secondary" onClick={logout}>Sign out</Button>
           </div>

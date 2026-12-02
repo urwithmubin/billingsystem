@@ -34,6 +34,8 @@ import { ReimbursementPage } from './pages/claims/ReimbursementPage'
 import { AllocationsPage } from './pages/people/AllocationsPage'
 import { TimesheetsPage } from './pages/people/TimesheetsPage'
 import { EmployeeCostPage } from './pages/people/EmployeeCostPage'
+import { ProjectFinancePage } from './pages/reports/ProjectFinancePage'
+import { VendorSummaryPage } from './pages/reports/VendorSummaryPage'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { ApprovalLevelsPage } from './pages/setup/ApprovalLevelsPage'
 
@@ -92,6 +94,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="people/allocations" element={<AllocationsPage />} />
               <Route path="people/timesheets" element={<TimesheetsPage />} />
               <Route path="people/cost" element={<EmployeeCostPage />} />
+              <Route path="reports/projects" element={<ProjectFinancePage />} />
+              <Route path="reports/vendors" element={<VendorSummaryPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
