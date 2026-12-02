@@ -31,14 +31,17 @@ export function Field({ label, error, hint, children, className }: FieldProps) {
   )
 }
 
-const control = 'w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-xs placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100'
+const control = 'min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-xs placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100'
+
+/** Full width unless the caller sets a width class (w-*), so callers can size controls without conflicting utilities. */
+const sized = (className?: string) => cx(control, /(^|\s)(\w+:)?w-/.test(className ?? '') ? '' : 'w-full', className)
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={cx(control, props.className)} />
+  return <input {...props} className={sized(props.className)} />
 }
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cx(control, props.className)} />
+  return <select {...props} className={sized(props.className)} />
 }
 
 export function Card({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {

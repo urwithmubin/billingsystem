@@ -135,9 +135,47 @@ function VendorDocuments({ form, setForm }: { form: Form; setForm: (f: Form) => 
   )
 }
 
+function StoreLocations({ form, setForm }: { form: Form; setForm: (f: Form) => void }) {
+  const rows: { id?: string; code: string; name: string }[] = form.locations ?? []
+  const update = (next: typeof rows) => setForm({ ...form, locations: next })
+  return (
+    <fieldset className="border-t border-slate-200 pt-4">
+      <legend className="mb-2 text-sm font-medium text-slate-700">Locations (racks, bins, zones)</legend>
+      <div className="space-y-2">
+        {rows.map((r, i) => (
+          <div key={r.id ?? i} className="grid grid-cols-[120px_1fr_auto] gap-2">
+            <Input placeholder="Code" value={r.code} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)))} />
+            <Input placeholder="Name" value={r.name} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+            <Button type="button" variant="ghost" onClick={() => update(rows.filter((_, j) => j !== i))} aria-label="Remove location">✕</Button>
+          </div>
+        ))}
+        <Button type="button" variant="secondary" onClick={() => update([...rows, { code: '', name: '' }])}>Add location</Button>
+      </div>
+    </fieldset>
+  )
+}
+
 /* ---------- configs ---------- */
 
 export const masterConfigs: Record<string, MasterConfig> = {
+  stores: {
+    title: 'Stores', singular: 'Store', path: '/stores', view: ['store.view', 'store.manage'], manage: 'store.manage',
+    columns: [
+      { header: 'Name', cell: (r) => r.name },
+      { header: 'Company', cell: (r) => r.companyCode, className: 'hidden md:table-cell' },
+      { header: 'Locations', cell: (r) => r.locations.map((l: { code: string }) => l.code).join(', ') || '–', className: 'hidden md:table-cell' },
+      { header: 'Negative stock', cell: (r) => (r.allowNegativeStock ? 'Allowed' : 'Blocked'), className: 'hidden lg:table-cell' },
+    ],
+    defaults: { locations: [], allowNegativeStock: false },
+    fields: [
+      { name: 'name', label: 'Name', required: true },
+      { name: 'companyId', label: 'Company', required: true, options: { path: '/companies', label: (r) => `${r.code} · ${r.legalName}` } },
+      { name: 'address', label: 'Address', type: 'textarea', span: true },
+      { name: 'allowNegativeStock', label: 'Allow issuing more than is in stock', type: 'checkbox' },
+    ],
+    toRequest: (f) => ({ ...f, locations: (f.locations ?? []).filter((l: { code: string }) => l.code) }),
+    extra: (form, setForm) => <StoreLocations form={form} setForm={setForm} />,
+  },
   customers: {
     title: 'Customers', singular: 'Customer', path: '/customers', ...masters,
     columns: [

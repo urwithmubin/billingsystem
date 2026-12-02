@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Persistence;
+using Platform.SharedKernel.Security;
 
 namespace Platform.Api.Infrastructure;
 
@@ -18,6 +20,8 @@ internal sealed class DatabaseExceptionHandler(IProblemDetailsService problems, 
             DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } } =>
                 (StatusCodes.Status409Conflict, "This record is referenced by other data."),
             TenantIsolationException => (StatusCodes.Status403Forbidden, "Access denied."),
+            PermissionDeniedException => (StatusCodes.Status403Forbidden, "You do not have permission to do this."),
+            BusinessRuleException rule => (StatusCodes.Status422UnprocessableEntity, rule.Message),
             _ => null,
         };
 
@@ -36,7 +40,12 @@ internal sealed class DatabaseExceptionHandler(IProblemDetailsService problems, 
         {
             HttpContext = http,
             Exception = exception,
-            ProblemDetails = { Status = mapped.Value.status, Title = mapped.Value.title },
+            ProblemDetails =
+            {
+                Status = mapped.Value.status,
+                Title = mapped.Value.title,
+                Extensions = exception is BusinessRuleException { Field: { } field } ? new Dictionary<string, object?> { ["field"] = field } : new Dictionary<string, object?>(),
+            },
         });
     }
 }

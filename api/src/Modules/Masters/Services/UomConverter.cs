@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Masters.Domain;
+using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Persistence;
 
 namespace Platform.Modules.Masters.Services;
 
-public sealed class UomConversionException(string message) : Exception(message);
+public sealed class UomConversionException(string message) : BusinessRuleException(message, "uomId");
 
 /// <summary>Converts a material quantity to its base unit (PRD section 12) using material-specific, then global, conversions.</summary>
 public sealed class UomConverter(PlatformDbContext db)

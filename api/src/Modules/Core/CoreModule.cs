@@ -13,6 +13,7 @@ public sealed class CoreModule : IModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<INumberGenerator, NumberGenerator>();
+        services.AddScoped<Services.DocumentPeriods>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

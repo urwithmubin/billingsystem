@@ -71,3 +71,29 @@ validation problems, optimistic concurrency and permission checks.
 - New tenants get standard units, GST 0/5/12/18/28 and common TDS sections (`ITenantSeed`).
 
 When adding a migration with tenant-owned tables, run `python3 tools/add-rls.py <migration file>`.
+
+## Errors
+
+Field validation returns a 400 validation problem. A well-formed request that breaks a business rule (not enough
+stock, closed financial year, wrong workflow state) throws `BusinessRuleException` and returns 422 with the
+message as the problem title and `field` when one applies. A permission checked after loading data (such as
+approving) throws `PermissionDeniedException` and returns 403.
+
+## Store and stock
+
+The `Store` module (`store` schema) follows PRD sections 14 and 34.
+
+- A `StockDocument` (opening, receipt, issue, transfer, return to vendor, return from project, adjustment, count)
+  is edited as a draft. Adjustments and counts go through submit, approve (`store.adjustments.approve`) and post;
+  the rest post directly. A number is issued when the document leaves draft, inside the same transaction.
+- Line quantities are converted to the material's base unit on save. Line unit cost is per entered unit and is
+  stored per base unit on the ledger.
+- `StockLedger` writes `stock_movements` (signed base quantity, unit cost, value, balance after) and keeps
+  `stock_balances` per material, store, location and batch at moving weighted-average cost. Stock leaving a store
+  goes out at the current average; a transfer arrives at the cost it left at.
+- Posting takes `pg_advisory_xact_lock` per material and store in a fixed order, so concurrent postings cannot
+  oversell or deadlock. Stores refuse negative stock unless `AllowNegativeStock` is set.
+- The ledger is append-only (a trigger rejects UPDATE and DELETE). Cancelling a posted document writes
+  `Reversal` movements dated today at the original unit costs.
+- Posting and cancelling check the financial year is open (`DocumentPeriods`).
+

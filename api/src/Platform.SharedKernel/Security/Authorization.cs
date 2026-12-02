@@ -41,3 +41,9 @@ public static class PermissionEndpointExtensions
         return builder;
     }
 }
+
+/// <summary>Thrown when an action needs a permission checked after loading data (e.g. approving). Returned as 403.</summary>
+public sealed class PermissionDeniedException(string permission) : Exception($"Requires: {permission}")
+{
+    public string Permission { get; } = permission;
+}
