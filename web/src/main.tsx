@@ -13,6 +13,7 @@ import { UsersPage } from './pages/setup/UsersPage'
 import { RolesPage } from './pages/setup/RolesPage'
 import { NumberingPage } from './pages/setup/NumberingPage'
 import { AuditPage } from './pages/setup/AuditPage'
+import { MasterRoute } from './pages/masters/MasterRoute'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -38,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="setup/roles" element={<RolesPage />} />
               <Route path="setup/numbering" element={<NumberingPage />} />
               <Route path="setup/audit" element={<AuditPage />} />
+              <Route path="masters/:key" element={<MasterRoute />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

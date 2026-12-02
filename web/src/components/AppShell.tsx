@@ -18,7 +18,31 @@ const navigation: { section: string; items: NavItem[] }[] = [
       { label: 'Audit trail', to: '/setup/audit', permissions: ['audit.view'] },
     ],
   },
-  { section: 'Masters', items: [{ label: 'Customers' }, { label: 'Vendors' }, { label: 'Materials' }, { label: 'Services' }, { label: 'Taxes' }, { label: 'Projects' }] },
+  {
+    section: 'Masters',
+    items: [
+      { label: 'Customers', to: '/masters/customers', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Vendors', to: '/masters/vendors', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Materials', to: '/masters/materials', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Material types', to: '/masters/material-types', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Material subtypes', to: '/masters/material-subtypes', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Brands', to: '/masters/brands', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Services', to: '/masters/services', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Service categories', to: '/masters/service-categories', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Service subcategories', to: '/masters/service-subcategories', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Units of measure', to: '/masters/uoms', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Tax additions', to: '/masters/tax-additions', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Tax deductions', to: '/masters/tax-deductions', permissions: ['masters.view', 'masters.manage'] },
+      { label: 'Tax categories', to: '/masters/tax-categories', permissions: ['masters.view', 'masters.manage'] },
+    ],
+  },
+  {
+    section: 'Projects',
+    items: [
+      { label: 'Projects', to: '/masters/projects', permissions: ['projects.view', 'projects.manage'] },
+      { label: 'Cost centers', to: '/masters/cost-centers', permissions: ['projects.view', 'projects.manage'] },
+    ],
+  },
   { section: 'Transactions', items: [{ label: 'Store' }, { label: 'Invoices' }, { label: 'Receipts' }, { label: 'Expenses' }] },
 ]
 
@@ -30,7 +54,7 @@ export function AppShell() {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
       <aside
-        className={`fixed inset-y-0 left-0 z-30 w-60 transform bg-brand-900 text-slate-200 transition lg:static lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-30 w-60 transform overflow-y-auto bg-brand-900 text-slate-200 transition lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex h-14 items-center px-5 text-base font-semibold text-white">Billing Platform</div>
         <nav className="space-y-5 px-3 pb-6" aria-label="Main">

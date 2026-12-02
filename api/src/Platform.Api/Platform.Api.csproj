@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Modules\Core\Platform.Modules.Core.csproj" />
     <ProjectReference Include="..\Modules\Auth\Platform.Modules.Auth.csproj" />
+    <ProjectReference Include="..\Modules\Masters\Platform.Modules.Masters.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Platform.Tests" />

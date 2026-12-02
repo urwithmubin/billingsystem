@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The ASP.NET route analyzer crashes on generic minimal-API handlers (CrudEndpoints); its crash is not a code issue. -->
+    <NoWarn>$(NoWarn);AD0001</NoWarn>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 </Project>

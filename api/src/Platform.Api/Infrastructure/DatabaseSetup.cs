@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Auth.Services;
 using Platform.Modules.Core.Domain;
+using Platform.Modules.Masters.Domain;
 using Platform.SharedKernel.Persistence;
 using Platform.SharedKernel.Tenancy;
 
@@ -60,6 +61,69 @@ internal sealed class DevelopmentSeeder(PlatformDbContext db, TenantProvisioner 
         db.Add(company);
         db.Add(new Branch { CompanyId = company.Id, Code = "HO", Name = "Head Office", Address = new Address { City = "Bengaluru", Country = "IN" } });
         db.Add(new FinancialYear { CompanyId = company.Id, Code = "2026-27", StartDate = new DateOnly(2026, 4, 1), EndDate = new DateOnly(2027, 3, 31) });
+        await db.SaveChangesAsync(ct);
+
+        await SeedSampleMastersAsync(company, ct);
+    }
+
+    /// <summary>The PRD's own examples, so every screen has something to show.</summary>
+    private async Task SeedSampleMastersAsync(Company company, CancellationToken ct)
+    {
+        var pcs = await db.Set<Uom>().SingleAsync(u => u.Code == "PCS", ct);
+        var box = await db.Set<Uom>().SingleAsync(u => u.Code == "BOX", ct);
+        var hrs = await db.Set<Uom>().SingleAsync(u => u.Code == "HRS", ct);
+        var gst18 = await db.Set<TaxCategory>().SingleAsync(c => c.Code == "GST18", ct);
+        var tds = await db.Set<TaxDeduction>().SingleAsync(d => d.Code == "TDS194J2", ct);
+
+        var keyboard = new MaterialType { Code = "KEYBOARD", Name = "Keyboard" };
+        var mechanical = new MaterialSubtype { Code = "KB-MECH", Name = "Mechanical Keyboard", MaterialTypeId = keyboard.Id };
+        var normal = new MaterialSubtype { Code = "KB-NORMAL", Name = "Normal Keyboard", MaterialTypeId = keyboard.Id };
+        var logitech = new Brand { Code = "LOGITECH", Name = "Logitech", Manufacturer = "Logitech International", Country = "CH" };
+        var k120 = new Material
+        {
+            Code = "K120", Name = "Logitech K120", MaterialSubtypeId = normal.Id, BaseUomId = pcs.Id, HsnCode = "84716060",
+            TaxCategoryId = gst18.Id, StandardRate = 650, ReorderLevel = 20,
+        };
+        db.AddRange(keyboard, mechanical, normal, logitech, k120);
+        db.Add(new MaterialBrand { MaterialId = k120.Id, BrandId = logitech.Id, IsPreferred = true });
+        db.Add(new UomConversion { MaterialId = k120.Id, FromUomId = box.Id, ToUomId = pcs.Id, Factor = 20 });
+
+        var it = new ServiceCategory { Code = "IT", Name = "IT services" };
+        var support = new ServiceSubcategory { Code = "IT-SUPPORT", Name = "Support and maintenance", ServiceCategoryId = it.Id };
+        db.AddRange(it, support, new Service
+        {
+            Code = "AMC", Name = "Annual maintenance contract", ServiceSubcategoryId = support.Id, SacCode = "998713",
+            DefaultUomId = hrs.Id, StandardRate = 1200, TaxCategoryId = gst18.Id,
+        });
+
+        var local = new Customer
+        {
+            Code = "ACME", LegalName = "Acme Technologies Pvt Ltd", TaxRegistrationNo = "29AACCA1234A1Z5", PaymentTermsDays = 30,
+            BillingAddress = new Address { City = "Bengaluru", State = "Karnataka", Country = "IN" },
+            ShippingAddress = new Address { City = "Bengaluru", State = "Karnataka", Country = "IN" },
+            DefaultTaxDeductionId = tds.Id,
+        };
+        var outstation = new Customer
+        {
+            Code = "GLOBEX", LegalName = "Globex Industries Ltd", TaxRegistrationNo = "27AABCG5678B1Z2", PaymentTermsDays = 45,
+            BillingAddress = new Address { City = "Pune", State = "Maharashtra", Country = "IN" },
+            ShippingAddress = new Address { City = "Pune", State = "Maharashtra", Country = "IN" },
+        };
+        db.AddRange(local, outstation);
+        db.Add(new Vendor
+        {
+            Code = "TECHSUP", LegalName = "TechSupply Distributors", VendorType = VendorType.MaterialSupplier,
+            Address = new Address { City = "Bengaluru", State = "Karnataka", Country = "IN" }, PaymentTermsDays = 30,
+        });
+
+        var costCenter = new CostCenter { Code = "OPS", Name = "Operations" };
+        db.Add(costCenter);
+        db.Add(new Project
+        {
+            Code = "ACME-IT", Name = "Acme IT rollout", CompanyId = company.Id, CustomerId = local.Id, CostCenterId = costCenter.Id,
+            StartDate = new DateOnly(2026, 4, 1), BudgetAmount = 1_500_000,
+        });
+
         await db.SaveChangesAsync(ct);
     }
 }
