@@ -155,6 +155,30 @@ function StoreLocations({ form, setForm }: { form: Form; setForm: (f: Form) => v
   )
 }
 
+function CostRates({ form, setForm }: { form: Form; setForm: (f: Form) => void }) {
+  const rates: { effectiveFrom: string; hourlyCost: number | null; monthlyCost: number | null }[] = form.costRates ?? []
+  const update = (rows: typeof rates) => setForm({ ...form, costRates: rows })
+  return (
+    <fieldset className="border-t border-slate-200 pt-4">
+      <legend className="mb-1 text-sm font-medium text-slate-700">Cost rates</legend>
+      <p className="mb-2 text-xs text-slate-500">Each rate applies from its date until the next one, so past project costs keep the rate in force at the time.</p>
+      <div className="space-y-2">
+        {rates.map((r, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+            <Input aria-label={`Rate ${i + 1} from`} type="date" className="w-40" value={r.effectiveFrom} onChange={(e) => update(rates.map((x, j) => (j === i ? { ...x, effectiveFrom: e.target.value } : x)))} />
+            <Input aria-label={`Rate ${i + 1} hourly`} type="number" min="0" step="any" placeholder="Per hour" className="w-28" value={r.hourlyCost ?? ''} onChange={(e) => update(rates.map((x, j) => (j === i ? { ...x, hourlyCost: e.target.value === '' ? null : Number(e.target.value) } : x)))} />
+            <span className="text-slate-500">/ hour</span>
+            <Input aria-label={`Rate ${i + 1} monthly`} type="number" min="0" step="any" placeholder="Per month" className="w-32" value={r.monthlyCost ?? ''} onChange={(e) => update(rates.map((x, j) => (j === i ? { ...x, monthlyCost: e.target.value === '' ? null : Number(e.target.value) } : x)))} />
+            <span className="text-slate-500">/ month</span>
+            <Button type="button" variant="ghost" aria-label={`Remove rate ${i + 1}`} onClick={() => update(rates.filter((_, j) => j !== i))}>✕</Button>
+          </div>
+        ))}
+        <Button type="button" variant="secondary" onClick={() => update([...rates, { effectiveFrom: new Date().toISOString().slice(0, 10), hourlyCost: null, monthlyCost: null }])}>Add rate</Button>
+      </div>
+    </fieldset>
+  )
+}
+
 /* ---------- configs ---------- */
 
 export const masterConfigs: Record<string, MasterConfig> = {
@@ -357,6 +381,41 @@ export const masterConfigs: Record<string, MasterConfig> = {
       { name: 'endDate', label: 'End date', type: 'date' },
       { name: 'budgetAmount', label: 'Budget', type: 'number' },
       { name: 'projectStatus', label: 'Stage', options: [{ value: 1, label: 'Planned' }, { value: 2, label: 'Active' }, { value: 3, label: 'On hold' }, { value: 4, label: 'Completed' }, { value: 5, label: 'Cancelled' }] },
+    ],
+  },
+  employees: {
+    title: 'Employees', singular: 'Employee', path: '/employees', view: ['employees.view', 'employees.manage'], manage: 'employees.manage',
+    columns: [
+      { header: 'Name', cell: (r) => r.name },
+      { header: 'Department', cell: (r) => [r.department, r.designation].filter(Boolean).join(' · ') || '–', className: 'hidden md:table-cell' },
+      { header: 'Costed by', cell: (r) => (r.costMethod === 1 ? 'Timesheet hours' : 'Allocation %'), className: 'hidden md:table-cell' },
+      { header: 'Current rate', cell: (r) => { const rate = r.costRates.at(-1); return rate ? `${money(rate.hourlyCost)}/h · ${money(rate.monthlyCost)}/m` : '–' }, className: 'hidden lg:table-cell text-right' },
+    ],
+    defaults: { costMethod: 1, costRates: [] },
+    fields: [
+      { name: 'name', label: 'Name', required: true },
+      { name: 'companyId', label: 'Company', required: true, options: { path: '/companies', label: (r) => `${r.code} · ${r.legalName}` } },
+      { name: 'department', label: 'Department' },
+      { name: 'designation', label: 'Designation' },
+      { name: 'managerId', label: 'Reports to', options: { path: '/employees', label: (r) => `${r.code} · ${r.name}` } },
+      { name: 'costCenterId', label: 'Cost center', options: { path: '/cost-centers', label: (r) => r.name } },
+      { name: 'email', label: 'Email' },
+      { name: 'phone', label: 'Phone' },
+      { name: 'userId', label: 'Sign-in user', hint: 'Lets them raise their own expenses and timesheets', options: { path: '/users', label: (r) => `${r.displayName} · ${r.email}` } },
+      { name: 'costMethod', label: 'Project cost from', options: [{ value: 1, label: 'Timesheet hours × hourly rate' }, { value: 2, label: 'Allocation % × monthly rate' }] },
+      { name: 'joinedOn', label: 'Joined on', type: 'date' },
+      { name: 'leftOn', label: 'Left on', type: 'date' },
+    ],
+    toRequest: (f) => ({ ...f, costRates: (f.costRates ?? []).filter((r: { effectiveFrom: string }) => r.effectiveFrom).map((r: Form) => ({ ...r, hourlyCost: r.hourlyCost ?? 0, monthlyCost: r.monthlyCost ?? 0 })) }),
+    extra: (form, setForm) => <CostRates form={form} setForm={setForm} />,
+  },
+  'expense-categories': {
+    title: 'Expense categories', singular: 'Expense category', path: '/expense-categories', view: ['expenses.manage', 'masters.manage'], manage: 'masters.manage',
+    columns: [{ header: 'Name', cell: (r) => r.name }, { header: 'Project', cell: (r) => (r.requiresProject ? 'Required' : 'Optional'), className: 'hidden md:table-cell' }],
+    fields: [
+      { name: 'name', label: 'Name', required: true },
+      { name: 'taxCategoryId', label: 'Usual GST', options: { path: '/tax-categories', label: (r) => r.name } },
+      { name: 'requiresProject', label: 'Expenses in this category must name a project', type: 'checkbox', span: true },
     ],
   },
 }

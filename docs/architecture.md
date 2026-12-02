@@ -100,7 +100,7 @@ The `Store` module (`store` schema) follows PRD sections 14 and 34.
 
 ## Approvals
 
-The `Workflow` module holds the approval engine (PRD section 28) used by invoices and, later, expenses, travel,
+The `Workflow` module holds the approval engine (PRD section 28) used by invoices, expenses, travel requests,
 advances and reimbursements.
 
 - `approval_levels` per document kind: level number, name, minimum amount, and an approver role or user (or,
@@ -110,6 +110,7 @@ advances and reimbursements.
   returns for correction and closes; it writes `approval_history` and keeps one open `approval_tasks` row per
   waiting document for the `/approvals/inbox`.
 - Submitters cannot approve their own documents (tenant admins excepted).
+- Approvers can approve, return for correction (back to draft) or reject (final; a reason is required).
 
 ## Sales
 
@@ -127,6 +128,34 @@ The `Sales` module (`sales` schema) follows PRD sections 17 to 19.
 - Receipts are numbered and posted on save. Allocations row-lock the invoices in id order; reversing an
   allocation or cancelling a receipt marks allocations reversed instead of deleting them.
 - Receivables: open invoices with days overdue, and ageing buckets per customer including unallocated advances.
+
+## People and project cost
+
+The `People` module (`people` schema, PRD section 21) keeps only operational employee data: department,
+designation, manager, cost center, the linked sign-in user, and effective-dated hourly and monthly cost rates.
+Personal HR data is deliberately not stored.
+
+- Project allocations give a share of time per project and period; overlapping allocations cannot exceed 100%.
+- Timesheets: employees book their own hours (at most 24 a day); `employees.manage` books for anyone.
+- `EmployeeCostCalculator` charges each employee by their cost method: timesheet hours × the hourly rate in force
+  on that day, or allocation share × monthly rate, prorated by days in each month.
+
+## Expenses, travel, advances, reimbursements
+
+The `Expenses` module (`expense` schema, PRD sections 20 and 22). All four documents share `ClaimDocument`
+(number, company, employee, project, status, approval state, payout) and one status set: draft, submitted,
+approved, rejected, paid, settled, completed, cancelled. Numbers (EXP, TRV, ADV, RMB) are issued at first submit.
+
+- Visibility: users with `expenses.view`, `expenses.approve` or `expenses.pay` see every document in their
+  companies; everyone else sees only their own (linked employee or created by them) and can raise documents only
+  for themselves. Only finance users record vendor expenses.
+- Expenses have category lines with optional GST (`TaxApplicability.Expense`) and, for vendors, TDS deductions;
+  a category can require a project. Vendor expenses are paid directly; employee expenses are paid through a
+  reimbursement claim or settled against an advance.
+- Travel requests need approval before an advance can reference them.
+- Advances: approve, pay, then settle against the approved expenses linked to them. Settlement is refused while
+  any linked expense is still draft or submitted. A balance left over needs a refund reference; expenses beyond
+  the advance create an approved reimbursement for the excess.
 
 ## Attachments
 

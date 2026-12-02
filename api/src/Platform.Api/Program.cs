@@ -9,6 +9,8 @@ using Platform.Modules.Auth;
 using Platform.Modules.Auth.Services;
 using Platform.Modules.Core;
 using Platform.Modules.Masters;
+using Platform.Modules.People;
+using Platform.Modules.Expenses;
 using Platform.Modules.Store;
 using Platform.Modules.Sales;
 using Platform.Modules.Workflow;
@@ -23,7 +25,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(context.Configuration).Enrich.FromLogContext().WriteTo.Console());
 
 // Modules register in dependency order. Later milestones add Masters, Store, Sales, Expense, Workflow.
-IModule[] modules = [new CoreModule(), new AuthModule(), new MastersModule(), new StoreModule(), new WorkflowModule(), new SalesModule()];
+IModule[] modules = [new CoreModule(), new AuthModule(), new MastersModule(), new StoreModule(), new WorkflowModule(), new SalesModule(), new PeopleModule(), new ExpensesModule()];
 var catalog = new ModuleCatalog(modules);
 builder.Services.AddSingleton(catalog);
 foreach (var module in modules)

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Auth.Services;
 using Platform.Modules.Core.Domain;
 using Platform.Modules.Masters.Domain;
+using Platform.Modules.People.Domain;
 using Platform.Modules.Store.Domain;
 using Platform.SharedKernel.Persistence;
 using Platform.SharedKernel.Tenancy;
@@ -119,11 +120,29 @@ internal sealed class DevelopmentSeeder(PlatformDbContext db, TenantProvisioner 
 
         var costCenter = new CostCenter { Code = "OPS", Name = "Operations" };
         db.Add(costCenter);
-        db.Add(new Project
+        var project = new Project
         {
             Code = "ACME-IT", Name = "Acme IT rollout", CompanyId = company.Id, CustomerId = local.Id, CostCenterId = costCenter.Id,
             StartDate = new DateOnly(2026, 4, 1), BudgetAmount = 1_500_000,
-        });
+        };
+        db.Add(project);
+
+        var adminUser = await db.Set<Platform.Modules.Auth.Domain.User>().OrderBy(u => u.CreatedAt).Select(u => u.Id).FirstAsync(ct);
+        var lead = new Employee
+        {
+            Code = "E001", Name = "Demo Admin", CompanyId = company.Id, Department = "Operations", Designation = "Project manager", UserId = adminUser,
+            CostCenterId = costCenter.Id, JoinedOn = new DateOnly(2024, 4, 1), CostMethod = CostMethod.Allocation,
+        };
+        var engineer = new Employee
+        {
+            Code = "E002", Name = "Priya Sharma", CompanyId = company.Id, Department = "Operations", Designation = "Field engineer", ManagerId = lead.Id,
+            CostCenterId = costCenter.Id, JoinedOn = new DateOnly(2025, 6, 1), CostMethod = CostMethod.Timesheet,
+        };
+        lead.CostRates.Add(new EmployeeCostRate { EmployeeId = lead.Id, EffectiveFrom = new DateOnly(2026, 4, 1), HourlyCost = 900, MonthlyCost = 150_000 });
+        engineer.CostRates.Add(new EmployeeCostRate { EmployeeId = engineer.Id, EffectiveFrom = new DateOnly(2026, 4, 1), HourlyCost = 450, MonthlyCost = 75_000 });
+        db.AddRange(lead, engineer);
+        db.Add(new ProjectAllocation { EmployeeId = lead.Id, ProjectId = project.Id, Role = "Project manager", AllocationPercent = 50, FromDate = new DateOnly(2026, 4, 1) });
+        db.Add(new ProjectAllocation { EmployeeId = engineer.Id, ProjectId = project.Id, Role = "Engineer", AllocationPercent = 100, FromDate = new DateOnly(2026, 4, 1) });
 
         var store = new Warehouse { Code = "MAIN", Name = "Main store", CompanyId = company.Id };
         store.Locations.Add(new StoreLocation { WarehouseId = store.Id, Code = "R1", Name = "Rack 1" });
