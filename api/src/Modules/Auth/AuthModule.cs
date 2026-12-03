@@ -19,6 +19,7 @@ public sealed class AuthModule : IModule
         services.Configure<LockoutOptions>(configuration.GetSection(LockoutOptions.Section));
         services.AddSingleton<TokenService>();
         services.AddSingleton<PasswordService>();
+        services.AddSingleton<MfaService>();
         services.AddScoped<IAccessControl, AccessControl>();
         services.AddScoped<TenantProvisioner>();
         services.AddScoped<PlatformAdminSeeder>();
@@ -29,6 +30,7 @@ public sealed class AuthModule : IModule
     {
         AuthEndpoints.Map(api);
         UserAdminEndpoints.Map(api);
+        AccountEndpoints.Map(api);
         PlatformAdminEndpoints.Map(api);
     }
 }

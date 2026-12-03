@@ -14,6 +14,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(x => x.NormalizedEmail).HasMaxLength(254);
         b.Property(x => x.DisplayName).HasMaxLength(200);
         b.Property(x => x.PasswordHash).HasMaxLength(500);
+        b.Property(x => x.MfaSecret).HasMaxLength(200);
         b.HasIndex(x => new { x.TenantId, x.NormalizedEmail }).IsUnique();
     }
 }
@@ -73,5 +74,17 @@ internal sealed class UserCompanyAccessConfiguration : IEntityTypeConfiguration<
         b.HasOne<User>().WithMany(u => u.CompanyAccess).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(x => new { x.UserId, x.CompanyId }).IsUnique();
+    }
+}
+
+internal sealed class PasswordResetTokenConfiguration : IEntityTypeConfiguration<PasswordResetToken>
+{
+    public void Configure(EntityTypeBuilder<PasswordResetToken> b)
+    {
+        b.ToTable("password_reset_tokens", "auth");
+        b.Property(x => x.TokenHash).HasMaxLength(64);
+        b.Property(x => x.RequestedByIp).HasMaxLength(45);
+        b.HasIndex(x => x.TokenHash).IsUnique();
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

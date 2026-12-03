@@ -18,6 +18,11 @@ public sealed record RefreshRequest(string RefreshToken);
 
 public sealed record UserDto(Guid Id, string Email, string DisplayName, bool IsTenantAdmin, Guid TenantId, string TenantCode, string TenantName, bool IsPlatformAdmin = false);
 
+/// <summary>Returned by sign-in instead of tokens when the user has two-factor sign-in on.</summary>
+public sealed record MfaChallenge(bool MfaRequired, string MfaToken);
+
+public sealed record MfaLoginRequest(string MfaToken, string Code);
+
 public sealed record AuthResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt, UserDto User);
 
 internal static class AuthEndpoints
@@ -29,16 +34,18 @@ internal static class AuthEndpoints
     {
         var auth = api.MapGroup("/auth").WithTags("Auth");
         auth.MapPost("/login", Login).AllowAnonymous().RequireRateLimiting(RateLimitPolicy);
+        auth.MapPost("/login/mfa", LoginMfa).AllowAnonymous().RequireRateLimiting(RateLimitPolicy);
         auth.MapPost("/refresh", Refresh).AllowAnonymous().RequireRateLimiting(RefreshRateLimitPolicy);
         auth.MapPost("/logout", Logout).AllowAnonymous();
         auth.MapGet("/me", Me);
     }
 
-    private static async Task<Results<Ok<AuthResponse>, ProblemHttpResult>> Login(
+    private static async Task<Results<Ok<AuthResponse>, Ok<MfaChallenge>, ProblemHttpResult>> Login(
         LoginRequest request,
         HttpContext http,
         PlatformDbContext db,
         PasswordService passwords,
+        MfaService mfa,
         TokenService tokens,
         IOptions<JwtOptions> jwt,
         IOptions<LockoutOptions> lockout,
@@ -72,12 +79,14 @@ internal static class AuthEndpoints
         if (failure is null && !passwords.Verify(user!, request.Password ?? string.Empty, out rehash))
         {
             failure = "bad_password";
-            user!.FailedLoginCount++;
-            if (user.FailedLoginCount >= lockout.Value.MaxFailedAttempts)
-            {
-                user.LockedUntil = now.AddMinutes(lockout.Value.LockoutMinutes);
-                user.FailedLoginCount = 0;
-            }
+            CountFailure(user!, lockout.Value, now);
+        }
+        else if (failure is null && user!.MfaEnabled)
+        {
+            // Password is right; the session is only issued after the authenticator code (see LoginMfa).
+            if (rehash) user.PasswordHash = passwords.Hash(user, request.Password!);
+            await db.SaveChangesAsync(ct);
+            return TypedResults.Ok(new MfaChallenge(true, mfa.CreateChallenge(tenant.Id, user.Id)));
         }
         else if (failure is null)
         {
@@ -109,6 +118,73 @@ internal static class AuthEndpoints
         var response = IssueTokens(db, tokens, jwt.Value, user!, tenant, http, now);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(response);
+    }
+
+    /// <summary>Second sign-in step: an authenticator code, or one of the user's recovery codes.</summary>
+    private static async Task<Results<Ok<AuthResponse>, ProblemHttpResult>> LoginMfa(
+        MfaLoginRequest request,
+        HttpContext http,
+        PlatformDbContext db,
+        MfaService mfa,
+        TokenService tokens,
+        IOptions<JwtOptions> jwt,
+        IOptions<LockoutOptions> lockout,
+        TimeProvider clock,
+        CancellationToken ct)
+    {
+        var expired = TypedResults.Problem(title: "Sign-in timed out. Enter your password again.", statusCode: StatusCodes.Status401Unauthorized);
+        if (!mfa.TryReadChallenge(request.MfaToken, out var tenantId, out var userId)) return expired;
+
+        var tenant = await db.Set<Tenant>().AsNoTracking().SingleOrDefaultAsync(t => t.Id == tenantId, ct);
+        if (tenant is null || tenant.Status != TenantStatus.Active) return expired;
+
+        using var scope = TenantScope.Begin(tenant.Id);
+        var user = await db.Set<User>().SingleOrDefaultAsync(u => u.Id == userId, ct);
+        var now = clock.GetUtcNow();
+        if (user is null || user.Status != UserStatus.Active || !user.MfaEnabled || user.MfaSecret is null) return expired;
+        if (user.LockedUntil is { } until && until > now) return expired;
+
+        string? failure = null;
+        var step = mfa.Verify(mfa.Unprotect(user.MfaSecret), request.Code, user.MfaLastStep);
+        if (step is not null) user.MfaLastStep = step;
+        else if (!mfa.UseRecoveryCode(user, request.Code))
+        {
+            failure = "bad_mfa_code";
+            CountFailure(user, lockout.Value, now);
+        }
+
+        db.Add(new LoginHistory
+        {
+            UserId = user.Id,
+            Email = Truncate(user.Email, 254),
+            Succeeded = failure is null,
+            FailureReason = failure,
+            IpAddress = http.Connection.RemoteIpAddress?.ToString(),
+            UserAgent = Truncate(http.Request.Headers.UserAgent.ToString(), 500),
+        });
+
+        if (failure is not null)
+        {
+            await db.SaveChangesAsync(ct);
+            return TypedResults.Problem(title: "That code is not right. Check your authenticator app and try again.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        user.FailedLoginCount = 0;
+        user.LockedUntil = null;
+        user.LastLoginAt = now;
+        var response = IssueTokens(db, tokens, jwt.Value, user, tenant, http, now);
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(response);
+    }
+
+    private static void CountFailure(User user, LockoutOptions lockout, DateTimeOffset now)
+    {
+        user.FailedLoginCount++;
+        if (user.FailedLoginCount >= lockout.MaxFailedAttempts)
+        {
+            user.LockedUntil = now.AddMinutes(lockout.LockoutMinutes);
+            user.FailedLoginCount = 0;
+        }
     }
 
     private static async Task<Results<Ok<AuthResponse>, ProblemHttpResult>> Refresh(
@@ -185,7 +261,7 @@ internal static class AuthEndpoints
         return user is null || tenant is null ? TypedResults.Unauthorized() : TypedResults.Ok(ToDto(user, tenant));
     }
 
-    private static AuthResponse IssueTokens(PlatformDbContext db, TokenService tokens, JwtOptions jwt, User user, Tenant tenant, HttpContext http, DateTimeOffset now) =>
+    internal static AuthResponse IssueTokens(PlatformDbContext db, TokenService tokens, JwtOptions jwt, User user, Tenant tenant, HttpContext http, DateTimeOffset now) =>
         IssueTokens(db, tokens, jwt, user, tenant, http, now, out _);
 
     private static AuthResponse IssueTokens(
@@ -206,5 +282,5 @@ internal static class AuthEndpoints
 
     private static UserDto ToDto(User u, Tenant t) => new(u.Id, u.Email, u.DisplayName, u.IsTenantAdmin, t.Id, t.Code, t.Name, u.IsPlatformAdmin);
 
-    private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
+    internal static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 }

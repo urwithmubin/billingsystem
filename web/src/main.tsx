@@ -5,6 +5,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import './index.css'
 import { AuthProvider, useAuth } from './lib/auth'
 import { AppShell } from './components/AppShell'
+import { AccountPage } from './pages/AccountPage'
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { CompaniesPage } from './pages/CompaniesPage'
@@ -69,8 +71,11 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route element={<RequireAuth><AppShell /></RequireAuth>}>
               <Route index element={<Home />} />
+              <Route path="account" element={<AccountPage />} />
               <Route path="platform/tenants" element={<TenantsPage />} />
               <Route path="setup/emails" element={<EmailLogPage />} />
               <Route path="companies" element={<CompaniesPage />} />

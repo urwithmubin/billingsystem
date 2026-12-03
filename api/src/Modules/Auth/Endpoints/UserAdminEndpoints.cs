@@ -20,7 +20,7 @@ public sealed record RoleDto(Guid Id, string Name, string? Description, IReadOnl
 public sealed record RoleRequest(string Name, string? Description, IReadOnlyList<string>? Permissions, uint? RowVersion);
 
 public sealed record UserListItem(Guid Id, string Email, string DisplayName, UserStatus Status, bool IsTenantAdmin, bool AllCompanies,
-    IReadOnlyList<Guid> RoleIds, IReadOnlyList<string> RoleNames, IReadOnlyList<Guid> CompanyIds, DateTimeOffset? LastLoginAt, bool IsLocked, uint RowVersion);
+    IReadOnlyList<Guid> RoleIds, IReadOnlyList<string> RoleNames, IReadOnlyList<Guid> CompanyIds, DateTimeOffset? LastLoginAt, bool IsLocked, uint RowVersion, bool MfaEnabled = false);
 
 public sealed record CreateUserRequest(string Email, string DisplayName, string Password, bool IsTenantAdmin, bool AllCompanies,
     IReadOnlyList<Guid>? RoleIds, IReadOnlyList<Guid>? CompanyIds);
@@ -182,7 +182,7 @@ internal static class UserAdminEndpoints
     private static IQueryable<UserListItem> ProjectUsers(IQueryable<User> q, DateTimeOffset now) => q.Select(u => new UserListItem(
         u.Id, u.Email, u.DisplayName, u.Status, u.IsTenantAdmin, u.AllCompanies,
         u.Roles.Select(r => r.RoleId).ToList(), u.Roles.Select(r => r.Role!.Name).ToList(),
-        u.CompanyAccess.Select(c => c.CompanyId).ToList(), u.LastLoginAt, u.LockedUntil > now, u.RowVersion));
+        u.CompanyAccess.Select(c => c.CompanyId).ToList(), u.LastLoginAt, u.LockedUntil > now, u.RowVersion, u.MfaEnabled));
 
     private static async Task<PagedResult<UserListItem>> ListUsers([AsParameters] PageQuery page, PlatformDbContext db, TimeProvider clock, CancellationToken ct)
     {

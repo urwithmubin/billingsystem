@@ -10,22 +10,32 @@ using Platform.SharedKernel.Security;
 
 namespace Platform.Modules.Workflow.Endpoints;
 
-public sealed record ApprovalLevelModel(int Level, string Name, decimal MinAmount, Guid? RoleId, Guid? UserId, string? Department = null, Guid? ProjectId = null);
+public sealed record ApprovalLevelModel(int Level, string Name, decimal MinAmount, Guid? RoleId, Guid? UserId, string? Department = null, Guid? ProjectId = null,
+    int? EscalateAfterHours = null, Guid? EscalateToUserId = null, Guid? EscalateToRoleId = null);
 
 public sealed record ApprovalTaskDto(Guid Id, ApprovalKind Kind, Guid DocumentId, string? DocumentNo, string Summary, decimal Amount,
-    int Level, string LevelName, Guid? SubmittedBy, string? SubmittedByName, DateTimeOffset SubmittedAt);
+    int Level, string LevelName, Guid? SubmittedBy, string? SubmittedByName, DateTimeOffset SubmittedAt, DateTimeOffset? EscalatedAt = null);
 
-public sealed record ApprovalHistoryDto(int Level, ApprovalStepAction Action, Guid? UserId, string? UserName, string? Remarks, DateTimeOffset At);
+public sealed record ApprovalHistoryDto(int Level, ApprovalStepAction Action, Guid? UserId, string? UserName, string? Remarks, DateTimeOffset At, string? OnBehalfOfName = null);
+
+public sealed record DelegationDto(Guid Id, Guid FromUserId, string FromUserName, Guid ToUserId, string ToUserName, DateOnly StartsOn, DateOnly EndsOn,
+    string? Reason, bool Cancelled, string State);
+
+public sealed record DelegationPerson(Guid Id, string Name);
+
+public sealed record DelegationRequest(Guid? FromUserId, Guid ToUserId, DateOnly StartsOn, DateOnly EndsOn, string? Reason);
 
 internal static class WorkflowEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
     {
+        DelegationEndpoints.Map(api);
+
         var levels = api.MapGroup("/approval-levels").WithTags("Workflow");
         levels.MapGet("/{kind}", async (ApprovalKind kind, PlatformDbContext db, CancellationToken ct) =>
             await db.Set<ApprovalLevel>().AsNoTracking().Where(l => l.Kind == kind)
                 .OrderBy(l => l.Level).ThenBy(l => l.Department).ThenBy(l => l.ProjectId)
-                .Select(l => new ApprovalLevelModel(l.Level, l.Name, l.MinAmount, l.RoleId, l.UserId, l.Department, l.ProjectId)).ToListAsync(ct))
+                .Select(l => new ApprovalLevelModel(l.Level, l.Name, l.MinAmount, l.RoleId, l.UserId, l.Department, l.ProjectId, l.EscalateAfterHours, l.EscalateToUserId, l.EscalateToRoleId)).ToListAsync(ct))
             .RequirePermission(Permissions.Setup.WorkflowManage);
 
         levels.MapPut("/{kind}", async (ApprovalKind kind, List<ApprovalLevelModel> models, PlatformDbContext db, CancellationToken ct) =>
@@ -40,7 +50,11 @@ internal static class WorkflowEndpoints
                     .Must(models[i].Level is >= 1 and <= 5, $"levels[{i}].level", "Use levels 1 to 5.")
                     .Must(models[i].MinAmount >= 0, $"levels[{i}].minAmount", "Cannot be negative.")
                     .Must(models[i].RoleId is null || models[i].UserId is null, $"levels[{i}].userId", "Pick a role or a user, not both.")
-                    .MaxLength($"levels[{i}].department", models[i].Department, 100);
+                    .MaxLength($"levels[{i}].department", models[i].Department, 100)
+                    .Must(models[i].EscalateAfterHours is null or (>= 1 and <= 720), $"levels[{i}].escalateAfterHours", "Use 1 to 720 hours.")
+                    .Must(models[i].EscalateToRoleId is null || models[i].EscalateToUserId is null, $"levels[{i}].escalateToUserId", "Pick a role or a user, not both.")
+                    .Must(models[i].EscalateAfterHours is not null || (models[i].EscalateToRoleId is null && models[i].EscalateToUserId is null),
+                        $"levels[{i}].escalateAfterHours", "Say after how many hours to escalate.");
             }
 
             if (!v.IsValid) return Results.ValidationProblem(v.Errors);
@@ -52,6 +66,7 @@ internal static class WorkflowEndpoints
                 {
                     Kind = kind, Level = m.Level, Name = m.Name.Trim(), MinAmount = m.MinAmount, RoleId = m.RoleId, UserId = m.UserId,
                     Department = string.IsNullOrWhiteSpace(m.Department) ? null : m.Department.Trim(), ProjectId = m.ProjectId,
+                    EscalateAfterHours = m.EscalateAfterHours, EscalateToUserId = m.EscalateToUserId, EscalateToRoleId = m.EscalateToRoleId,
                 });
             }
 
@@ -73,7 +88,7 @@ internal static class WorkflowEndpoints
             {
                 if (await engine.CanApproveAsync(t.Kind, t, t.SubmittedBy, ct))
                 {
-                    mine.Add(new ApprovalTaskDto(t.Id, t.Kind, t.DocumentId, t.DocumentNo, t.Summary, t.Amount, t.Level, t.LevelName, t.SubmittedBy, t.SubmittedByName, t.SubmittedAt));
+                    mine.Add(new ApprovalTaskDto(t.Id, t.Kind, t.DocumentId, t.DocumentNo, t.Summary, t.Amount, t.Level, t.LevelName, t.SubmittedBy, t.SubmittedByName, t.SubmittedAt, t.EscalatedAt));
                 }
             }
 
@@ -81,7 +96,7 @@ internal static class WorkflowEndpoints
         });
 
         approvals.MapGet("/history/{kind}/{documentId:guid}", async (ApprovalKind kind, Guid documentId, ApprovalEngine engine, CancellationToken ct) =>
-            (await engine.HistoryAsync(kind, documentId, ct)).Select(h => new ApprovalHistoryDto(h.Level, h.Action, h.UserId, h.UserName, h.Remarks, h.At)).ToList())
+            (await engine.HistoryAsync(kind, documentId, ct)).Select(h => new ApprovalHistoryDto(h.Level, h.Action, h.UserId, h.UserName, h.Remarks, h.At, h.OnBehalfOfName)).ToList())
             .RequirePermission(Permissions.Sales.View, Permissions.Sales.InvoicesManage, Permissions.Sales.InvoicesApprove,
                 Permissions.Expenses.View, Permissions.Expenses.Manage, Permissions.Expenses.Approve);
     }

@@ -40,13 +40,10 @@ public sealed class ApprovalEngine(
     {
         var level = document.PendingApprovalLevel ?? throw new BusinessRuleException("This document is not waiting for approval.");
         var task = await OpenTaskAsync(kind, document.Id, ct);
-        if (!await CanApproveAsync(kind, task, document.SubmittedBy, ct))
-        {
-            throw new PermissionDeniedException(ApprovePermission(kind));
-        }
+        var onBehalfOf = await AuthorizeAsync(kind, task, document.SubmittedBy, ct);
 
         task.Status = ApprovalTaskStatus.Done;
-        Record(kind, document.Id, level, ApprovalStepAction.Approved, remarks);
+        Record(kind, document.Id, level, ApprovalStepAction.Approved, remarks, onBehalfOf);
         var done = !await OpenNextAsync(kind, document, subject, level, ct);
         if (done) await NotifySubmitterAsync(kind, document, task, "approved", remarks, ct);
         return done;
@@ -58,14 +55,11 @@ public sealed class ApprovalEngine(
         var level = document.PendingApprovalLevel ?? throw new BusinessRuleException("This document is not waiting for approval.");
         if (string.IsNullOrWhiteSpace(remarks)) throw new BusinessRuleException("Say what needs correcting.", "remarks");
         var task = await OpenTaskAsync(kind, document.Id, ct);
-        if (!await CanApproveAsync(kind, task, null, ct))
-        {
-            throw new PermissionDeniedException(ApprovePermission(kind));
-        }
+        var onBehalfOf = await AuthorizeAsync(kind, task, null, ct);
 
         task.Status = ApprovalTaskStatus.Done;
         document.PendingApprovalLevel = null;
-        Record(kind, document.Id, level, ApprovalStepAction.Returned, remarks);
+        Record(kind, document.Id, level, ApprovalStepAction.Returned, remarks, onBehalfOf);
         await NotifySubmitterAsync(kind, document, task, "returned for correction", remarks, ct);
     }
 
@@ -75,14 +69,11 @@ public sealed class ApprovalEngine(
         var level = document.PendingApprovalLevel ?? throw new BusinessRuleException("This document is not waiting for approval.");
         if (string.IsNullOrWhiteSpace(remarks)) throw new BusinessRuleException("Give a reason for rejecting.", "remarks");
         var task = await OpenTaskAsync(kind, document.Id, ct);
-        if (!await CanApproveAsync(kind, task, document.SubmittedBy, ct))
-        {
-            throw new PermissionDeniedException(ApprovePermission(kind));
-        }
+        var onBehalfOf = await AuthorizeAsync(kind, task, document.SubmittedBy, ct);
 
         task.Status = ApprovalTaskStatus.Done;
         document.PendingApprovalLevel = null;
-        Record(kind, document.Id, level, ApprovalStepAction.Rejected, remarks);
+        Record(kind, document.Id, level, ApprovalStepAction.Rejected, remarks, onBehalfOf);
         await NotifySubmitterAsync(kind, document, task, "rejected", remarks, ct);
     }
 
@@ -96,14 +87,91 @@ public sealed class ApprovalEngine(
     }
 
     /// <summary>Whether the current user may act on the task (used for the inbox and to show buttons).</summary>
-    public async Task<bool> CanApproveAsync(ApprovalKind kind, ApprovalTask task, Guid? submittedBy, CancellationToken ct)
+    public async Task<bool> CanApproveAsync(ApprovalKind kind, ApprovalTask task, Guid? submittedBy, CancellationToken ct) =>
+        (await ResolveAsync(kind, task, submittedBy, ct)).Can;
+
+    /// <summary>Who may act: tenant admins; the level's user, role or permission holders; once escalated, the
+    /// escalation user or role; and anyone an eligible approver has delegated to for today.</summary>
+    private async Task<(bool Can, string? OnBehalfOf)> ResolveAsync(ApprovalKind kind, ApprovalTask task, Guid? submittedBy, CancellationToken ct)
     {
-        var admin = await access.IsTenantAdminAsync(ct);
-        if (admin) return true;
-        if (submittedBy is not null && submittedBy == context.UserId) return false;
-        if (task.ApproverUserId is { } userId) return userId == context.UserId;
-        if (task.ApproverRoleId is { } roleId) return (await access.RoleIdsAsync(ct)).Contains(roleId);
-        return await access.HasPermissionAsync(ApprovePermission(kind), ct);
+        if (await access.IsTenantAdminAsync(ct)) return (true, null);
+        if (submittedBy is not null && submittedBy == context.UserId) return (false, null);
+
+        var permission = ApprovePermission(kind);
+        var me = context.UserId;
+        var roles = await access.RoleIdsAsync(ct);
+        if (task.EscalatedAt is not null && (task.EscalateToUserId == me || (task.EscalateToRoleId is { } er && roles.Contains(er)))) return (true, null);
+        var direct = task.ApproverUserId is { } userId ? userId == me
+            : task.ApproverRoleId is { } roleId ? roles.Contains(roleId)
+            : await access.HasPermissionAsync(permission, ct);
+        if (direct) return (true, null);
+
+        foreach (var d in await DelegationsToMeAsync(ct))
+        {
+            if (d.FromUserId == submittedBy) continue;
+            if (await directory.IsApproverAsync(d.FromUserId, task.ApproverUserId, task.ApproverRoleId, permission, task.CompanyId, ct)
+                || (task.EscalatedAt is not null && (task.EscalateToUserId is not null || task.EscalateToRoleId is not null)
+                    && await directory.IsApproverAsync(d.FromUserId, task.EscalateToUserId, task.EscalateToRoleId, permission, task.CompanyId, ct)))
+            {
+                return (true, d.FromUserName);
+            }
+        }
+
+        return (false, null);
+    }
+
+    private async Task<string?> AuthorizeAsync(ApprovalKind kind, ApprovalTask task, Guid? submittedBy, CancellationToken ct)
+    {
+        var (can, onBehalfOf) = await ResolveAsync(kind, task, submittedBy, ct);
+        return can ? onBehalfOf : throw new PermissionDeniedException(ApprovePermission(kind));
+    }
+
+    private List<ApprovalDelegation>? delegationsToMe;
+
+    private async Task<List<ApprovalDelegation>> DelegationsToMeAsync(CancellationToken ct)
+    {
+        if (delegationsToMe is not null) return delegationsToMe;
+        var today = Today;
+        return delegationsToMe = context.UserId is not { } me ? [] : await db.Set<ApprovalDelegation>().AsNoTracking()
+            .Where(d => d.ToUserId == me && d.CancelledAt == null && d.StartsOn <= today && d.EndsOn >= today)
+            .OrderBy(d => d.StartsOn).ToListAsync(ct);
+    }
+
+    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+
+    /// <summary>
+    /// Escalates open tasks in the current tenant whose wait has passed the level's limit: records it in the
+    /// history, lets the escalation user or role act, and e-mails them (or, with no target, reminds the approvers).
+    /// </summary>
+    public async Task<int> EscalateDueAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var due = await db.Set<ApprovalTask>()
+            .Where(t => t.Status == ApprovalTaskStatus.Open && t.EscalatedAt == null && t.EscalateAt != null && t.EscalateAt <= now)
+            .OrderBy(t => t.EscalateAt).Take(200).ToListAsync(ct);
+        foreach (var task in due)
+        {
+            task.EscalatedAt = now;
+            var hours = Math.Max(1, (int)Math.Round((now - task.SubmittedAt).TotalHours));
+            var permission = ApprovePermission(task.Kind);
+            var hasTarget = task.EscalateToUserId is not null || task.EscalateToRoleId is not null;
+            var recipients = hasTarget
+                ? await directory.ApproversAsync(task.EscalateToUserId, task.EscalateToRoleId, permission, task.CompanyId, ct)
+                : await directory.ApproversAsync(task.ApproverUserId, task.ApproverRoleId, permission, task.CompanyId, ct);
+            Record(task.Kind, task.DocumentId, task.Level, ApprovalStepAction.Escalated,
+                $"Waiting about {hours} h at {task.LevelName}. " + (hasTarget ? $"Escalated to {string.Join(", ", recipients.Select(r => r.Name))}." : "Approvers reminded."),
+                userName: "System");
+            foreach (var r in recipients.Where(r => r.UserId != task.SubmittedBy))
+            {
+                email.Enqueue(r.Email, $"{(hasTarget ? "Escalated" : "Reminder")}: {Title(task)} is waiting for approval",
+                    $"Hello {r.Name},\n\n{Title(task)} for {task.Amount:N2}, submitted by {task.SubmittedByName ?? "someone"}, has waited about {hours} hours " +
+                    $"at level {task.Level} ({task.LevelName}).{(hasTarget ? " It has been escalated to you, so you can approve it now." : "")}\n\n" +
+                    $"Open it: {Link(task.Kind, task.DocumentId)}\n",
+                    "approval.escalated");
+            }
+        }
+
+        return due.Count;
     }
 
     public Task<List<ApprovalHistory>> HistoryAsync(ApprovalKind kind, Guid documentId, CancellationToken ct) =>
@@ -139,6 +207,9 @@ public sealed class ApprovalEngine(
             SubmittedBy = document.SubmittedBy,
             SubmittedByName = submitterName ?? context.UserName,
             SubmittedAt = clock.GetUtcNow(),
+            EscalateAt = next.EscalateAfterHours is int hours and > 0 ? clock.GetUtcNow().AddHours(hours) : null,
+            EscalateToUserId = next.EscalateToUserId,
+            EscalateToRoleId = next.EscalateToRoleId,
         };
         db.Add(task);
         await NotifyApproversAsync(kind, document, task, ct);
@@ -162,12 +233,28 @@ public sealed class ApprovalEngine(
 
     private async Task NotifyApproversAsync(ApprovalKind kind, IApprovable document, ApprovalTask task, CancellationToken ct)
     {
-        var recipients = await directory.ApproversAsync(task.ApproverUserId, task.ApproverRoleId, ApprovePermission(kind), task.CompanyId, ct);
-        foreach (var r in recipients.Where(r => r.UserId != document.SubmittedBy))
+        var recipients = (await directory.ApproversAsync(task.ApproverUserId, task.ApproverRoleId, ApprovePermission(kind), task.CompanyId, ct))
+            .Where(r => r.UserId != document.SubmittedBy).ToList();
+        foreach (var r in recipients)
         {
             email.Enqueue(r.Email, $"Approval needed: {Title(task)}",
                 $"Hello {r.Name},\n\n{task.SubmittedByName ?? "Someone"} submitted {Title(task)} for {task.Amount:N2}. " +
                 $"It is waiting for your approval at level {task.Level} ({task.LevelName}).\n\nOpen it: {Link(kind, task.DocumentId)}\n",
+                "approval.pending");
+        }
+
+        // People covering for an approver hear about it too.
+        var today = Today;
+        var ids = recipients.Select(r => r.UserId).ToList();
+        var delegations = await db.Set<ApprovalDelegation>().AsNoTracking()
+            .Where(d => ids.Contains(d.FromUserId) && d.CancelledAt == null && d.StartsOn <= today && d.EndsOn >= today).ToListAsync(ct);
+        foreach (var group in delegations.Where(d => d.ToUserId != document.SubmittedBy && !ids.Contains(d.ToUserId)).GroupBy(d => d.ToUserId))
+        {
+            if (await directory.UserAsync(group.Key, ct) is not { } r) continue;
+            var forWhom = string.Join(", ", group.Select(d => d.FromUserName).Distinct());
+            email.Enqueue(r.Email, $"Approval needed (for {forWhom}): {Title(task)}",
+                $"Hello {r.Name},\n\nYou are covering approvals for {forWhom}. {task.SubmittedByName ?? "Someone"} submitted {Title(task)} for {task.Amount:N2}, " +
+                $"waiting at level {task.Level} ({task.LevelName}).\n\nOpen it: {Link(kind, task.DocumentId)}\n",
                 "approval.pending");
         }
     }
@@ -207,16 +294,17 @@ public sealed class ApprovalEngine(
         await db.Set<ApprovalTask>().SingleOrDefaultAsync(t => t.Kind == kind && t.DocumentId == documentId && t.Status == ApprovalTaskStatus.Open, ct)
         ?? throw new BusinessRuleException("This document has no open approval.");
 
-    private void Record(ApprovalKind kind, Guid documentId, int level, ApprovalStepAction action, string? remarks) =>
+    private void Record(ApprovalKind kind, Guid documentId, int level, ApprovalStepAction action, string? remarks, string? onBehalfOf = null, string? userName = null) =>
         db.Add(new ApprovalHistory
         {
             Kind = kind,
             DocumentId = documentId,
             Level = level,
             Action = action,
-            UserId = context.UserId,
-            UserName = context.UserName,
+            UserId = userName is null ? context.UserId : null,
+            UserName = userName ?? context.UserName,
             Remarks = remarks?.Trim(),
+            OnBehalfOfName = onBehalfOf,
             At = clock.GetUtcNow(),
         });
 }

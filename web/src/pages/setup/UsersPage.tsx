@@ -9,7 +9,7 @@ import { Alert, Button, Card, Field, Input, Modal, StatusBadge, fieldErrors } fr
 
 type User = {
   id: string; email: string; displayName: string; status: 1 | 2; isTenantAdmin: boolean; allCompanies: boolean
-  roleIds: string[]; roleNames: string[]; companyIds: string[]; lastLoginAt: string | null; isLocked: boolean; rowVersion: number
+  roleIds: string[]; roleNames: string[]; companyIds: string[]; lastLoginAt: string | null; isLocked: boolean; rowVersion: number; mfaEnabled?: boolean
 }
 type Role = { id: string; name: string }
 
@@ -36,6 +36,7 @@ export function UsersPage() {
             { header: 'Name', cell: (u) => <span className="font-medium">{u.displayName}</span> },
             { header: 'Email', cell: (u) => u.email },
             { header: 'Roles', cell: (u) => (u.isTenantAdmin ? 'Tenant admin' : u.roleNames.join(', ') || '–') },
+            { header: 'Two-step', cell: (u) => (u.mfaEnabled ? <span className="text-xs font-medium text-green-700">On</span> : <span className="text-xs text-slate-400">Off</span>), className: 'hidden lg:table-cell' },
             { header: 'Last sign-in', cell: (u) => (u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'), className: 'hidden md:table-cell' },
             { header: 'Status', cell: (u) => (u.isLocked ? <span className="text-xs font-medium text-amber-700">Locked</span> : <StatusBadge active={u.status === 1} />) },
           ]}
@@ -62,6 +63,7 @@ function UserEditor({ user, onClose }: { user: User | null; onClose: () => void 
       : api('/users', json(form)),
     [['users']], onClose)
   const reset = useSave(() => api(`/users/${user!.id}/password`, json({ newPassword })), [['users']], () => setNewPassword(''))
+  const resetMfa = useSave(() => api(`/users/${user!.id}/mfa/reset`, { method: 'POST' }), [['users']])
 
   const toggle = (key: 'roleIds' | 'companyIds', id: string) =>
     setForm({ ...form, [key]: form[key].includes(id) ? form[key].filter((x) => x !== id) : [...form[key], id] })
@@ -115,6 +117,12 @@ function UserEditor({ user, onClose }: { user: User | null; onClose: () => void 
           </Field>
           <Button type="submit" variant="secondary" disabled={reset.isPending}>{reset.isSuccess ? 'Password set' : 'Set password'}</Button>
         </form>
+      )}
+      {user?.mfaEnabled && (
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-4 text-sm">
+          <span className="text-slate-600">Two-step sign-in is on. Lost phone and recovery codes? Switch it off so they can sign in with the password and set it up again.</span>
+          <Button variant="secondary" disabled={resetMfa.isPending || resetMfa.isSuccess} onClick={() => resetMfa.mutate(undefined)}>{resetMfa.isSuccess ? 'Switched off' : 'Switch off'}</Button>
+        </div>
       )}
     </Modal>
   )

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useAccess } from '../lib/access'
 import { Button } from './ui'
@@ -149,7 +149,7 @@ export function AppShell() {
           <span className="truncate text-sm text-slate-500">{user?.tenantName}</span>
           <div className="flex items-center gap-3">
             <NotificationBell />
-            <span className="hidden text-sm text-slate-700 sm:inline">{user?.displayName}</span>
+            <Link to="/account" className="hidden text-sm text-slate-700 hover:text-brand-700 hover:underline sm:inline" title="My account">{user?.displayName}</Link>
             <Button variant="secondary" onClick={logout}>Sign out</Button>
           </div>
         </header>

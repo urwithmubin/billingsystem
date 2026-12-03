@@ -97,6 +97,78 @@ namespace Platform.Api.Migrations
                     b.ToTable("login_history", "auth");
                 });
 
+            modelBuilder.Entity("Platform.Modules.Auth.Domain.PasswordResetToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("RequestedByIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("requested_by_ip");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_password_reset_tokens");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_password_reset_tokens_tenant_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_password_reset_tokens_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_password_reset_tokens_user_id");
+
+                    b.ToTable("password_reset_tokens", "auth");
+                });
+
             modelBuilder.Entity("Platform.Modules.Auth.Domain.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -289,6 +361,24 @@ namespace Platform.Api.Migrations
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
+
+                    b.Property<bool>("MfaEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mfa_enabled");
+
+                    b.Property<long?>("MfaLastStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("mfa_last_step");
+
+                    b.PrimitiveCollection<List<string>>("MfaRecoveryCodes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("mfa_recovery_codes");
+
+                    b.Property<string>("MfaSecret")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("mfa_secret");
 
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()
@@ -5795,6 +5885,91 @@ namespace Platform.Api.Migrations
                     b.ToTable("stores", "store");
                 });
 
+            modelBuilder.Entity("Platform.Modules.Workflow.Domain.ApprovalDelegation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_user_id");
+
+                    b.Property<string>("FromUserName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("from_user_name");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("reason");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_user_id");
+
+                    b.Property<string>("ToUserName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("to_user_name");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_approval_delegations");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_approval_delegations_tenant_id");
+
+                    b.HasIndex("TenantId", "FromUserId", "EndsOn")
+                        .HasDatabaseName("ix_approval_delegations_tenant_id_from_user_id_ends_on");
+
+                    b.HasIndex("TenantId", "ToUserId", "EndsOn")
+                        .HasDatabaseName("ix_approval_delegations_tenant_id_to_user_id_ends_on");
+
+                    b.ToTable("approval_delegations", "workflow");
+                });
+
             modelBuilder.Entity("Platform.Modules.Workflow.Domain.ApprovalHistory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5829,6 +6004,11 @@ namespace Platform.Api.Migrations
                     b.Property<int>("Level")
                         .HasColumnType("integer")
                         .HasColumnName("level");
+
+                    b.Property<string>("OnBehalfOfName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("on_behalf_of_name");
 
                     b.Property<string>("Remarks")
                         .HasMaxLength(1000)
@@ -5893,6 +6073,18 @@ namespace Platform.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("department");
+
+                    b.Property<int?>("EscalateAfterHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("escalate_after_hours");
+
+                    b.Property<Guid?>("EscalateToRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("escalate_to_role_id");
+
+                    b.Property<Guid?>("EscalateToUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("escalate_to_user_id");
 
                     b.Property<int>("Kind")
                         .HasColumnType("integer")
@@ -5996,6 +6188,22 @@ namespace Platform.Api.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("document_no");
 
+                    b.Property<DateTimeOffset?>("EscalateAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("escalate_at");
+
+                    b.Property<Guid?>("EscalateToRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("escalate_to_role_id");
+
+                    b.Property<Guid?>("EscalateToUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("escalate_to_user_id");
+
+                    b.Property<DateTimeOffset?>("EscalatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("escalated_at");
+
                     b.Property<int>("Kind")
                         .HasColumnType("integer")
                         .HasColumnName("kind");
@@ -6059,6 +6267,9 @@ namespace Platform.Api.Migrations
 
                     b.HasIndex("Kind", "DocumentId")
                         .HasDatabaseName("ix_approval_tasks_kind_document_id");
+
+                    b.HasIndex("Status", "EscalateAt")
+                        .HasDatabaseName("ix_approval_tasks_status_escalate_at");
 
                     b.HasIndex("TenantId", "Status", "Kind")
                         .HasDatabaseName("ix_approval_tasks_tenant_id_status_kind");
@@ -6198,6 +6409,16 @@ namespace Platform.Api.Migrations
                         .HasDatabaseName("ix_email_outbox_tenant_id_created_at");
 
                     b.ToTable("email_outbox", "core");
+                });
+
+            modelBuilder.Entity("Platform.Modules.Auth.Domain.PasswordResetToken", b =>
+                {
+                    b.HasOne("Platform.Modules.Auth.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_password_reset_tokens_user_user_id");
                 });
 
             modelBuilder.Entity("Platform.Modules.Auth.Domain.RefreshToken", b =>

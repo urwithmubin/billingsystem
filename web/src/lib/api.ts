@@ -66,8 +66,21 @@ async function parse<T>(response: Response): Promise<T> {
   return body as T
 }
 
-export async function login(tenantCode: string, email: string, password: string) {
-  return store(await parse<AuthResponse>(await send('/auth/login', { method: 'POST', body: JSON.stringify({ tenantCode, email, password }) })))
+export type MfaChallenge = { mfaRequired: true; mfaToken: string }
+
+/** Signs in, or returns a challenge when the account has two-factor sign-in on. */
+export async function login(tenantCode: string, email: string, password: string): Promise<User | MfaChallenge> {
+  const body = await parse<AuthResponse | MfaChallenge>(await send('/auth/login', { method: 'POST', body: JSON.stringify({ tenantCode, email, password }) }))
+  return 'mfaRequired' in body ? body : store(body)
+}
+
+export async function loginMfa(mfaToken: string, code: string) {
+  return store(await parse<AuthResponse>(await send('/auth/login/mfa', { method: 'POST', body: JSON.stringify({ mfaToken, code }) })))
+}
+
+/** Calls an endpoint that needs no session (forgot / reset password). */
+export async function anonymous<T>(path: string, body: unknown): Promise<T> {
+  return parse<T>(await send(path, { method: 'POST', body: JSON.stringify(body) }))
 }
 
 /** Restores a session from the stored refresh token. Concurrent callers share one refresh call. */

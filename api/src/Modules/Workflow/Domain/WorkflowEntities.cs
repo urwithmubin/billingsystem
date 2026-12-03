@@ -34,6 +34,14 @@ public sealed class ApprovalLevel : TenantEntity
 
     /// <summary>Only documents of this project, or any project when null.</summary>
     public Guid? ProjectId { get; set; }
+
+    /// <summary>
+    /// Escalate when the document has waited this many hours at this level. The escalation user or role can then
+    /// approve too, and is e-mailed; with neither set, the level's approvers get a reminder.
+    /// </summary>
+    public int? EscalateAfterHours { get; set; }
+    public Guid? EscalateToUserId { get; set; }
+    public Guid? EscalateToRoleId { get; set; }
 }
 
 public enum ApprovalStepAction
@@ -43,6 +51,7 @@ public enum ApprovalStepAction
     Returned = 3,
     Cancelled = 4,
     Rejected = 5,
+    Escalated = 6,
 }
 
 /// <summary>Append-only history of who did what at which level.</summary>
@@ -57,6 +66,9 @@ public sealed class ApprovalHistory : TenantEntity
     public string? UserName { get; set; }
     public string? Remarks { get; set; }
     public DateTimeOffset At { get; set; }
+
+    /// <summary>Set when a delegate acted for the approver, e.g. while they were on leave.</summary>
+    public string? OnBehalfOfName { get; set; }
 }
 
 public enum ApprovalTaskStatus
@@ -83,6 +95,29 @@ public sealed class ApprovalTask : TenantEntity
     public string? SubmittedByName { get; set; }
     public DateTimeOffset SubmittedAt { get; set; }
     public ApprovalTaskStatus Status { get; set; } = ApprovalTaskStatus.Open;
+
+    /// <summary>When the task escalates if still open (from the level's rule), or null for never.</summary>
+    public DateTimeOffset? EscalateAt { get; set; }
+    public DateTimeOffset? EscalatedAt { get; set; }
+    public Guid? EscalateToUserId { get; set; }
+    public Guid? EscalateToRoleId { get; set; }
+}
+
+/// <summary>
+/// Hands one user's approvals to another for a date range (PRD section 28: delegation). While active the delegate
+/// can act on anything the delegator could; history records "on behalf of". The delegate cannot approve their own
+/// documents this way.
+/// </summary>
+public sealed class ApprovalDelegation : TenantEntity
+{
+    public Guid FromUserId { get; set; }
+    public string FromUserName { get; set; } = "";
+    public Guid ToUserId { get; set; }
+    public string ToUserName { get; set; } = "";
+    public DateOnly StartsOn { get; set; }
+    public DateOnly EndsOn { get; set; }
+    public string? Reason { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
 }
 
 /// <summary>Implemented by documents that use the approval engine.</summary>

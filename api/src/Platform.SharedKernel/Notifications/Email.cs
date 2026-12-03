@@ -73,4 +73,12 @@ public interface IApproverDirectory
     Task<List<EmailRecipient>> ApproversAsync(Guid? userId, Guid? roleId, string permission, Guid? companyId, CancellationToken ct);
 
     Task<EmailRecipient?> UserAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
+    /// Whether an active user could act at a level routed to <paramref name="targetUserId"/> /
+    /// <paramref name="targetRoleId"/> / <paramref name="permission"/>; used for delegated approvals.
+    /// </summary>
+    Task<List<EmailRecipient>> ActiveUsersAsync(CancellationToken ct);
+
+    Task<bool> IsApproverAsync(Guid userId, Guid? targetUserId, Guid? targetRoleId, string permission, Guid? companyId, CancellationToken ct);
 }
