@@ -60,6 +60,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
     section: 'Sales',
     items: [
       { label: 'Invoices', to: '/sales/invoices', permissions: ['sales.view', 'sales.invoices.manage', 'sales.invoices.approve'] },
+      { label: 'Recurring invoices', to: '/sales/recurring', permissions: ['sales.invoices.manage'] },
       { label: 'Credit notes', to: '/sales/credit-notes', permissions: ['sales.view', 'sales.invoices.manage', 'sales.invoices.approve'] },
       { label: 'Receipts', to: '/sales/receipts', permissions: ['sales.view', 'sales.receipts.manage'] },
       { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'] },
@@ -93,6 +94,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
       { label: 'Statements', to: '/reports/statements', permissions: ['reports.view', 'sales.view', 'expenses.view'] },
       { label: 'Tax summary', to: '/reports/tax', permissions: ['reports.view'] },
       { label: 'Travel & claims', to: '/reports/claims', permissions: ['reports.view', 'expenses.view'] },
+      { label: 'Scheduled reports', to: '/reports/schedules', permissions: ['reports.view'] },
       { label: 'Project employee cost', to: '/people/cost', permissions: ['employees.view', 'employees.manage', 'reports.view'] },
       { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'] },
     ],

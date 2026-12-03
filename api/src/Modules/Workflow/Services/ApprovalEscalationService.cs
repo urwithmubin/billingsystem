@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -37,28 +36,15 @@ public sealed class ApprovalEscalationService(IServiceScopeFactory scopes, IConf
     }
 
     /// <summary>One pass over every active tenant. Returns how many approvals were escalated.</summary>
-    public async Task<int> RunOnceAsync(CancellationToken ct)
+    public Task<int> RunOnceAsync(CancellationToken ct) => TenantJobs.ForEachTenantAsync(scopes, async (services, token) =>
     {
-        List<Guid> tenants;
-        using (var scope = scopes.CreateScope())
+        var count = await services.GetRequiredService<ApprovalEngine>().EscalateDueAsync(token);
+        if (count > 0)
         {
-            tenants = await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database
-                .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM core.tenants WHERE status = 1").ToListAsync(ct);
+            await services.GetRequiredService<PlatformDbContext>().SaveChangesAsync(token);
+            logger.LogInformation("Escalated {Count} approvals.", count);
         }
 
-        var total = 0;
-        foreach (var tenantId in tenants)
-        {
-            using var tenant = TenantScope.Begin(tenantId);
-            using var scope = scopes.CreateScope();
-            var engine = scope.ServiceProvider.GetRequiredService<ApprovalEngine>();
-            var count = await engine.EscalateDueAsync(ct);
-            if (count == 0) continue;
-            await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().SaveChangesAsync(ct);
-            total += count;
-            logger.LogInformation("Escalated {Count} approvals in tenant {Tenant}.", count, tenantId);
-        }
-
-        return total;
-    }
+        return count;
+    }, ct);
 }

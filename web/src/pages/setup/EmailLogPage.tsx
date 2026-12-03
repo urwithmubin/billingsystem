@@ -6,7 +6,7 @@ import { DataTable, Pager } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { Card, Input, Select } from '../../components/ui'
 
-type Email = { id: string; to: string; subject: string; body: string; category: string | null; status: number; attempts: number; createdAt: string; sentAt: string | null; lastError: string | null }
+type Email = { id: string; to: string; subject: string; body: string; category: string | null; status: number; attempts: number; createdAt: string; sentAt: string | null; lastError: string | null; attachmentName?: string | null }
 
 const statuses: Record<number, { label: string; tone: string }> = {
   1: { label: 'Queued', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
@@ -29,7 +29,7 @@ export function EmailLogPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">E-mail log</h1>
-        <p className="mt-1 text-sm text-slate-500">Approvers are e-mailed when something waits for them, and submitters when it is approved, returned or rejected. Failed sends are retried up to five times.</p>
+        <p className="mt-1 text-sm text-slate-500">Everything the platform e-mails: approvals and their outcomes, password resets, recurring invoice drafts and scheduled reports. Failed sends are retried up to five times.</p>
       </div>
       <Card
         title={rows.data ? `${rows.data.total} e-mails` : ''}
@@ -56,6 +56,7 @@ export function EmailLogPage() {
               cell: (m) => (
                 <div>
                   {m.subject}
+                  {m.attachmentName && <span className="ml-2 text-xs text-slate-500">📎 {m.attachmentName}</span>}
                   {open === m.id && <pre className="mt-2 whitespace-pre-wrap rounded bg-slate-50 p-3 font-sans text-xs text-slate-700">{m.body}</pre>}
                   {open === m.id && m.lastError && <p className="mt-1 text-xs text-red-700">Last error: {m.lastError}</p>}
                 </div>

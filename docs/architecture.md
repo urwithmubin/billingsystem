@@ -162,6 +162,13 @@ The `Sales` module (`sales` schema) follows PRD sections 17 to 19.
   credit note reverses both; an invoice with posted credit notes cannot be cancelled. Project revenue is net of
   posted credit notes.
 
+- Recurring invoices (`/recurring-invoices`, table `sales.recurring_invoices`): made from an existing invoice, whose
+  request (company, customer, order, project, lines, taxes, deductions, terms) is stored as a JSON template.
+  `RecurringInvoiceJob` creates a draft dated on each run date (due date keeps the source's payment days), then
+  e-mails the owner to review and submit. Dates follow the first date's day of month; up to 12 missed runs are
+  caught up per pass. Invalid runs (inactive customer, closed period, lost access) pause the schedule and tell the
+  owner. "Create now" makes the next one immediately.
+
 ## People and project cost
 
 The `People` module (`people` schema, PRD section 21) keeps only operational employee data: department,
@@ -220,6 +227,26 @@ The `Reports` module reads across the other modules and owns no tables.
   consumption. Each tile links to the filtered list.
 - The `order-expiry` notification flags active customer orders ending within 15 days, or enforced orders with
   under 10% of value left, for users who can manage orders or invoices.
+- Scheduled reports (`/report-schedules`, table `reports.report_schedules`): a report from `ReportCatalog`
+  (registers, tax summary, claims, project finance, vendor summary), Excel or CSV, daily (previous day), weekly
+  (Mondays, previous week) or monthly (the 1st, previous month), to up to 20 addresses. `ReportScheduleJob` runs due
+  schedules tenant by tenant as the owner (`UserScope`); `ReportRunner` invokes the report endpoint's own request
+  delegate in-process, so parameter binding, the permission filter and company scoping are exactly those of a
+  download. The file goes out as an e-mail attachment (`email_outbox.attachment_*`, at most 10 MB). A refused or
+  failed run pauses the schedule and e-mails the owner; whoever resumes it becomes the owner.
+
+## Background jobs
+
+Jobs run inside the API process and work tenant by tenant (`TenantJobs.ForEachTenantAsync`), each in its own DI
+scope under `TenantScope`, so row-level security applies. Jobs that act for a person also set `UserScope`, so the
+same permission and company checks as a request apply. Each can be switched off by configuration:
+
+| Job | Setting | Default interval |
+| --- | --- | --- |
+| E-mail dispatch | `Email:DispatchEnabled`, `Email:PollSeconds` | 15 s |
+| Approval escalation | `Workflow:EscalationEnabled`, `Workflow:EscalationPollMinutes` | 5 min |
+| Recurring invoices | `Sales:RecurringEnabled`, `Sales:RecurringPollMinutes` | 30 min |
+| Scheduled reports | `Reports:SchedulesEnabled`, `Reports:SchedulePollMinutes` | 30 min |
 
 ## E-mail
 

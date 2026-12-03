@@ -33,7 +33,14 @@ public sealed class EmailMessage : Entity
     public DateTimeOffset NextAttemptAt { get; set; }
     public DateTimeOffset? SentAt { get; set; }
     public string? LastError { get; set; }
+
+    /// <summary>Optional single attachment (scheduled reports). Kept small: at most 10 MB.</summary>
+    public string? AttachmentName { get; set; }
+    public string? AttachmentContentType { get; set; }
+    public byte[]? AttachmentContent { get; set; }
 }
+
+public sealed record EmailAttachment(string FileName, string ContentType, byte[] Content);
 
 internal sealed class EmailMessageConfiguration : IEntityTypeConfiguration<EmailMessage>
 {
@@ -44,6 +51,8 @@ internal sealed class EmailMessageConfiguration : IEntityTypeConfiguration<Email
         b.Property(x => x.Subject).HasMaxLength(300);
         b.Property(x => x.Category).HasMaxLength(50);
         b.Property(x => x.LastError).HasMaxLength(1000);
+        b.Property(x => x.AttachmentName).HasMaxLength(200);
+        b.Property(x => x.AttachmentContentType).HasMaxLength(100);
         b.HasIndex(x => new { x.Status, x.NextAttemptAt });
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
     }
@@ -53,6 +62,8 @@ internal sealed class EmailMessageConfiguration : IEntityTypeConfiguration<Email
 public interface IEmailOutbox
 {
     void Enqueue(string to, string subject, string body, string? category = null);
+
+    void Enqueue(string to, string subject, string body, string? category, EmailAttachment attachment);
 }
 
 /// <summary>Delivers one message (SMTP in production, a log line in development).</summary>

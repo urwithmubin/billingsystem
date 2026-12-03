@@ -11,6 +11,7 @@ import { DocumentStatus } from '../../components/DocumentStatus'
 import { Attachments } from '../../components/Attachments'
 import { ApprovalHistory } from '../../components/ApprovalHistory'
 import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { MakeRecurringDialog } from './RecurringInvoicesPage'
 import { creditNoteStatuses, invoiceStatuses, type CustomerOrder, type Invoice, type InvoiceLine } from './salesTypes'
 
 const emptyLine = (): InvoiceLine => ({ itemKind: 2, materialId: null, serviceId: null, brandId: null, description: null, uomId: null, quantity: 1, rate: null, discountPercent: null, taxCategoryId: null })
@@ -48,6 +49,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
   const [lines, setLines] = useState<InvoiceLine[]>(() => invoice?.lines.length ? invoice.lines : [emptyLine()])
   const [deductionIds, setDeductionIds] = useState<string[] | null>(() => invoice ? invoice.taxLines.filter((t) => t.kind === 2).map((t) => t.taxId) : null)
   const [dialog, setDialog] = useState<'cancel' | 'return' | null>(null)
+  const [recurring, setRecurring] = useState(false)
   const [reason, setReason] = useState('')
 
   const companyId = header.companyId || (companies.length === 1 ? companies[0].id : '')
@@ -126,6 +128,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
           {invoice && status !== 7 && !(status === 1 && !invoice.invoiceNo) && (can('sales.invoices.manage') || can('sales.invoices.cancel')) && (
             <Button type="button" variant="ghost" onClick={() => { setReason(''); setDialog('cancel') }}>Cancel…</Button>
           )}
+          {invoice && status !== 7 && can('sales.invoices.manage') && <Button type="button" variant="secondary" onClick={() => setRecurring(true)}>Make recurring</Button>}
           {invoice && status === 1 && !invoice.invoiceNo && editable && <Button type="button" variant="ghost" onClick={() => remove.mutate(undefined)}>Delete draft</Button>}
         </div>
       </div>
@@ -327,6 +330,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
       {invoice && <ApprovalHistory kind="Invoice" documentId={invoice.id} version={invoice.rowVersion} />}
       {invoice && <Attachments entityType="Invoice" entityId={invoice.id} canEdit={can('sales.invoices.manage') && status !== 7} />}
 
+      {recurring && invoice && <MakeRecurringDialog invoiceId={invoice.id} customerName={invoice.customerName} onClose={() => setRecurring(false)} />}
       <Modal title={dialog === 'return' ? 'Return for correction' : 'Cancel invoice'} open={dialog !== null} onClose={() => setDialog(null)}>
         <div className="space-y-4">
           {dialog === 'cancel' && status >= 4 && <p className="text-sm text-slate-600">The number stays used and the invoice remains in the register as cancelled. Its value is released back to the PO.</p>}

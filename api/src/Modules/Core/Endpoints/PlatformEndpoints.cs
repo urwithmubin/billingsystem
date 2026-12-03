@@ -23,7 +23,7 @@ public sealed record AuditEventDto(Guid Id, string EntityType, Guid EntityId, st
 public sealed record AuditQuery(int? Page, int? PageSize, string? EntityType, Guid? EntityId, Guid? UserId, string? Action, DateTimeOffset? From, DateTimeOffset? To);
 
 public sealed record EmailMessageDto(Guid Id, string To, string Subject, string Body, string? Category, EmailStatus Status, int Attempts,
-    DateTimeOffset CreatedAt, DateTimeOffset? SentAt, string? LastError);
+    DateTimeOffset CreatedAt, DateTimeOffset? SentAt, string? LastError, string? AttachmentName = null);
 
 /// <summary>Numbering rules, the audit trail and the e-mail log.</summary>
 internal static class PlatformEndpoints
@@ -51,7 +51,7 @@ internal static class PlatformEndpoints
             }
 
             return await q.OrderByDescending(m => m.CreatedAt)
-                .Select(m => new EmailMessageDto(m.Id, m.To, m.Subject, m.Body, m.Category, m.Status, m.Attempts, m.CreatedAt, m.SentAt, m.LastError))
+                .Select(m => new EmailMessageDto(m.Id, m.To, m.Subject, m.Body, m.Category, m.Status, m.Attempts, m.CreatedAt, m.SentAt, m.LastError, m.AttachmentName))
                 .ToPagedAsync(page, ct);
         }).WithTags("Audit").RequirePermission(Permissions.Audit.View);
     }
