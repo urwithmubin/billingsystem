@@ -104,7 +104,7 @@ app.MapGet("/health", async (PlatformDbContext db, CancellationToken ct) =>
     .AllowAnonymous()
     .ExcludeFromDescription();
 
-var api = app.MapGroup("/api/v1");
+var api = app.MapGroup("/api/v1").AddEndpointFilter<Platform.Modules.Core.Subscriptions.SubscriptionFilter>();
 foreach (var module in modules)
 {
     module.MapEndpoints(api);

@@ -15,6 +15,8 @@ public sealed class CoreModule : IModule
     {
         services.AddScoped<INumberGenerator, NumberGenerator>();
         services.AddScoped<Services.DocumentPeriods>();
+        services.AddMemoryCache();
+        services.AddScoped<Subscriptions.SubscriptionService>();
         services.AddSingleton<Attachments.IFileStore, Attachments.LocalFileStore>();
 
         var email = configuration.GetSection(Email.EmailOptions.Section);
@@ -31,5 +33,6 @@ public sealed class CoreModule : IModule
         CoreEndpoints.Map(api);
         PlatformEndpoints.Map(api);
         Attachments.AttachmentEndpoints.Map(api);
+        Subscriptions.SubscriptionEndpoints.Map(api);
     }
 }

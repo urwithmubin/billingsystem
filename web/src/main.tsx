@@ -18,6 +18,10 @@ import { RolesPage } from './pages/setup/RolesPage'
 import { NumberingPage } from './pages/setup/NumberingPage'
 import { AuditPage } from './pages/setup/AuditPage'
 import { MasterRoute } from './pages/masters/MasterRoute'
+import { PlansPage } from './pages/platform/PlansPage'
+import { SubscriptionPage } from './pages/setup/SubscriptionPage'
+import { MappingsPage } from './pages/accounting/MappingsPage'
+import { ExportsPage } from './pages/accounting/ExportsPage'
 import { StockDocumentsPage } from './pages/store/StockDocumentsPage'
 import { StockDocumentPage } from './pages/store/StockDocumentPage'
 import { StockPage } from './pages/store/StockPage'
@@ -79,6 +83,10 @@ createRoot(document.getElementById('root')!).render(
               <Route index element={<Home />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="platform/tenants" element={<TenantsPage />} />
+              <Route path="platform/plans" element={<PlansPage />} />
+              <Route path="setup/subscription" element={<SubscriptionPage />} />
+              <Route path="accounting/mappings" element={<MappingsPage />} />
+              <Route path="accounting/exports" element={<ExportsPage />} />
               <Route path="setup/emails" element={<EmailLogPage />} />
               <Route path="companies" element={<CompaniesPage />} />
               <Route path="companies/:id" element={<CompanyDetailPage />} />

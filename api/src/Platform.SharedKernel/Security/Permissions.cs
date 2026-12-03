@@ -72,6 +72,11 @@ public static class Permissions
         [Describe("Reports", "View dashboards and reports")] public const string View = "reports.view";
     }
 
+    public static class Accounting
+    {
+        [Describe("Accounting", "Map ledgers and export vouchers to the accounting system")] public const string Export = "accounting.export";
+    }
+
     public sealed record Definition(string Code, string Group, string Description);
 
     /// <summary>All permission codes, read once from the constants above.</summary>

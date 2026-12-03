@@ -4,8 +4,8 @@ import { useList } from '../../lib/options'
 import { money } from '../../lib/format'
 import { useUrlFilters } from '../../components/ListFilters'
 import { DataTable } from '../../components/DataTable'
-import { Button, Card, Field, Input, Select } from '../../components/ui'
-import { download } from './download'
+import { Card, Field, Input, Select } from '../../components/ui'
+import { ReportHeader } from './ReportHeader'
 import type { VendorSummary } from './reportTypes'
 
 /** Vendor-wise bills, tax, deductions, payments and material supplied (PRD section 23). */
@@ -18,11 +18,7 @@ export function VendorSummaryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Vendor summary</h1>
-        <Button variant="secondary" onClick={() => download(`/reports/vendor-summary?${query}&format=xlsx`, 'vendor-summary.xlsx')}>Excel</Button>
-        <Button variant="secondary" onClick={() => download(`/reports/vendor-summary?${query}&format=csv`, 'vendor-summary.csv')}>CSV</Button>
-      </div>
+      <ReportHeader title="Vendor summary" path={`/reports/vendor-summary?${query}`} fileName="vendor-summary" />
       <div className="flex flex-wrap items-end gap-3">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={filters.get('to')} onChange={(e) => filters.set('to', e.target.value)} /></Field>

@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Auth.Domain;
 using Platform.Modules.Auth.Services;
 using Platform.Modules.Core.Domain;
+using Platform.Modules.Core.Subscriptions;
+using Microsoft.Extensions.Caching.Memory;
 using Platform.SharedKernel.Auditing;
 using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Http;
@@ -13,7 +15,16 @@ using Platform.SharedKernel.Tenancy;
 
 namespace Platform.Modules.Auth.Endpoints;
 
-public sealed record TenantDto(Guid Id, string Code, string Name, TenantStatus Status, DateTimeOffset CreatedAt, int Users, string? AdminEmail);
+public sealed record TenantDto(Guid Id, string Code, string Name, TenantStatus Status, DateTimeOffset CreatedAt, int Users, string? AdminEmail,
+    Guid? PlanId = null, string? PlanName = null, SubscriptionState Subscription = SubscriptionState.Unlimited, DateOnly? SubscriptionEndsOn = null, int GraceDays = 15);
+
+public sealed record TenantSubscriptionRequest(Guid? PlanId, DateOnly? EndsOn, int GraceDays);
+
+public sealed record PlanDto(Guid Id, string Code, string Name, string? Description, List<string> Features, int? MaxUsers, int? MaxCompanies, int? MaxProjects,
+    int? MaxStorageMb, int? MaxInvoicesPerMonth, int? DefaultDays, bool IsActive, int Tenants);
+
+public sealed record PlanRequest(string Name, string? Description, List<string>? Features, int? MaxUsers, int? MaxCompanies, int? MaxProjects,
+    int? MaxStorageMb, int? MaxInvoicesPerMonth, int? DefaultDays, bool IsActive);
 
 public sealed record CreateTenantRequest(string Code, string Name, string AdminEmail, string AdminName, string AdminPassword);
 
@@ -47,7 +58,8 @@ internal static class PlatformAdminEndpoints
             if (v.IsValid && await provisioner.ExistsAsync(code, ct)) v.Add("code", "A tenant with this code already exists.");
             if (!v.IsValid) return Results.ValidationProblem(v.Errors);
 
-            var tenant = await provisioner.ProvisionAsync(code, r.Name!.Trim(), r.AdminEmail!.Trim(), r.AdminName!.Trim(), r.AdminPassword!, ct);
+            // Tenants onboarded here start on the trial; change the plan afterwards to upgrade.
+            var tenant = await provisioner.ProvisionAsync(code, r.Name!.Trim(), r.AdminEmail!.Trim(), r.AdminName!.Trim(), r.AdminPassword!, ct, "TRIAL");
             audit.Record("Tenant", tenant.Id, AuditActions.Create, tenant.Code);
             await db.SaveChangesAsync(ct);
             return Results.Created($"/api/v1/platform/tenants/{tenant.Id}", await ToDtoAsync(db, tenant, ct));
@@ -83,7 +95,61 @@ internal static class PlatformAdminEndpoints
 
             return Results.Ok(await ToDtoAsync(db, tenant, ct));
         });
+
+        // Upgrade, downgrade, renew or extend: set the plan, the paid-until date and the grace period.
+        group.MapPut("/{id:guid}/subscription", async (Guid id, TenantSubscriptionRequest r, PlatformDbContext db, IAuditLog audit, IMemoryCache cache,
+            CancellationToken ct) =>
+        {
+            var tenant = await db.Set<Tenant>().SingleOrDefaultAsync(t => t.Id == id, ct);
+            if (tenant is null) return Results.NotFound();
+            var plan = r.PlanId is { } planId ? await db.Set<Plan>().AsNoTracking().SingleOrDefaultAsync(p => p.Id == planId, ct) : null;
+            var v = new Validator()
+                .Must(r.PlanId is null || plan is not null, "planId", "Unknown plan.")
+                .Must(r.GraceDays is >= 0 and <= 90, "graceDays", "Use 0 to 90 days.")
+                .Must(tenant.Code != PlatformAdmin.TenantCode, "planId", "The platform tenant has no plan.");
+            if (!v.IsValid) return Results.ValidationProblem(v.Errors);
+
+            tenant.PlanId = plan?.Id;
+            tenant.SubscriptionEndsOn = plan is null ? null : r.EndsOn;
+            tenant.GraceDays = r.GraceDays;
+            audit.Record("Tenant", tenant.Id, "SUBSCRIPTION", $"{plan?.Code ?? "UNLIMITED"} until {r.EndsOn?.ToString("yyyy-MM-dd") ?? "open"}, grace {r.GraceDays} days");
+            await db.SaveChangesAsync(ct);
+            SubscriptionService.Forget(cache, tenant.Id);
+            return Results.Ok(await ToDtoAsync(db, tenant, ct));
+        });
+
+        var plans = api.MapGroup("/platform/plans").WithTags("Platform").RequirePlatformAdmin();
+
+        plans.MapGet("/", async (PlatformDbContext db, CancellationToken ct) =>
+        {
+            var counts = await db.Set<Tenant>().AsNoTracking().Where(t => t.PlanId != null).GroupBy(t => t.PlanId).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+            return (await db.Set<Plan>().AsNoTracking().OrderBy(p => p.SortOrder).ToListAsync(ct))
+                .Select(p => ToDto(p, counts.FirstOrDefault(c => c.Key == p.Id)?.Count ?? 0)).ToList();
+        });
+
+        plans.MapPut("/{id:guid}", async (Guid id, PlanRequest r, PlatformDbContext db, IAuditLog audit, IMemoryCache cache, CancellationToken ct) =>
+        {
+            var plan = await db.Set<Plan>().SingleOrDefaultAsync(p => p.Id == id, ct);
+            if (plan is null) return Results.NotFound();
+            var features = (r.Features ?? []).Distinct().ToList();
+            var v = new Validator().Required("name", r.Name, 100).MaxLength("description", r.Description, 500)
+                .Must(features.All(f => Features.All.Any(x => x.Code == f)), "features", "Unknown feature.")
+                .Must(new[] { r.MaxUsers, r.MaxCompanies, r.MaxProjects, r.MaxStorageMb, r.MaxInvoicesPerMonth, r.DefaultDays }.All(x => x is null or >= 1), "limits", "Limits must be at least 1, or empty for unlimited.");
+            if (!v.IsValid) return Results.ValidationProblem(v.Errors);
+            plan.Name = r.Name.Trim();
+            plan.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
+            plan.Features = features;
+            (plan.MaxUsers, plan.MaxCompanies, plan.MaxProjects, plan.MaxStorageMb, plan.MaxInvoicesPerMonth, plan.DefaultDays, plan.IsActive) =
+                (r.MaxUsers, r.MaxCompanies, r.MaxProjects, r.MaxStorageMb, r.MaxInvoicesPerMonth, r.DefaultDays, r.IsActive);
+            audit.Record("Plan", plan.Id, AuditActions.Update, plan.Code);
+            await db.SaveChangesAsync(ct);
+            foreach (var tenantId in await db.Set<Tenant>().Where(t => t.PlanId == plan.Id).Select(t => t.Id).ToListAsync(ct)) SubscriptionService.Forget(cache, tenantId);
+            return Results.Ok(ToDto(plan, 0));
+        });
     }
+
+    private static PlanDto ToDto(Plan p, int tenants) => new(p.Id, p.Code, p.Name, p.Description, p.Features, p.MaxUsers, p.MaxCompanies, p.MaxProjects,
+        p.MaxStorageMb, p.MaxInvoicesPerMonth, p.DefaultDays, p.IsActive, tenants);
 
     /// <summary>User counts live behind row-level security, so read them inside the tenant's scope.</summary>
     private static async Task<TenantDto> ToDtoAsync(PlatformDbContext db, Tenant t, CancellationToken ct)
@@ -91,6 +157,8 @@ internal static class PlatformAdminEndpoints
         using var scope = TenantScope.Begin(t.Id);
         var users = await db.Set<User>().AsNoTracking().CountAsync(ct);
         var admin = await db.Set<User>().AsNoTracking().Where(u => u.IsTenantAdmin).OrderBy(u => u.CreatedAt).Select(u => u.Email).FirstOrDefaultAsync(ct);
-        return new TenantDto(t.Id, t.Code, t.Name, t.Status, t.CreatedAt, users, admin);
+        var plan = t.PlanId is { } planId ? await db.Set<Plan>().AsNoTracking().SingleOrDefaultAsync(p => p.Id == planId, ct) : null;
+        var state = SubscriptionService.Snapshot(t, plan, DateOnly.FromDateTime(DateTime.UtcNow)).State;
+        return new TenantDto(t.Id, t.Code, t.Name, t.Status, t.CreatedAt, users, admin, plan?.Id, plan?.Name, state, t.SubscriptionEndsOn, t.GraceDays);
     }
 }

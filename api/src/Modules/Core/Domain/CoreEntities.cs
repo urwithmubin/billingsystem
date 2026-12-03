@@ -9,6 +9,15 @@ public sealed class Tenant : Entity
     public required string Name { get; set; }
     public TenantStatus Status { get; set; } = TenantStatus.Active;
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Subscription plan; null means unlimited (see <c>Subscriptions.Plan</c>).</summary>
+    public Guid? PlanId { get; set; }
+
+    /// <summary>Last day of the paid (or trial) period; null means it does not expire.</summary>
+    public DateOnly? SubscriptionEndsOn { get; set; }
+
+    /// <summary>Days after the end date with full access before the account turns read-only.</summary>
+    public int GraceDays { get; set; } = 15;
 }
 
 public enum TenantStatus

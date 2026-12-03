@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '../../components/ui'
+import { SavedViews } from '../../components/SavedViews'
 import { download } from './download'
 
 /** Report title with CSV, Excel and print (save as PDF) actions. `path` is the API path with its filters, without `format`. */
@@ -13,6 +14,7 @@ export function ReportHeader({ title, subtitle, path, fileName, children }: { ti
       </div>
       <div className="flex flex-wrap gap-2 print:hidden">
         {children}
+        <SavedViews />
         {path && fileName && (
           <>
             <Button variant="secondary" onClick={() => download(`${path}${sep}format=xlsx`, `${fileName}.xlsx`)}>Excel</Button>
