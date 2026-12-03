@@ -20,6 +20,8 @@ internal static class DatabaseSetup
             await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.MigrateAsync();
         }
 
+        await scope.ServiceProvider.GetRequiredService<PlatformAdminSeeder>().SeedAsync(CancellationToken.None);
+
         if (configuration.GetValue<bool>("Database:SeedDemoData"))
         {
             await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync(CancellationToken.None);

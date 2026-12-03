@@ -72,8 +72,8 @@ internal static class ReportEndpoints
                 Tax = g.Where(e => e.Status != ClaimStatus.Submitted).Sum(e => e.TaxTotal),
                 Deducted = g.Where(e => e.Status != ClaimStatus.Submitted).Sum(e => e.DeductionTotal),
                 Net = g.Where(e => e.Status != ClaimStatus.Submitted).Sum(e => e.NetTotal),
-                Paid = g.Where(e => e.Status == ClaimStatus.Paid).Sum(e => e.NetTotal),
-                AwaitingPayment = g.Where(e => e.Status == ClaimStatus.Approved).Sum(e => e.NetTotal),
+                Paid = g.Sum(e => e.PaidAmount),
+                AwaitingPayment = g.Where(e => e.Status == ClaimStatus.Approved || e.Status == ClaimStatus.PartiallyPaid).Sum(e => e.NetTotal - e.PaidAmount),
                 AwaitingApproval = g.Where(e => e.Status == ClaimStatus.Submitted).Sum(e => e.NetTotal),
             }).ToDictionaryAsync(x => x.Key, ct);
             var material = await receipts.GroupBy(m => m.VendorId!.Value).Select(g => new { g.Key, Value = g.Sum(m => m.Value) }).ToDictionaryAsync(x => x.Key, x => x.Value, ct);
@@ -104,16 +104,16 @@ internal static class ReportEndpoints
             }
 
             var open = invoices.Where(i => Open.Contains(i.Status));
-            var outstanding = await open.SumAsync(i => i.NetTotal - i.ReceivedAmount, ct);
-            var overdue = await open.Where(i => i.DueDate < today).Select(i => i.NetTotal - i.ReceivedAmount).ToListAsync(ct);
+            var outstanding = await open.SumAsync(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount, ct);
+            var overdue = await open.Where(i => i.DueDate < today).Select(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount).ToListAsync(ct);
             var billed = await invoices.Where(i => (i.Status == InvoiceStatus.Posted || i.Status == InvoiceStatus.PartiallyPaid || i.Status == InvoiceStatus.Paid) && i.InvoiceDate >= monthStart)
                 .SumAsync(i => i.TaxableTotal, ct);
             var received = await receipts.Where(r => r.ReceiptDate >= monthStart).SumAsync(r => r.Amount, ct);
-            var spent = await expenses.Where(e => (e.Status == ClaimStatus.Approved || e.Status == ClaimStatus.Paid || e.Status == ClaimStatus.Settled) && e.DocumentDate >= monthStart)
+            var spent = await expenses.Where(e => (e.Status == ClaimStatus.Approved || e.Status == ClaimStatus.PartiallyPaid || e.Status == ClaimStatus.Paid || e.Status == ClaimStatus.Settled) && e.DocumentDate >= monthStart)
                 .SumAsync(e => e.NetTotal, ct);
 
             var awaiting = new List<decimal>();
-            awaiting.AddRange(await expenses.Where(e => e.Status == ClaimStatus.Approved && e.PayeeType == PayeeType.Vendor).Select(e => e.NetTotal).ToListAsync(ct));
+            awaiting.AddRange(await expenses.Where(e => (e.Status == ClaimStatus.Approved || e.Status == ClaimStatus.PartiallyPaid) && e.PayeeType == PayeeType.Vendor).Select(e => e.NetTotal - e.PaidAmount).ToListAsync(ct));
             awaiting.AddRange(await Scope(db.Set<Reimbursement>(), allowed).Where(r => r.Status == ClaimStatus.Approved).Select(r => r.Amount).ToListAsync(ct));
             awaiting.AddRange(await Scope(db.Set<Advance>(), allowed).Where(a => a.Status == ClaimStatus.Approved).Select(a => a.Amount).ToListAsync(ct));
 
@@ -162,7 +162,7 @@ internal static class ReportEndpoints
         {
             var overdue = db.Set<Invoice>().AsNoTracking().Where(i => Open.Contains(i.Status) && i.DueDate < today);
             if (allowed is not null) overdue = overdue.Where(i => allowed.Contains(i.CompanyId));
-            var rows = await overdue.Select(i => i.NetTotal - i.ReceivedAmount).ToListAsync(ct);
+            var rows = await overdue.Select(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount).ToListAsync(ct);
             if (rows.Count > 0) list.Add(new("overdue-invoices", "warning", $"{rows.Count} overdue {(rows.Count == 1 ? "invoice" : "invoices")}", $"₹{Money(rows.Sum())} past due.", "/sales/invoices?overdue=true"));
         }
 
@@ -185,7 +185,7 @@ internal static class ReportEndpoints
             var stale = await Scope(db.Set<Advance>(), allowed).Where(a => a.Status == ClaimStatus.Paid && a.PaidOn != null && a.PaidOn < today.AddDays(-30)).CountAsync(ct);
             if (stale > 0) list.Add(new("advances", "warning", $"{stale} {(stale == 1 ? "advance" : "advances")} unsettled for over 30 days", "Ask the employees to submit their expenses.", "/advances?status=5"));
             var toPay = await Scope(db.Set<Reimbursement>(), allowed).CountAsync(r => r.Status == ClaimStatus.Approved, ct)
-                        + await Scope(db.Set<Expense>(), allowed).CountAsync(e => e.Status == ClaimStatus.Approved && e.PayeeType == PayeeType.Vendor, ct)
+                        + await Scope(db.Set<Expense>(), allowed).CountAsync(e => (e.Status == ClaimStatus.Approved || e.Status == ClaimStatus.PartiallyPaid) && e.PayeeType == PayeeType.Vendor, ct)
                         + await Scope(db.Set<Advance>(), allowed).CountAsync(a => a.Status == ClaimStatus.Approved, ct);
             if (toPay > 0) list.Add(new("to-pay", "action", $"{toPay} approved payments to make", "Vendor bills, advances and reimbursements.", "/expenses?status=3"));
         }

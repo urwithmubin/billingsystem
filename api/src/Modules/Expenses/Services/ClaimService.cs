@@ -250,11 +250,38 @@ public sealed class ClaimService(
         await SubmitAsync(expense, ApprovalKind.Expense, DocumentTypes.Expense, $"Expense for {await PayeeNameAsync(expense, ct)}", expense.NetTotal, ct);
     }
 
-    /// <summary>Marks a vendor expense paid. Employee expenses are paid through a reimbursement or settled against an advance.</summary>
+    /// <summary>
+    /// Records a payment against a vendor bill: the full balance by default, or an instalment. The bill is partially paid
+    /// until the payments reach its net amount. Employee expenses are paid through a reimbursement or settled against an advance.
+    /// </summary>
     public async Task PayExpenseAsync(Expense expense, ClaimActionRequest r, CancellationToken ct)
     {
         Require(expense.PayeeType == PayeeType.Vendor, "Employee expenses are paid through a reimbursement or settled against their advance.");
-        await PayAsync(expense, r, "Expense", ct);
+        if (!await access.HasPermissionAsync(Permissions.Expenses.Pay, ct)) throw new PermissionDeniedException(Permissions.Expenses.Pay);
+        Require(expense.Status is ClaimStatus.Approved or ClaimStatus.PartiallyPaid, "Only approved or partially paid bills can be paid.");
+        Require(r.PaymentMode is not null, "Pick how it was paid.", "paymentMode");
+        Require(r.PaymentReference is null || r.PaymentReference.Length <= 100, "At most 100 characters.", "paymentReference");
+        var balance = expense.NetTotal - expense.PaidAmount;
+        var amount = TaxCalculator.Round(r.Amount ?? balance);
+        Require(amount > 0, "Must be greater than zero.", "amount");
+        Require(amount <= balance, $"Only {balance:0.00} is left to pay on this bill.", "amount");
+        var paidOn = r.PaidOn ?? Today();
+        Require(paidOn >= expense.DocumentDate, "The payment date is before the bill date.", "paidOn");
+        await periods.EnsureOpenAsync(expense.CompanyId, paidOn, ct);
+
+        var numbering = await periods.ContextAsync(expense.CompanyId, null, paidOn, ct: ct);
+        var payment = new VendorPayment
+        {
+            ExpenseId = expense.Id, PaymentNo = await numbers.NextAsync(DocumentTypes.VendorPayment, numbering, ct), PaidOn = paidOn, Amount = amount,
+            Mode = r.PaymentMode!.Value, Reference = r.PaymentReference?.Trim(),
+        };
+        db.Add(payment);
+        expense.PaidAmount += amount;
+        expense.PaidOn = paidOn;
+        expense.PaymentMode = payment.Mode;
+        expense.PaymentReference = payment.Reference ?? payment.PaymentNo;
+        expense.Status = expense.PaidAmount >= expense.NetTotal ? ClaimStatus.Paid : ClaimStatus.PartiallyPaid;
+        audit.Record("Expense", expense.Id, AuditActions.Pay, $"{payment.PaymentNo} {amount:0.00}");
     }
 
     private async Task<string> PayeeNameAsync(Expense expense, CancellationToken ct) =>
@@ -461,7 +488,7 @@ public sealed class ClaimService(
         await periods.EnsureOpenAsync(doc.CompanyId, doc.DocumentDate, ct);
         doc.DocumentNo ??= await NextNumberAsync(doc, documentType, ct);
         doc.RejectReason = null;
-        await approvals.SubmitAsync(kind, doc, new ApprovalSubject(doc.DocumentNo, summary, amount, doc.CompanyId), ct);
+        await approvals.SubmitAsync(kind, doc, await SubjectAsync(doc, summary, amount, ct), ct);
         doc.Status = ClaimStatus.Submitted;
         audit.Record(doc.GetType().Name, doc.Id, AuditActions.Submit);
     }
@@ -476,7 +503,7 @@ public sealed class ClaimService(
     public async Task ApproveAsync(ClaimDocument doc, ApprovalKind kind, decimal amount, string? remarks, CancellationToken ct)
     {
         Require(doc.Status == ClaimStatus.Submitted, "Only submitted documents can be approved.");
-        if (await approvals.ApproveAsync(kind, doc, new ApprovalSubject(doc.DocumentNo, Summary(doc), amount, doc.CompanyId), remarks, ct))
+        if (await approvals.ApproveAsync(kind, doc, await SubjectAsync(doc, Summary(doc), amount, ct), remarks, ct))
         {
             doc.Status = ClaimStatus.Approved;
             doc.ApprovedAt = clock.GetUtcNow();
@@ -540,6 +567,19 @@ public sealed class ClaimService(
         doc.PaymentReference = r.PaymentReference?.Trim();
         doc.Status = ClaimStatus.Paid;
         audit.Record(entity, doc.Id, AuditActions.Pay, doc.PaymentReference);
+    }
+
+    /// <summary>Claims route by the employee's department (falling back to the project's) and by project.</summary>
+    private async Task<ApprovalSubject> SubjectAsync(ClaimDocument doc, string summary, decimal amount, CancellationToken ct)
+    {
+        var department = doc.EmployeeId is null ? null
+            : await db.Set<Employee>().Where(e => e.Id == doc.EmployeeId).Select(e => e.Department).SingleOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(department) && doc.ProjectId is not null)
+        {
+            department = await db.Set<Project>().Where(p => p.Id == doc.ProjectId).Select(p => p.Department).SingleOrDefaultAsync(ct);
+        }
+
+        return new ApprovalSubject(doc.DocumentNo, summary, amount, doc.CompanyId, department, doc.ProjectId);
     }
 
     private static string Summary(ClaimDocument doc) => doc switch

@@ -7,6 +7,7 @@ import { NotificationBell } from './Notifications'
 
 // Modules from PRD section 5. Items without a route are shown as upcoming so the navigation shape is settled early.
 type NavItem = { label: string; to?: string; permissions?: string[] }
+const platformNavigation: { section: string; items: NavItem[] }[] = [{ section: 'Platform', items: [{ label: 'Tenants', to: '/' }] }]
 const navigation: { section: string; items: NavItem[] }[] = [
   { section: 'Overview', items: [{ label: 'Dashboard', to: '/' }, { label: 'My approvals', to: '/approvals' }] },
   {
@@ -18,6 +19,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
       { label: 'Numbering', to: '/setup/numbering', permissions: ['setup.numbering.manage'] },
       { label: 'Approval levels', to: '/setup/approvals', permissions: ['setup.workflow.manage'] },
       { label: 'Audit trail', to: '/setup/audit', permissions: ['audit.view'] },
+      { label: 'E-mail log', to: '/setup/emails', permissions: ['audit.view'] },
     ],
   },
   {
@@ -58,6 +60,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
     section: 'Sales',
     items: [
       { label: 'Invoices', to: '/sales/invoices', permissions: ['sales.view', 'sales.invoices.manage', 'sales.invoices.approve'] },
+      { label: 'Credit notes', to: '/sales/credit-notes', permissions: ['sales.view', 'sales.invoices.manage', 'sales.invoices.approve'] },
       { label: 'Receipts', to: '/sales/receipts', permissions: ['sales.view', 'sales.receipts.manage'] },
       { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'] },
       { label: 'POs & work orders', to: '/sales/orders', permissions: ['sales.view', 'sales.orders.manage', 'sales.invoices.manage'] },
@@ -104,7 +107,7 @@ export function AppShell() {
       >
         <div className="flex h-14 items-center px-5 text-base font-semibold text-white">Billing Platform</div>
         <nav className="space-y-5 px-3 pb-6" aria-label="Main">
-          {navigation.map((group) => (
+          {(user?.isPlatformAdmin ? platformNavigation : navigation).map((group) => (
             <div key={group.section}>
               <p className="px-2 pb-1.5 text-xs font-medium tracking-wide text-slate-400 uppercase">{group.section}</p>
               <ul className="space-y-0.5">

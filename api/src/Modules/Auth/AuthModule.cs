@@ -21,11 +21,14 @@ public sealed class AuthModule : IModule
         services.AddSingleton<PasswordService>();
         services.AddScoped<IAccessControl, AccessControl>();
         services.AddScoped<TenantProvisioner>();
+        services.AddScoped<PlatformAdminSeeder>();
+        services.AddScoped<Platform.SharedKernel.Notifications.IApproverDirectory, ApproverDirectory>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         AuthEndpoints.Map(api);
         UserAdminEndpoints.Map(api);
+        PlatformAdminEndpoints.Map(api);
     }
 }

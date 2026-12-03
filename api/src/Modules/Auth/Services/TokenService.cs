@@ -36,6 +36,7 @@ public sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cloc
                 new Claim("email", user.Email),
                 new Claim("name", user.DisplayName),
                 new Claim("tenant_admin", user.IsTenantAdmin ? "true" : "false"),
+                new Claim(PlatformAdmin.Claim, user.IsPlatformAdmin ? "true" : "false"),
             ]),
             SigningCredentials = new SigningCredentials(CreateKey(jwt.SigningKey), SecurityAlgorithms.HmacSha256),
         };

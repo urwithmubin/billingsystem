@@ -5,9 +5,9 @@ import { api, json } from '../../lib/api'
 import type { Paged } from '../../lib/types'
 import { useAccess } from '../../lib/access'
 import { useList } from '../../lib/options'
-import { money, today } from '../../lib/format'
+import { date, money, today } from '../../lib/format'
 import { Alert, Button, Card, Field, Input, Select } from '../../components/ui'
-import { claimKinds, type Advance, type ClaimSummary, type Expense, type ExpenseLine } from './claimTypes'
+import { claimKinds, payoutModes, type Advance, type ClaimSummary, type Expense, type ExpenseLine } from './claimTypes'
 import { useClaimEmployees } from './ClaimParties'
 import { ClaimFooter, ClaimToolbar, useClaim } from './ClaimWorkflow'
 
@@ -76,7 +76,7 @@ function Editor({ expense }: { expense: Expense | null }) {
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      <ClaimToolbar kind={kind} doc={expense} claim={claim} editable={editable} canPay={expense?.payeeType === 2}
+      <ClaimToolbar kind={kind} doc={expense} claim={claim} editable={editable} canPay={expense?.payeeType === 2} payBalance={expense?.payeeType === 2 ? expense.balance : undefined}
         subtitle={expense ? `${payee} · ₹${money(expense.netTotal)}` : undefined}
         inlineFields={['companyId', 'employeeId', 'vendorId', 'projectId', 'advanceId', 'documentDate', 'payeeType', 'billNo']}
         extraButtons={<>
@@ -223,10 +223,25 @@ function Editor({ expense }: { expense: Expense | null }) {
               <Row label="Gross" value={expense.grossTotal} strong />
               {expense.taxLines.filter((t) => t.kind === 2).map((t) => <Row key={t.code} label={`Less ${t.code} @ ${t.rate}%`} value={-t.amount} />)}
               <Row label={expense.payeeType === 2 ? 'Payable to vendor' : 'Payable to employee'} value={expense.netTotal} strong />
+              {expense.payeeType === 2 && expense.paidAmount > 0 && <Row label="Paid so far" value={-expense.paidAmount} />}
+              {expense.payeeType === 2 && expense.paidAmount > 0 && <Row label="Balance to pay" value={expense.balance} strong />}
             </dl>
           ) : <p className="text-sm text-slate-500">Totals and GST are calculated when you save.</p>}
         </Card>
       </div>
+
+      {expense && (expense.payments?.length ?? 0) > 0 && (
+        <Card title="Payments to the vendor">
+          <ul className="divide-y divide-slate-100 text-sm">
+            {expense.payments!.map((p) => (
+              <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2">
+                <span><span className="font-medium text-slate-900">{p.paymentNo}</span> · {date(p.paidOn)} · {payoutModes[p.mode]}{p.reference ? ` · ref ${p.reference}` : ''}</span>
+                <span className="tabular-nums">₹{money(p.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <ClaimFooter kind={kind} doc={expense} />
     </form>

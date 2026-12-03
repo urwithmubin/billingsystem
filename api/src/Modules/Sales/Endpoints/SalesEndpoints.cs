@@ -24,6 +24,7 @@ internal static class SalesEndpoints
     {
         MapOrders(api);
         MapInvoices(api);
+        MapCreditNotes(api);
         MapReceipts(api);
         MapReceivables(api);
     }
@@ -202,13 +203,13 @@ internal static class SalesEndpoints
             i.PlaceOfSupply, i.SupplyType, i.CustomerOrderId, i.CustomerOrder == null ? null : i.CustomerOrder.OrderNo,
             i.CustomerOrder == null ? null : i.CustomerOrder.CustomerReference, i.ProjectId, i.Project == null ? null : i.Project.Code,
             i.Subtotal, i.DiscountTotal, i.TaxableTotal, i.AdditionTotal, i.GrossTotal, i.DeductionTotal, i.NetTotal, i.ReceivedAmount,
-            i.NetTotal - i.ReceivedAmount, i.Remarks, i.Terms, i.Status, i.PendingApprovalLevel, i.ApprovedAt, i.PostedAt, i.CancelReason,
+            i.NetTotal - i.ReceivedAmount - i.CreditedAmount, i.Remarks, i.Terms, i.Status, i.PendingApprovalLevel, i.ApprovedAt, i.PostedAt, i.CancelReason,
             i.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLineDto(l.LineNo, l.ItemKind, l.MaterialId, l.ServiceId, l.BrandId, l.Description, l.HsnSac,
                 l.UomId, l.Uom == null ? null : l.Uom.Code, l.Quantity, l.Rate, l.DiscountPercent, l.DiscountAmount, l.TaxableAmount, l.TaxCategoryId,
                 l.TaxAmount, l.LineTotal)).ToList(),
             i.TaxLines.OrderBy(t => t.Kind).ThenBy(t => t.LineNo).ThenBy(t => t.Code)
                 .Select(t => new InvoiceTaxLineDto(t.LineNo, t.Kind, t.TaxId, t.Code, t.Name, t.Rate, t.BaseAmount, t.Amount)).ToList(),
-            new List<InvoiceAllocationDto>(), i.RowVersion)).SingleOrDefaultAsync(ct);
+            new List<InvoiceAllocationDto>(), i.RowVersion, i.CreditedAmount, null)).SingleOrDefaultAsync(ct);
         if (dto is null) return null;
 
         var allocations = await (from a in db.Set<ReceiptAllocation>().AsNoTracking()
@@ -216,7 +217,9 @@ internal static class SalesEndpoints
                                  where a.InvoiceId == id
                                  orderby a.CreatedAt
                                  select new InvoiceAllocationDto(r.Id, r.ReceiptNo, a.AllocatedOn, a.Amount, a.IsReversed)).ToListAsync(ct);
-        return dto with { Allocations = allocations };
+        var creditNotes = await db.Set<CreditNote>().AsNoTracking().Where(n => n.InvoiceId == id).OrderBy(n => n.CreatedAt)
+            .Select(n => new InvoiceCreditNoteDto(n.Id, n.CreditNoteNo, n.CreditNoteDate, n.NetTotal, n.Status)).ToListAsync(ct);
+        return dto with { Allocations = allocations, CreditNotes = creditNotes };
     }
 
     private static void MapInvoices(IEndpointRouteBuilder api)
@@ -248,7 +251,7 @@ internal static class SalesEndpoints
             return await q.OrderByDescending(i => i.InvoiceDate).ThenByDescending(i => i.Id)
                 .Select(i => new InvoiceSummaryDto(i.Id, i.InvoiceNo, i.InvoiceDate, i.DueDate, i.Customer!.Code, i.CustomerName,
                     i.Project == null ? null : i.Project.Code, i.CustomerOrder == null ? null : i.CustomerOrder.OrderNo,
-                    i.TaxableTotal, i.GrossTotal, i.NetTotal, i.NetTotal - i.ReceivedAmount, i.Status, i.RowVersion))
+                    i.TaxableTotal, i.GrossTotal, i.NetTotal, i.NetTotal - i.ReceivedAmount - i.CreditedAmount, i.Status, i.RowVersion))
                 .ToPagedAsync(page, ct);
         }).RequirePermission(View, Permissions.Sales.InvoicesManage, Permissions.Sales.InvoicesApprove);
 
@@ -310,6 +313,103 @@ internal static class SalesEndpoints
 
     private static async Task<Invoice?> LoadInvoice(PlatformDbContext db, IAccessControl access, Guid id, CancellationToken ct) =>
         await (await Invoices(db, access, ct)).Include(i => i.Lines).Include(i => i.TaxLines).SingleOrDefaultAsync(i => i.Id == id, ct);
+
+    // ---------- Credit notes ----------
+
+    private static async Task<CreditNoteDto?> CreditNoteDetail(PlatformDbContext db, Guid id, CancellationToken ct) =>
+        await db.Set<CreditNote>().AsNoTracking().Where(n => n.Id == id).Select(n => new CreditNoteDto(
+            n.Id, n.CreditNoteNo, n.CreditNoteDate, n.CompanyId, n.CustomerId, n.Customer!.Code, n.Customer.LegalName, n.InvoiceId, n.Invoice!.InvoiceNo,
+            n.Invoice.InvoiceDate, n.ProjectId, n.Invoice.Project == null ? null : n.Invoice.Project.Code, n.Reason, n.SupplyType, n.TaxableTotal,
+            n.AdditionTotal, n.GrossTotal, n.DeductionTotal, n.NetTotal, n.Status, n.PostedAt, n.CancelReason,
+            n.Lines.OrderBy(l => l.LineNo).Select(l => new CreditNoteLineDto(l.LineNo, l.InvoiceLineNo, l.Description, l.HsnSac, l.Quantity, l.TaxableAmount,
+                l.TaxAmount, l.LineTotal)).ToList(),
+            n.TaxLines.OrderBy(t => t.Kind).ThenBy(t => t.LineNo).ThenBy(t => t.Code)
+                .Select(t => new InvoiceTaxLineDto(t.LineNo, t.Kind, t.TaxId, t.Code, t.Name, t.Rate, t.BaseAmount, t.Amount)).ToList(),
+            n.RowVersion)).SingleOrDefaultAsync(ct);
+
+    private static void MapCreditNotes(IEndpointRouteBuilder api)
+    {
+        var group = api.MapGroup("/credit-notes").WithTags("Credit notes");
+        Task<IQueryable<CreditNote>> Notes(PlatformDbContext db, IAccessControl access, CancellationToken ct) =>
+            Visible<CreditNote>(db, access, (q, allowed) => q.Where(n => allowed.Contains(n.CompanyId)), ct);
+        async Task<CreditNote?> Load(PlatformDbContext db, IAccessControl access, Guid id, CancellationToken ct) =>
+            await (await Notes(db, access, ct)).Include(n => n.Lines).Include(n => n.TaxLines).SingleOrDefaultAsync(n => n.Id == id, ct);
+        string[] view = [View, Permissions.Sales.InvoicesManage, Permissions.Sales.InvoicesApprove];
+
+        group.MapGet("/", async ([AsParameters] PageQuery page, Guid? customerId, Guid? invoiceId, CreditNoteStatus? status, DateOnly? from, DateOnly? to,
+            PlatformDbContext db, IAccessControl access, CancellationToken ct) =>
+        {
+            var q = (await Notes(db, access, ct)).AsNoTracking();
+            if (customerId is not null) q = q.Where(n => n.CustomerId == customerId);
+            if (invoiceId is not null) q = q.Where(n => n.InvoiceId == invoiceId);
+            if (status is not null) q = q.Where(n => n.Status == status);
+            if (from is not null) q = q.Where(n => n.CreditNoteDate >= from);
+            if (to is not null) q = q.Where(n => n.CreditNoteDate <= to);
+            if (!string.IsNullOrWhiteSpace(page.Search))
+            {
+                var term = $"%{page.Search.Trim()}%";
+                q = q.Where(n => EF.Functions.ILike(n.CreditNoteNo ?? "", term) || EF.Functions.ILike(n.Invoice!.InvoiceNo ?? "", term)
+                    || EF.Functions.ILike(n.Customer!.LegalName, term) || EF.Functions.ILike(n.Reason, term));
+            }
+
+            return await q.OrderByDescending(n => n.CreditNoteDate).ThenByDescending(n => n.Id)
+                .Select(n => new CreditNoteSummaryDto(n.Id, n.CreditNoteNo, n.CreditNoteDate, n.Customer!.Code, n.Customer.LegalName, n.Invoice!.InvoiceNo,
+                    n.Reason, n.TaxableTotal, n.NetTotal, n.Status))
+                .ToPagedAsync(page, ct);
+        }).RequirePermission(view);
+
+        group.MapGet("/{id:guid}", async (Guid id, PlatformDbContext db, IAccessControl access, CancellationToken ct) =>
+            await (await Notes(db, access, ct)).AnyAsync(n => n.Id == id, ct) ? Results.Ok(await CreditNoteDetail(db, id, ct)) : Results.NotFound())
+            .RequirePermission(view);
+
+        group.MapPost("/", async (CreditNoteRequest r, PlatformDbContext db, CreditNoteService service, CancellationToken ct) =>
+        {
+            var note = new CreditNote { Reason = "" };
+            var v = await service.ApplyAsync(note, r, ct);
+            if (!v.IsValid) return Results.ValidationProblem(v.Errors);
+            db.Add(note);
+            await db.SaveChangesAsync(ct);
+            return Results.Created($"/api/v1/credit-notes/{note.Id}", await CreditNoteDetail(db, note.Id, ct));
+        }).RequirePermission(Permissions.Sales.InvoicesManage);
+
+        group.MapPut("/{id:guid}", async (Guid id, CreditNoteRequest r, PlatformDbContext db, IAccessControl access, CreditNoteService service, CancellationToken ct) =>
+        {
+            var note = await Load(db, access, id, ct);
+            if (note is null) return Results.NotFound();
+            Concurrency.Expect(db, note, r.RowVersion);
+            var v = await service.ApplyAsync(note, r, ct);
+            if (!v.IsValid) return Results.ValidationProblem(v.Errors);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(await CreditNoteDetail(db, id, ct));
+        }).RequirePermission(Permissions.Sales.InvoicesManage);
+
+        group.MapDelete("/{id:guid}", async (Guid id, PlatformDbContext db, IAccessControl access, CancellationToken ct) =>
+        {
+            var note = await Load(db, access, id, ct);
+            if (note is null) return Results.NotFound();
+            Require(note.Status == CreditNoteStatus.Draft && note.CreditNoteNo is null, "Only unnumbered drafts can be deleted. Cancel the credit note instead.");
+            db.Remove(note);
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        }).RequirePermission(Permissions.Sales.InvoicesManage);
+
+        void Action(string name, string[] permissions, Func<CreditNoteService, CreditNote, ActionRequest, CancellationToken, Task> run) =>
+            group.MapPost($"/{{id:guid}}/{name}", async (Guid id, ActionRequest? r, PlatformDbContext db, IAccessControl access, CreditNoteService service, CancellationToken ct) =>
+            {
+                r ??= new ActionRequest(null, null);
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
+                var note = await Load(db, access, id, ct);
+                if (note is null) return Results.NotFound();
+                Concurrency.Expect(db, note, r.RowVersion);
+                await run(service, note, r, ct);
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+                return Results.Ok(await CreditNoteDetail(db, id, ct));
+            }).RequirePermission(permissions);
+
+        Action("post", [Permissions.Sales.InvoicesApprove], (s, n, _, ct) => s.PostAsync(n, ct));
+        Action("cancel", [Permissions.Sales.InvoicesManage, Permissions.Sales.InvoicesCancel], (s, n, r, ct) => s.CancelAsync(n, r.Remarks, ct));
+    }
 
     // ---------- Receipts ----------
 
@@ -397,24 +497,24 @@ internal static class SalesEndpoints
         {
             var today = Today(clock);
             var q = (await Invoices(db, access, ct)).AsNoTracking()
-                .Where(i => (i.Status == InvoiceStatus.Posted || i.Status == InvoiceStatus.PartiallyPaid) && i.NetTotal > i.ReceivedAmount);
+                .Where(i => (i.Status == InvoiceStatus.Posted || i.Status == InvoiceStatus.PartiallyPaid) && i.NetTotal > i.ReceivedAmount + i.CreditedAmount);
             if (customerId is not null) q = q.Where(i => i.CustomerId == customerId);
             if (companyId is not null) q = q.Where(i => i.CompanyId == companyId);
             var rows = await q.OrderBy(i => i.DueDate)
                 .Select(i => new { i.Id, i.InvoiceNo, i.InvoiceDate, i.DueDate, i.CustomerId, CustomerCode = i.Customer!.Code, i.CustomerName,
-                    ProjectCode = i.Project == null ? null : i.Project.Code, i.NetTotal, i.ReceivedAmount })
+                    ProjectCode = i.Project == null ? null : i.Project.Code, i.NetTotal, i.ReceivedAmount, i.CreditedAmount })
                 .ToListAsync(ct);
             return rows.Select(i => new ReceivableDto(i.Id, i.InvoiceNo, i.InvoiceDate, i.DueDate, i.CustomerId, i.CustomerCode, i.CustomerName, i.ProjectCode,
-                i.NetTotal, i.NetTotal - i.ReceivedAmount, Math.Max(0, today.DayNumber - i.DueDate.DayNumber))).ToList();
+                i.NetTotal, i.NetTotal - i.ReceivedAmount - i.CreditedAmount, Math.Max(0, today.DayNumber - i.DueDate.DayNumber))).ToList();
         }).RequirePermission(View, Permissions.Sales.ReceiptsManage, Permissions.Reports.View);
 
         group.MapGet("/ageing", async (Guid? companyId, PlatformDbContext db, IAccessControl access, TimeProvider clock, CancellationToken ct) =>
         {
             var today = Today(clock);
             var q = (await Invoices(db, access, ct)).AsNoTracking()
-                .Where(i => (i.Status == InvoiceStatus.Posted || i.Status == InvoiceStatus.PartiallyPaid) && i.NetTotal > i.ReceivedAmount);
+                .Where(i => (i.Status == InvoiceStatus.Posted || i.Status == InvoiceStatus.PartiallyPaid) && i.NetTotal > i.ReceivedAmount + i.CreditedAmount);
             if (companyId is not null) q = q.Where(i => i.CompanyId == companyId);
-            var open = await q.Select(i => new { i.CustomerId, Code = i.Customer!.Code, Name = i.Customer.LegalName, i.DueDate, Amount = i.NetTotal - i.ReceivedAmount }).ToListAsync(ct);
+            var open = await q.Select(i => new { i.CustomerId, Code = i.Customer!.Code, Name = i.Customer.LegalName, i.DueDate, Amount = i.NetTotal - i.ReceivedAmount - i.CreditedAmount }).ToListAsync(ct);
 
             var receipts = (await Visible<Receipt>(db, access, (r, allowed) => r.Where(x => allowed.Contains(x.CompanyId)), ct)).AsNoTracking()
                 .Where(r => r.Status == ReceiptStatus.Posted && r.Amount > r.AllocatedAmount);

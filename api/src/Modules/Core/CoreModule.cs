@@ -5,6 +5,7 @@ using Platform.Modules.Core.Endpoints;
 using Platform.Modules.Core.Numbering;
 using Platform.SharedKernel.Numbering;
 using Platform.SharedKernel.Modules;
+using Platform.SharedKernel.Notifications;
 
 namespace Platform.Modules.Core;
 
@@ -15,6 +16,14 @@ public sealed class CoreModule : IModule
         services.AddScoped<INumberGenerator, NumberGenerator>();
         services.AddScoped<Services.DocumentPeriods>();
         services.AddSingleton<Attachments.IFileStore, Attachments.LocalFileStore>();
+
+        var email = configuration.GetSection(Email.EmailOptions.Section);
+        services.Configure<Email.EmailOptions>(email);
+        services.AddScoped<IEmailOutbox, Email.EmailOutbox>();
+        if (string.IsNullOrWhiteSpace(email["Smtp:Host"])) services.AddScoped<IEmailSender, Email.LoggingEmailSender>();
+        else services.AddScoped<IEmailSender, Email.SmtpEmailSender>();
+        services.AddSingleton<Email.EmailDispatcher>();
+        services.AddHostedService(sp => sp.GetRequiredService<Email.EmailDispatcher>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

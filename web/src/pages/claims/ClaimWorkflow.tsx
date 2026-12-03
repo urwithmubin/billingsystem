@@ -5,7 +5,7 @@ import { api, json } from '../../lib/api'
 import { useAccess } from '../../lib/access'
 import { useAuth } from '../../lib/auth'
 import { useSave } from '../../lib/useSave'
-import { date, today } from '../../lib/format'
+import { date, money, today } from '../../lib/format'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { ApprovalHistory } from '../../components/ApprovalHistory'
 import { Attachments } from '../../components/Attachments'
@@ -43,6 +43,8 @@ type Props<T extends ClaimDoc> = {
   /** Shown when the payee or amount is known, e.g. “₹1,250.00”. */
   subtitle?: ReactNode
   canPay?: boolean
+  /** Vendor bills: the amount still to pay. Enables instalments (an amount field) and paying a partly paid bill. */
+  payBalance?: number
   canSettle?: boolean
   extraButtons?: ReactNode
   /** Field names shown next to their inputs; other errors are listed at the top. */
@@ -50,7 +52,7 @@ type Props<T extends ClaimDoc> = {
 }
 
 /** Title, status and the workflow buttons every claim document shares, plus their dialogs. */
-export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, subtitle, canPay, canSettle, extraButtons, inlineFields = [] }: Props<T>) {
+export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, subtitle, canPay, payBalance, canSettle, extraButtons, inlineFields = [] }: Props<T>) {
   const { can } = useAccess()
   const { user } = useAuth()
   const [dialog, setDialog] = useState<Dialog>(null)
@@ -58,13 +60,14 @@ export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, s
   const [paidOn, setPaidOn] = useState(today())
   const [mode, setMode] = useState('2')
   const [reference, setReference] = useState('')
+  const [amount, setAmount] = useState('')
   const { save, remove } = claim
   const h = doc?.header
   const status = h?.status ?? 1
   const mineToApprove = h?.createdBy === user?.id
 
   const run = (action: string | null, body?: Record<string, unknown>) => save.mutate({ action, body }, { onSuccess: () => setDialog(null) })
-  const open = (d: Dialog) => { setReason(''); setReference(''); save.setProblem(null); setDialog(d) }
+  const open = (d: Dialog) => { setReason(''); setReference(''); setAmount(payBalance != null ? String(payBalance) : ''); save.setProblem(null); setDialog(d) }
   const errors = Object.entries(save.problem?.errors ?? {}).filter(([k]) => !inlineFields.some((f) => f.toLowerCase() === k.toLowerCase()) && !k.toLowerCase().startsWith('lines'))
 
   return (
@@ -89,7 +92,7 @@ export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, s
               <Button type="button" disabled={save.isPending} onClick={() => run('approve')} title={mineToApprove ? 'You raised this; only an admin can approve their own documents.' : undefined}>Approve</Button>
             </>
           )}
-          {status === 3 && canPay && can('expenses.pay') && <Button type="button" onClick={() => open('pay')}>Record payment…</Button>}
+          {(status === 3 || (status === 9 && payBalance != null)) && canPay && can('expenses.pay') && <Button type="button" onClick={() => open('pay')}>Record payment…</Button>}
           {status === 5 && canSettle && can('expenses.pay') && <Button type="button" onClick={() => open('settle')}>Settle…</Button>}
           {extraButtons}
           {doc && [1, 2, 3, 4].includes(status) && !(status === 1 && !h?.documentNo) && can('expenses.manage', 'expenses.approve', 'expenses.pay') && (
@@ -103,7 +106,7 @@ export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, s
       {errors.length > 0 && !dialog && <Alert>{errors.map(([, v]) => v.join(' ')).join(' ')}</Alert>}
       {status === 4 && <Alert>Rejected: {h?.rejectReason}</Alert>}
       {status === 8 && <Alert>Cancelled: {h?.cancelReason}</Alert>}
-      {h?.paidOn && status !== 6 && (
+      {h?.paidOn && status !== 6 && status !== 9 && payBalance == null && (
         <p className="rounded-md bg-green-50 px-4 py-2 text-sm text-green-800">
           Paid on {date(h.paidOn)}{h.paymentMode ? ` by ${payoutModes[h.paymentMode].toLowerCase()}` : ''}{h.paymentReference ? ` · ref ${h.paymentReference}` : ''}
         </p>
@@ -122,6 +125,11 @@ export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, s
               <Field label="Mode" error={fieldErrors(save.problem?.errors, 'paymentMode')}>
                 <Select value={mode} onChange={(e) => setMode(e.target.value)}>{Object.entries(payoutModes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
               </Field>
+              {payBalance != null && (
+                <Field label="Amount" hint={`₹${money(payBalance)} left to pay. Enter less to pay in instalments.`} className="sm:col-span-2" error={fieldErrors(save.problem?.errors, 'amount')}>
+                  <Input type="number" step="0.01" min="0.01" max={payBalance} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                </Field>
+              )}
               <Field label="Reference (UTR, cheque no.)" className="sm:col-span-2"><Input value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
             </div>
           )}
@@ -136,10 +144,10 @@ export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, s
           {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
           <div className="flex justify-end">
             <Button type="button" disabled={save.isPending || (['return', 'reject', 'cancel'].includes(dialog ?? '') && !reason.trim())}
-              onClick={() => dialog === 'pay' ? run('pay', { paidOn, paymentMode: Number(mode), paymentReference: reference || null })
+              onClick={() => dialog === 'pay' ? run('pay', { paidOn, paymentMode: Number(mode), paymentReference: reference || null, amount: payBalance != null && amount ? Number(amount) : null })
                 : dialog === 'settle' ? run('settle', { paymentReference: reference || null })
                 : run(dialog, { remarks: reason })}>
-              {{ return: 'Return to draft', reject: 'Reject', cancel: 'Cancel it', pay: 'Mark paid', settle: 'Settle', '': '' }[dialog ?? '']}
+              {{ return: 'Return to draft', reject: 'Reject', cancel: 'Cancel it', pay: payBalance != null ? 'Record payment' : 'Mark paid', settle: 'Settle', '': '' }[dialog ?? '']}
             </Button>
           </div>
         </div>

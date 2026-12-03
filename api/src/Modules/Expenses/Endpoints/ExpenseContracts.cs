@@ -11,7 +11,7 @@ public sealed record ExpenseCategoryRequest(string Code, string Name, Guid? TaxC
     : IVersionedRequest;
 
 /// <summary>Body for workflow actions. Payment fields are used by pay; refund reference by settle.</summary>
-public sealed record ClaimActionRequest(string? Remarks, uint? RowVersion, DateOnly? PaidOn = null, PayoutMode? PaymentMode = null, string? PaymentReference = null);
+public sealed record ClaimActionRequest(string? Remarks, uint? RowVersion, DateOnly? PaidOn = null, PayoutMode? PaymentMode = null, string? PaymentReference = null, decimal? Amount = null);
 
 /// <summary>A row in any claim list: expenses, travel, advances and reimbursements share it.</summary>
 public sealed record ClaimSummaryDto(
@@ -39,7 +39,10 @@ public sealed record ExpenseTaxLineDto(int LineNo, ExpenseTaxKind Kind, Guid Tax
 public sealed record ExpenseDto(
     ClaimHeaderDto Header, PayeeType PayeeType, Guid? VendorId, string? VendorName, string? BillNo, Guid? CostCenterId, Guid? AdvanceId, string? AdvanceNo,
     decimal TaxableTotal, decimal TaxTotal, decimal GrossTotal, decimal DeductionTotal, decimal NetTotal,
-    List<ExpenseLineDto> Lines, List<ExpenseTaxLineDto> TaxLines, Guid? ReimbursementId, string? ReimbursementNo);
+    List<ExpenseLineDto> Lines, List<ExpenseTaxLineDto> TaxLines, Guid? ReimbursementId, string? ReimbursementNo,
+    decimal PaidAmount = 0, decimal Balance = 0, List<VendorPaymentDto>? Payments = null);
+
+public sealed record VendorPaymentDto(Guid Id, string PaymentNo, DateOnly PaidOn, decimal Amount, PayoutMode Mode, string? Reference);
 
 // ---------- Travel ----------
 

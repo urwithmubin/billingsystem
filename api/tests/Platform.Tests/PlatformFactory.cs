@@ -35,6 +35,9 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Jwt:SigningKey", "test-signing-key-0123456789-0123456789-abcdef");
         builder.UseSetting("RateLimiting:AuthPermitsPerMinute", "1000");
+        builder.UseSetting("Platform:AdminEmail", "root@platform.local");
+        builder.UseSetting("Platform:AdminPassword", AdminPassword);
+        builder.UseSetting("Email:PollSeconds", "1");
         builder.UseSetting("Storage:Path", Path.Combine(Path.GetTempPath(), "platform-tests-files"));
     }
 

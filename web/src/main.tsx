@@ -38,6 +38,10 @@ import { ProjectFinancePage } from './pages/reports/ProjectFinancePage'
 import { VendorSummaryPage } from './pages/reports/VendorSummaryPage'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { ApprovalLevelsPage } from './pages/setup/ApprovalLevelsPage'
+import { CreditNotesPage } from './pages/sales/CreditNotesPage'
+import { TenantsPage } from './pages/platform/TenantsPage'
+import { EmailLogPage } from './pages/setup/EmailLogPage'
+import { CreditNotePage } from './pages/sales/CreditNotePage'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -48,6 +52,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return user ? children : <Navigate to="/login" replace state={{ from: location.pathname }} />
 }
 
+/** Platform operators land on tenant management; everyone else on their dashboard. */
+function Home() {
+  const { user } = useAuth()
+  return user?.isPlatformAdmin ? <TenantsPage /> : <DashboardPage />
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
@@ -56,7 +66,9 @@ createRoot(document.getElementById('root')!).render(
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route element={<RequireAuth><AppShell /></RequireAuth>}>
-              <Route index element={<DashboardPage />} />
+              <Route index element={<Home />} />
+              <Route path="platform/tenants" element={<TenantsPage />} />
+              <Route path="setup/emails" element={<EmailLogPage />} />
               <Route path="companies" element={<CompaniesPage />} />
               <Route path="companies/:id" element={<CompanyDetailPage />} />
               <Route path="setup/users" element={<UsersPage />} />
@@ -74,6 +86,9 @@ createRoot(document.getElementById('root')!).render(
               <Route path="sales/invoices/new" element={<InvoicePage />} />
               <Route path="sales/invoices/:id" element={<InvoicePage />} />
               <Route path="sales/invoices/:id/print" element={<InvoicePrintPage />} />
+              <Route path="sales/credit-notes" element={<CreditNotesPage />} />
+              <Route path="sales/credit-notes/new" element={<CreditNotePage />} />
+              <Route path="sales/credit-notes/:id" element={<CreditNotePage />} />
               <Route path="sales/receipts" element={<ReceiptsPage />} />
               <Route path="sales/receipts/new" element={<ReceiptPage />} />
               <Route path="sales/receipts/:id" element={<ReceiptPage />} />

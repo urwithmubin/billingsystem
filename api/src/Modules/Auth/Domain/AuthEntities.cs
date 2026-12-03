@@ -17,6 +17,9 @@ public sealed class User : TenantEntity
     public DateTimeOffset? LastLoginAt { get; set; }
     public bool IsTenantAdmin { get; set; }
 
+    /// <summary>Platform operator (super-admin) who onboards and suspends tenants. Only users of the platform tenant.</summary>
+    public bool IsPlatformAdmin { get; set; }
+
     /// <summary>When false the user only sees the companies listed in <see cref="CompanyAccess"/>.</summary>
     public bool AllCompanies { get; set; } = true;
     public List<UserRole> Roles { get; set; } = [];

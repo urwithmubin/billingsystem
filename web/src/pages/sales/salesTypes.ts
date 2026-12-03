@@ -87,6 +87,8 @@ export type Invoice = {
   taxLines: TaxLine[]
   allocations: { receiptId: string; receiptNo: string; allocatedOn: string; amount: number; isReversed: boolean }[]
   rowVersion: number
+  creditedAmount: number
+  creditNotes: { id: string; creditNoteNo: string | null; creditNoteDate: string; netTotal: number; status: number }[] | null
 }
 
 export type CustomerOrder = {
@@ -139,4 +141,20 @@ export type Receipt = {
 export type Receivable = {
   invoiceId: string; invoiceNo: string | null; invoiceDate: string; dueDate: string; customerId: string; customerCode: string; customerName: string
   projectCode: string | null; netTotal: number; outstanding: number; daysOverdue: number
+}
+
+export const creditNoteStatuses: Record<number, { label: string; tone: string }> = {
+  1: { label: 'Draft', tone: 'bg-slate-100 text-slate-700 ring-slate-200' },
+  2: { label: 'Posted', tone: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
+  3: { label: 'Cancelled', tone: 'bg-red-50 text-red-700 ring-red-200' },
+}
+
+export type CreditNote = {
+  id: string; creditNoteNo: string | null; creditNoteDate: string; companyId: string; customerId: string; customerCode: string; customerName: string
+  invoiceId: string; invoiceNo: string | null; invoiceDate: string; projectId: string | null; projectCode: string | null; reason: string; supplyType: number
+  taxableTotal: number; additionTotal: number; grossTotal: number; deductionTotal: number; netTotal: number; status: number; postedAt: string | null
+  cancelReason: string | null
+  lines: { lineNo: number; invoiceLineNo: number; description: string; hsnSac: string | null; quantity: number; taxableAmount: number; taxAmount: number; lineTotal: number }[]
+  taxLines: TaxLine[]
+  rowVersion: number
 }

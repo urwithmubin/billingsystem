@@ -16,7 +16,7 @@ public sealed record LoginRequest(string TenantCode, string Email, string Passwo
 
 public sealed record RefreshRequest(string RefreshToken);
 
-public sealed record UserDto(Guid Id, string Email, string DisplayName, bool IsTenantAdmin, Guid TenantId, string TenantCode, string TenantName);
+public sealed record UserDto(Guid Id, string Email, string DisplayName, bool IsTenantAdmin, Guid TenantId, string TenantCode, string TenantName, bool IsPlatformAdmin = false);
 
 public sealed record AuthResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt, UserDto User);
 
@@ -204,7 +204,7 @@ internal static class AuthEndpoints
         return new AuthResponse(access.Token, access.ExpiresAt, refresh, stored.ExpiresAt, ToDto(user, tenant));
     }
 
-    private static UserDto ToDto(User u, Tenant t) => new(u.Id, u.Email, u.DisplayName, u.IsTenantAdmin, t.Id, t.Code, t.Name);
+    private static UserDto ToDto(User u, Tenant t) => new(u.Id, u.Email, u.DisplayName, u.IsTenantAdmin, t.Id, t.Code, t.Name, u.IsPlatformAdmin);
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 }

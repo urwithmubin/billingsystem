@@ -11,7 +11,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  if (user) return <Navigate to={(location.state as { from?: string } | null)?.from ?? '/'} replace />
+  if (user) return <Navigate to={user.isPlatformAdmin ? '/' : (location.state as { from?: string } | null)?.from ?? '/'} replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()

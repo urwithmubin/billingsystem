@@ -189,7 +189,9 @@ internal static class ExpenseEndpoints
                 l.TaxCategoryId, l.TaxAmount, l.LineTotal)).ToList(),
             e.TaxLines.OrderBy(t => t.Kind).ThenBy(t => t.LineNo).ThenBy(t => t.Code)
                 .Select(t => new ExpenseTaxLineDto(t.LineNo, t.Kind, t.TaxId, t.Code, t.Name, t.Rate, t.BaseAmount, t.Amount)).ToList(),
-            null, null)).SingleAsync(ct);
+            null, null, e.PaidAmount, e.PayeeType == PayeeType.Vendor && e.Status != ClaimStatus.Cancelled ? e.NetTotal - e.PaidAmount : 0,
+            e.Payments.OrderBy(p => p.PaidOn).ThenBy(p => p.CreatedAt).Select(p => new VendorPaymentDto(p.Id, p.PaymentNo, p.PaidOn, p.Amount, p.Mode, p.Reference)).ToList()))
+            .SingleAsync(ct);
         var claim = await db.Set<Reimbursement>().AsNoTracking().Where(x => x.ExpenseId == id && x.Status != ClaimStatus.Cancelled && x.Status != ClaimStatus.Rejected)
             .Select(x => new { x.Id, x.DocumentNo }).FirstOrDefaultAsync(ct);
         return dto with { ReimbursementId = claim?.Id, ReimbursementNo = claim?.DocumentNo };

@@ -181,6 +181,45 @@ public sealed class ExpenseTests(PlatformFactory factory)
     }
 
     [Fact]
+    public async Task Vendor_bills_can_be_paid_in_instalments()
+    {
+        var x = await ArrangeAsync();
+        var tds = await IdOf(x.Admin, "/api/v1/tax-deductions", "TDS194J2");
+        var gst18 = await IdOf(x.Admin, "/api/v1/tax-categories", "GST18");
+        var vendor = await Read<VendorDto>(await x.Admin.PostAsJsonAsync("/api/v1/vendors", new VendorRequest($"W{x.Suffix}", "Chennai Cabling", null, null, null, null,
+            new AddressModel(null, null, "Chennai", "Tamil Nadu", null, "IN"), null, null, null, null, null, null, null, null, tds, null, null, null)));
+        var bill = await Read<ExpenseDto>(await x.Admin.PostAsJsonAsync("/api/v1/expenses", new ExpenseRequest(Day, x.CompanyId, PayeeType.Vendor, null, vendor.Id,
+            x.ProjectId, null, null, "CC/12", null, [new ExpenseLineRequest(x.Site, "Cabling", null, 10_000, gst18)], null, null)));
+        Assert.Equal(11_600m, bill.NetTotal);
+        await Act<ExpenseDto>(x.Admin, "expenses", bill.Header.Id, "submit");
+        await Act<ExpenseDto>(x.Admin, "expenses", bill.Header.Id, "approve");
+
+        async Task<HttpResponseMessage> Pay(decimal? amount, string reference) =>
+            await x.Admin.PostAsJsonAsync($"/api/v1/expenses/{bill.Header.Id}/pay", new ClaimActionRequest(null, null, Day.AddDays(5), PayoutMode.Bank, reference, amount));
+
+        var first = await Read<ExpenseDto>(await Pay(5_000, "UTR1"));
+        Assert.Equal(ClaimStatus.PartiallyPaid, first.Header.Status);
+        Assert.Equal(5_000m, first.PaidAmount);
+        Assert.Equal(6_600m, first.Balance);
+        Assert.StartsWith("VP/2026-27/", Assert.Single(first.Payments!).PaymentNo);
+
+        Assert.Contains("amount", await Problem(await Pay(7_000, "UTR2"), HttpStatusCode.UnprocessableEntity));
+        Assert.Contains("cancel", (await Problem(await x.Admin.PostAsJsonAsync($"/api/v1/expenses/{bill.Header.Id}/cancel", new ClaimActionRequest("Dup", null)),
+            HttpStatusCode.UnprocessableEntity)).ToLowerInvariant());
+
+        var rest = await Read<ExpenseDto>(await Pay(null, "UTR3"));
+        Assert.Equal(ClaimStatus.Paid, rest.Header.Status);
+        Assert.Equal(0m, rest.Balance);
+        Assert.Equal([5_000m, 6_600m], rest.Payments!.Select(p => p.Amount));
+        await Problem(await Pay(1, "UTR4"), HttpStatusCode.UnprocessableEntity);
+
+        var summary = await x.Admin.GetFromJsonAsync<List<Platform.Modules.Reports.Endpoints.VendorSummaryRow>>($"/api/v1/reports/vendor-summary?projectId={x.ProjectId}");
+        var row = Assert.Single(summary!, r => r.VendorId == vendor.Id);
+        Assert.Equal(11_600m, row.Paid);
+        Assert.Equal(0m, row.AwaitingPayment);
+    }
+
+    [Fact]
     public async Task Advance_settles_against_expenses_with_refund_or_extra_reimbursement()
     {
         var x = await ArrangeAsync();
