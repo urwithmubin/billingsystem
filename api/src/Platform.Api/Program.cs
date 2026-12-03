@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Platform.Api.Health;
 using Platform.Api.Infrastructure;
 using Platform.Modules.Auth;
 using Platform.Modules.Auth.Services;
@@ -35,6 +36,8 @@ foreach (var module in modules)
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<Platform.SharedKernel.Jobs.JobMonitor>();
+builder.Services.AddPlatformHealthChecks();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
 builder.Services.AddScoped<TenantConnectionInterceptor>();
@@ -99,10 +102,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapOpenApi().AllowAnonymous();
-app.MapGet("/health", async (PlatformDbContext db, CancellationToken ct) =>
-        await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503))
-    .AllowAnonymous()
-    .ExcludeFromDescription();
+app.MapPlatformHealthChecks();
 
 var api = app.MapGroup("/api/v1").AddEndpointFilter<Platform.Modules.Core.Subscriptions.SubscriptionFilter>();
 foreach (var module in modules)

@@ -1,3 +1,4 @@
+using Platform.SharedKernel.Jobs;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -121,26 +122,13 @@ public sealed class ReportScheduleService(ReportRunner runner, IEmailOutbox emai
 }
 
 /// <summary>Sends due scheduled reports every <c>Reports:SchedulePollMinutes</c> (default 30), tenant by tenant, as each owner.</summary>
-public sealed class ReportScheduleJob(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<ReportScheduleJob> logger) : BackgroundService
+public sealed class ReportScheduleJob(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<ReportScheduleJob> logger, IServiceProvider services) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!configuration.GetValue("Reports:SchedulesEnabled", true)) return;
         var interval = TimeSpan.FromMinutes(Math.Max(1, configuration.GetValue("Reports:SchedulePollMinutes", 30)));
-        await Task.Delay(TimeSpan.FromSeconds(40), stoppingToken);
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "Scheduled report pass failed.");
-            }
-
-            await Task.Delay(interval, stoppingToken);
-        }
+        await JobLoop.RunAsync(services, "report-schedules", TimeSpan.FromSeconds(40), interval, exclusive: true, RunOnceAsync, logger, stoppingToken);
     }
 
     public Task<int> RunOnceAsync(CancellationToken ct) => TenantJobs.ForEachTenantAsync(scopes, async (services, token) =>

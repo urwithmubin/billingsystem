@@ -1,3 +1,4 @@
+using Platform.SharedKernel.Jobs;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -98,26 +99,13 @@ public sealed class RecurringInvoiceService(
 }
 
 /// <summary>Creates due recurring invoices every <c>Sales:RecurringPollMinutes</c> (default 30), tenant by tenant, as each schedule's owner.</summary>
-public sealed class RecurringInvoiceJob(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<RecurringInvoiceJob> logger) : BackgroundService
+public sealed class RecurringInvoiceJob(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<RecurringInvoiceJob> logger, IServiceProvider services) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!configuration.GetValue("Sales:RecurringEnabled", true)) return;
         var interval = TimeSpan.FromMinutes(Math.Max(1, configuration.GetValue("Sales:RecurringPollMinutes", 30)));
-        await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "Recurring invoice pass failed.");
-            }
-
-            await Task.Delay(interval, stoppingToken);
-        }
+        await JobLoop.RunAsync(services, "recurring-invoices", TimeSpan.FromSeconds(30), interval, exclusive: true, RunOnceAsync, logger, stoppingToken);
     }
 
     public Task<int> RunOnceAsync(CancellationToken ct) => TenantJobs.ForEachTenantAsync(scopes, async (services, token) =>
