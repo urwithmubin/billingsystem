@@ -89,6 +89,10 @@ const navigation: { section: string; items: NavItem[] }[] = [
     items: [
       { label: 'Project finance', to: '/reports/projects', permissions: ['reports.view'] },
       { label: 'Vendor summary', to: '/reports/vendors', permissions: ['reports.view'] },
+      { label: 'Registers', to: '/reports/registers', permissions: ['reports.view', 'sales.view', 'expenses.view'] },
+      { label: 'Statements', to: '/reports/statements', permissions: ['reports.view', 'sales.view', 'expenses.view'] },
+      { label: 'Tax summary', to: '/reports/tax', permissions: ['reports.view'] },
+      { label: 'Travel & claims', to: '/reports/claims', permissions: ['reports.view', 'expenses.view'] },
       { label: 'Project employee cost', to: '/people/cost', permissions: ['employees.view', 'employees.manage', 'reports.view'] },
       { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'] },
     ],

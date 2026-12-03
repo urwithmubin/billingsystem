@@ -36,12 +36,13 @@ internal static class ReportEndpoints
     public static void Map(IEndpointRouteBuilder api)
     {
         var reports = api.MapGroup("/reports").WithTags("Reports");
+        RegisterEndpoints.Map(reports);
 
         reports.MapGet("/project-finance", async (DateOnly? from, DateOnly? to, Guid? projectId, string? format, ProjectFinance finance,
             IAccessControl access, TimeProvider clock, CancellationToken ct) =>
         {
             var rows = await finance.ProjectsAsync(from, to ?? Today(clock), projectId, await access.AllowedCompanyIdsAsync(ct), ct);
-            return format == "csv" ? Csv.File(rows, "project-finance.csv") : Results.Ok(rows);
+            return Export.File(rows, format, "project-finance") ?? Results.Ok(rows);
         }).RequirePermission(Permissions.Reports.View);
 
         reports.MapGet("/project-finance/trend", async (int? months, ProjectFinance finance, IAccessControl access, TimeProvider clock, CancellationToken ct) =>
@@ -85,7 +86,7 @@ internal static class ReportEndpoints
                 return new VendorSummaryRow(v.Id, v.Code, v.LegalName, b?.Bills ?? 0, b?.Taxable ?? 0, b?.Tax ?? 0, b?.Deducted ?? 0, b?.Net ?? 0, b?.Paid ?? 0,
                     b?.AwaitingPayment ?? 0, b?.AwaitingApproval ?? 0, material.GetValueOrDefault(v.Id));
             }).OrderByDescending(r => r.Taxable + r.MaterialReceived).ToList();
-            return format == "csv" ? Csv.File(rows, "vendor-summary.csv") : Results.Ok(rows);
+            return Export.File(rows, format, "vendor-summary") ?? Results.Ok(rows);
         }).RequirePermission(Permissions.Reports.View);
 
         api.MapGet("/dashboard", async (PlatformDbContext db, ProjectFinance finance, IAccessControl access, TimeProvider clock, CancellationToken ct) =>
@@ -127,6 +128,9 @@ internal static class ReportEndpoints
         api.MapGet("/notifications", NotificationsAsync).WithTags("Reports");
     }
 
+    private static string EndText(DateOnly end, DateOnly today) =>
+        end < today ? $"Expired on {end:dd MMM yyyy}." : end == today ? "Expires today." : $"Expires on {end:dd MMM yyyy}.";
+
     private static IQueryable<T> Scope<T>(IQueryable<T> q, IReadOnlySet<Guid>? allowed) where T : ClaimDocument =>
         allowed is null ? q.AsNoTracking() : q.AsNoTracking().Where(d => allowed.Contains(d.CompanyId));
 
@@ -164,6 +168,27 @@ internal static class ReportEndpoints
             if (allowed is not null) overdue = overdue.Where(i => allowed.Contains(i.CompanyId));
             var rows = await overdue.Select(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount).ToListAsync(ct);
             if (rows.Count > 0) list.Add(new("overdue-invoices", "warning", $"{rows.Count} overdue {(rows.Count == 1 ? "invoice" : "invoices")}", $"₹{Money(rows.Sum())} past due.", "/sales/invoices?overdue=true"));
+        }
+
+        if (await access.HasPermissionAsync(Permissions.Sales.View, ct) || await access.HasPermissionAsync(Permissions.Sales.OrdersManage, ct)
+            || await access.HasPermissionAsync(Permissions.Sales.InvoicesManage, ct))
+        {
+            // PO/WO expiry (PRD section 30): active orders ending within 15 days, or with less than 10% of their value left.
+            var soon = today.AddDays(15);
+            var orders = db.Set<CustomerOrder>().AsNoTracking().Where(o => o.Status == CustomerOrderStatus.Active
+                && ((o.ValidTo != null && o.ValidTo <= soon) || (o.EnforceValue && o.ApprovedValue > 0 && o.ApprovedValue - o.BilledAmount < o.ApprovedValue * 0.1m)));
+            if (allowed is not null) orders = orders.Where(o => allowed.Contains(o.CompanyId));
+            foreach (var o in await orders.OrderBy(o => o.ValidTo).Take(20)
+                         .Select(o => new { o.Id, No = o.OrderNo ?? o.CustomerReference, Customer = o.Customer!.Code, o.ValidTo, o.ApprovedValue, o.BilledAmount }).ToListAsync(ct))
+            {
+                var left = o.ApprovedValue - o.BilledAmount;
+                var ending = o.ValidTo is { } end && end <= soon;
+                var detail = ending
+                    ? EndText(o.ValidTo!.Value, today) + $" ₹{Money(left)} of ₹{Money(o.ApprovedValue)} not yet billed."
+                    : $"Only ₹{Money(left)} of ₹{Money(o.ApprovedValue)} left to bill.";
+                list.Add(new("order-expiry", ending && o.ValidTo < today ? "warning" : "info", $"{o.No} ({o.Customer}) {(ending ? "is ending" : "is nearly used up")}", detail,
+                    "/sales/orders"));
+            }
         }
 
         if (await access.HasPermissionAsync(Permissions.Masters.View, ct))

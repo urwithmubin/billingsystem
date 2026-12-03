@@ -40,6 +40,10 @@ import { ApprovalsPage } from './pages/ApprovalsPage'
 import { ApprovalLevelsPage } from './pages/setup/ApprovalLevelsPage'
 import { CreditNotesPage } from './pages/sales/CreditNotesPage'
 import { TenantsPage } from './pages/platform/TenantsPage'
+import { RegistersPage } from './pages/reports/RegistersPage'
+import { StatementPage } from './pages/reports/StatementPage'
+import { TaxSummaryPage } from './pages/reports/TaxSummaryPage'
+import { EmployeeClaimsPage } from './pages/reports/EmployeeClaimsPage'
 import { EmailLogPage } from './pages/setup/EmailLogPage'
 import { CreditNotePage } from './pages/sales/CreditNotePage'
 
@@ -111,6 +115,10 @@ createRoot(document.getElementById('root')!).render(
               <Route path="people/cost" element={<EmployeeCostPage />} />
               <Route path="reports/projects" element={<ProjectFinancePage />} />
               <Route path="reports/vendors" element={<VendorSummaryPage />} />
+              <Route path="reports/registers" element={<RegistersPage />} />
+              <Route path="reports/statements" element={<StatementPage />} />
+              <Route path="reports/tax" element={<TaxSummaryPage />} />
+              <Route path="reports/claims" element={<EmployeeClaimsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

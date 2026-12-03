@@ -186,6 +186,21 @@ The `Reports` module reads across the other modules and owns no tables.
   documents expiring within 30 days, advances unsettled for 30 days, approved payments due, the user's returned
   expenses, low stock, projects over budget. Each appears only with the permission to act on it.
 - CSV exports quote fields and neutralise leading `= + - @` to prevent formula injection.
+- Registers (`/reports/invoice-register`, `receipt-register`, `expense-register`) list every numbered document in a
+  period with tax split (CGST, SGST, IGST by tax code prefix), TDS, net and what is still due. Statements
+  (`/reports/customer-statement`, `vendor-statement`) merge invoices, credit notes and receipts (or bills and vendor
+  payments) into dated lines with an opening balance and running balance. `/reports/tax-summary` groups output tax
+  (less credit notes), input tax, TDS deducted by customers and TDS deducted from payees; it defaults to the current
+  month. `/reports/employee-claims` gives travel, advances and reimbursements per employee.
+- Every report takes `?format=xlsx` or `?format=csv` through `Export.File`. The xlsx writer is in
+  `SharedKernel/Http/Xlsx.cs` (no extra dependency): frozen bold header, autofilter, date and amount formats; ids
+  are left out. PDF is the browser's print-to-PDF; navigation and filters are hidden in print.
+- `/dashboard/finance` (`reports.view`): invoice pipeline tiles, ageing, billed/collected/credited this month,
+  payables (bills to pay, claims to reimburse, open advances) and GST/TDS for the month. `/dashboard/store`
+  (`store.view` or `reports.view`): stock value, low stock, movements this month, value by store and top project
+  consumption. Each tile links to the filtered list.
+- The `order-expiry` notification flags active customer orders ending within 15 days, or enforced orders with
+  under 10% of value left, for users who can manage orders or invoices.
 
 ## E-mail
 

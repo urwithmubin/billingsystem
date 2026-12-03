@@ -46,6 +46,12 @@ at the end of milestone 3.
 | --- | --- | --- |
 | 9. Gaps | Credit notes against posted invoices; vendor bills paid in instalments; department/project-based approval routing; approval e-mails (outbox, SMTP, retries, e-mail log); super-admin tenant onboarding (create, suspend, activate) | Done |
 
+## Milestone 6: registers, statements and dashboards
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 10. Reports | Invoice, receipt and expense registers; customer and vendor statements with running balance; GST/TDS tax summary; travel, advance and claims report per employee; Excel (.xlsx) and CSV export on every report, print-to-PDF; finance and store dashboards; PO/WO expiry and value-exhaustion alert | Done |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 
