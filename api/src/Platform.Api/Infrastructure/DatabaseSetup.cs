@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Auth.Services;
 using Platform.Modules.Core.Domain;
 using Platform.Modules.Masters.Domain;
+using Platform.Modules.Store.Domain;
 using Platform.SharedKernel.Persistence;
 using Platform.SharedKernel.Tenancy;
 
@@ -123,6 +124,12 @@ internal sealed class DevelopmentSeeder(PlatformDbContext db, TenantProvisioner 
             Code = "ACME-IT", Name = "Acme IT rollout", CompanyId = company.Id, CustomerId = local.Id, CostCenterId = costCenter.Id,
             StartDate = new DateOnly(2026, 4, 1), BudgetAmount = 1_500_000,
         });
+
+        var store = new Warehouse { Code = "MAIN", Name = "Main store", CompanyId = company.Id };
+        store.Locations.Add(new StoreLocation { WarehouseId = store.Id, Code = "R1", Name = "Rack 1" });
+        store.Locations.Add(new StoreLocation { WarehouseId = store.Id, Code = "R2", Name = "Rack 2" });
+        db.Add(store);
+        db.Add(new Warehouse { Code = "SITE", Name = "Acme site store", CompanyId = company.Id });
 
         await db.SaveChangesAsync(ct);
     }

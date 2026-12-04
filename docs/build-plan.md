@@ -20,6 +20,13 @@ at the end of milestone 3.
 | 2. Access and platform services | Users, roles, permissions, company access; audit events with old/new values; numbering engine | Done (attachments move to M2) |
 | 3. Core masters | Customers, vendors; material type/subtype/material; brands; UOM and conversions; service category/subcategory/service; tax additions and deductions; tax categories; projects and cost centers | Done |
 
+## Milestone 2 sprints
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 4. Store | Stores and locations; opening, receipt (GRN), issue to project, transfer, returns, adjustment and physical count; moving-average valuation; immutable stock ledger; stock on hand, low stock, project consumption | Done |
+| 5. Sales | Customer POs and work orders; invoices with stored tax lines; receipts with allocation; approval workflow; attachments | Next |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 

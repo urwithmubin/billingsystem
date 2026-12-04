@@ -14,6 +14,10 @@ import { RolesPage } from './pages/setup/RolesPage'
 import { NumberingPage } from './pages/setup/NumberingPage'
 import { AuditPage } from './pages/setup/AuditPage'
 import { MasterRoute } from './pages/masters/MasterRoute'
+import { StockDocumentsPage } from './pages/store/StockDocumentsPage'
+import { StockDocumentPage } from './pages/store/StockDocumentPage'
+import { StockPage } from './pages/store/StockPage'
+import { StockLedgerPage } from './pages/store/StockLedgerPage'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -40,6 +44,11 @@ createRoot(document.getElementById('root')!).render(
               <Route path="setup/numbering" element={<NumberingPage />} />
               <Route path="setup/audit" element={<AuditPage />} />
               <Route path="masters/:key" element={<MasterRoute />} />
+              <Route path="store/documents" element={<StockDocumentsPage />} />
+              <Route path="store/documents/new" element={<StockDocumentPage />} />
+              <Route path="store/documents/:id" element={<StockDocumentPage />} />
+              <Route path="store/stock" element={<StockPage />} />
+              <Route path="store/ledger" element={<StockLedgerPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

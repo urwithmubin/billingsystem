@@ -43,7 +43,16 @@ const navigation: { section: string; items: NavItem[] }[] = [
       { label: 'Cost centers', to: '/masters/cost-centers', permissions: ['projects.view', 'projects.manage'] },
     ],
   },
-  { section: 'Transactions', items: [{ label: 'Store' }, { label: 'Invoices' }, { label: 'Receipts' }, { label: 'Expenses' }] },
+  {
+    section: 'Store',
+    items: [
+      { label: 'Stock on hand', to: '/store/stock', permissions: ['store.view', 'store.manage'] },
+      { label: 'Transactions', to: '/store/documents', permissions: ['store.view', 'store.manage'] },
+      { label: 'Stock ledger', to: '/store/ledger', permissions: ['store.view', 'store.manage'] },
+      { label: 'Stores', to: '/masters/stores', permissions: ['store.view', 'store.manage'] },
+    ],
+  },
+  { section: 'Transactions', items: [{ label: 'Invoices' }, { label: 'Receipts' }, { label: 'Expenses' }] },
 ]
 
 export function AppShell() {
