@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { Card } from './ui'
 
-type Step = { level: number; action: number; userName: string | null; remarks: string | null; at: string }
-const actions = ['', 'Submitted', 'Approved', 'Returned for correction', 'Cancelled', 'Rejected']
+type Step = { level: number; action: number; userName: string | null; remarks: string | null; at: string; onBehalfOfName?: string | null }
+const actions = ['', 'Submitted', 'Approved', 'Returned for correction', 'Cancelled', 'Rejected', 'Escalated']
 
 /** Who submitted, approved or returned a document, level by level. */
 export function ApprovalHistory({ kind, documentId, version }: { kind: string; documentId: string; version: number }) {
@@ -19,6 +19,7 @@ export function ApprovalHistory({ kind, documentId, version }: { kind: string; d
               <span className="font-medium">{actions[s.action]}</span>
               {s.level > 0 && <span className="text-slate-500"> · level {s.level}</span>}
               {s.userName && <span className="text-slate-500"> · {s.userName}</span>}
+              {s.onBehalfOfName && <span className="text-slate-500"> for {s.onBehalfOfName}</span>}
               {s.remarks && <span className="block text-slate-600">“{s.remarks}”</span>}
             </span>
           </li>

@@ -52,6 +52,12 @@ at the end of milestone 3.
 | --- | --- | --- |
 | 10. Reports | Invoice, receipt and expense registers; customer and vendor statements with running balance; GST/TDS tax summary; travel, advance and claims report per employee; Excel (.xlsx) and CSV export on every report, print-to-PDF; finance and store dashboards; PO/WO expiry and value-exhaustion alert | Done |
 
+## Milestone 7: security and approval cover
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 11. Security | Optional two-step sign-in (authenticator app, recovery codes, admin reset); forgot/reset password by e-mail; My account page (password, two-step, hand-over); approval delegation with "on behalf of" history; time-based approval escalation | Done |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 

@@ -22,6 +22,18 @@ public sealed class User : TenantEntity
 
     /// <summary>When false the user only sees the companies listed in <see cref="CompanyAccess"/>.</summary>
     public bool AllCompanies { get; set; } = true;
+
+    /// <summary>Sign-in also needs a code from an authenticator app.</summary>
+    public bool MfaEnabled { get; set; }
+
+    /// <summary>Encrypted TOTP secret (see <c>MfaService</c>). Set during setup before <see cref="MfaEnabled"/>.</summary>
+    public string? MfaSecret { get; set; }
+
+    /// <summary>Last accepted TOTP step, so a code cannot be used twice.</summary>
+    public long? MfaLastStep { get; set; }
+
+    /// <summary>Hashes of unused single-use recovery codes.</summary>
+    public List<string> MfaRecoveryCodes { get; set; } = [];
     public List<UserRole> Roles { get; set; } = [];
     public List<UserCompanyAccess> CompanyAccess { get; set; } = [];
 }
@@ -80,4 +92,15 @@ public sealed class LoginHistory : TenantEntity
     public string? FailureReason { get; set; }
     public string? IpAddress { get; set; }
     public string? UserAgent { get; set; }
+}
+
+/// <summary>A "forgot password" link. Only the hash is stored; links are single use and expire.</summary>
+[NotAudited]
+public sealed class PasswordResetToken : TenantEntity
+{
+    public Guid UserId { get; set; }
+    public required string TokenHash { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? UsedAt { get; set; }
+    public string? RequestedByIp { get; set; }
 }

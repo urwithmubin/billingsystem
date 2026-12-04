@@ -30,6 +30,29 @@ public sealed class ApproverDirectory(PlatformDbContext db) : IApproverDirectory
     public Task<EmailRecipient?> UserAsync(Guid userId, CancellationToken ct) =>
         Select(db.Set<User>().AsNoTracking().Where(u => u.Id == userId && u.Status == UserStatus.Active)).SingleOrDefaultAsync(ct);
 
+    public Task<List<EmailRecipient>> ActiveUsersAsync(CancellationToken ct) =>
+        db.Set<User>().AsNoTracking().Where(u => u.Status == UserStatus.Active).OrderBy(u => u.DisplayName).Take(1000)
+            .Select(u => new EmailRecipient(u.Id, u.Email, u.DisplayName)).ToListAsync(ct);
+
+    public async Task<bool> IsApproverAsync(Guid userId, Guid? targetUserId, Guid? targetRoleId, string permission, Guid? companyId, CancellationToken ct)
+    {
+        var user = await db.Set<User>().AsNoTracking().Where(u => u.Id == userId && u.Status == UserStatus.Active)
+            .Select(u => new
+            {
+                u.IsTenantAdmin, u.AllCompanies,
+                Companies = u.CompanyAccess.Select(c => c.CompanyId).ToList(),
+                Roles = u.Roles.Select(r => r.RoleId).ToList(),
+                Permissions = u.Roles.SelectMany(r => r.Role!.Permissions).ToList(),
+            })
+            .SingleOrDefaultAsync(ct);
+        if (user is null) return false;
+        if (user.IsTenantAdmin) return true;
+        if (companyId is { } company && !user.AllCompanies && !user.Companies.Contains(company)) return false;
+        if (targetUserId is not null) return targetUserId == userId;
+        if (targetRoleId is { } role) return user.Roles.Contains(role);
+        return user.Permissions.Contains(permission);
+    }
+
     private static IQueryable<EmailRecipient> Select(IQueryable<User> users) =>
         users.OrderBy(u => u.DisplayName).Take(50).Select(u => new EmailRecipient(u.Id, u.Email, u.DisplayName));
 }

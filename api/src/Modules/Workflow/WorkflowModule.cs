@@ -9,7 +9,12 @@ namespace Platform.Modules.Workflow;
 
 public sealed class WorkflowModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration) => services.AddScoped<ApprovalEngine>();
+    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddScoped<ApprovalEngine>();
+        services.AddSingleton<ApprovalEscalationService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ApprovalEscalationService>());
+    }
 
     public void MapEndpoints(IEndpointRouteBuilder api) => WorkflowEndpoints.Map(api);
 }

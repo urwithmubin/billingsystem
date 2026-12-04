@@ -23,7 +23,21 @@ internal sealed class ApprovalHistoryConfiguration : IEntityTypeConfiguration<Ap
         b.ToTable("approval_history", "workflow");
         b.Property(x => x.Remarks).HasMaxLength(1000);
         b.Property(x => x.UserName).HasMaxLength(100);
+        b.Property(x => x.OnBehalfOfName).HasMaxLength(100);
         b.HasIndex(x => new { x.Kind, x.DocumentId });
+    }
+}
+
+internal sealed class ApprovalDelegationConfiguration : IEntityTypeConfiguration<ApprovalDelegation>
+{
+    public void Configure(EntityTypeBuilder<ApprovalDelegation> b)
+    {
+        b.ToTable("approval_delegations", "workflow");
+        b.Property(x => x.FromUserName).HasMaxLength(200);
+        b.Property(x => x.ToUserName).HasMaxLength(200);
+        b.Property(x => x.Reason).HasMaxLength(300);
+        b.HasIndex(x => new { x.TenantId, x.ToUserId, x.EndsOn });
+        b.HasIndex(x => new { x.TenantId, x.FromUserId, x.EndsOn });
     }
 }
 
@@ -39,5 +53,6 @@ internal sealed class ApprovalTaskConfiguration : IEntityTypeConfiguration<Appro
         b.Property(x => x.Amount).HasPrecision(18, 2);
         b.HasIndex(x => new { x.TenantId, x.Status, x.Kind });
         b.HasIndex(x => new { x.Kind, x.DocumentId });
+        b.HasIndex(x => new { x.Status, x.EscalateAt });
     }
 }

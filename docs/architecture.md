@@ -32,6 +32,16 @@ configurations in its own assembly; `PlatformDbContext` applies them all. Schema
   already-rotated token revokes all of that user's sessions.
 - Lockout: 5 failed attempts lock the account for 15 minutes. Sign-in and refresh are rate limited per IP.
 - Every sign-in attempt is written to `auth.login_history`.
+- Two-step sign-in (optional, per user): TOTP (RFC 6238, SHA-1, 30 s, 6 digits, ±1 step) from an authenticator
+  app. When it is on, `/auth/login` returns `{ mfaRequired, mfaToken }` instead of tokens; the token is HMAC-signed,
+  names the tenant and user and lasts 5 minutes; `/auth/login/mfa` exchanges it plus a code for a session. A code
+  is accepted only for a later step than the last one used (no replay). Ten single-use recovery codes are stored as
+  hashes. Wrong codes count towards the lockout. The secret is encrypted with AES-GCM under a key derived (HKDF)
+  from `Security:DataKey`, or from `Jwt:SigningKey` when that is not set; set `Security:DataKey` in production so
+  rotating the JWT key does not lock users out. User admins can switch a user's two-step sign-in off.
+- Forgot password: `/auth/forgot-password` always answers 204. For an active account it e-mails a single-use link
+  (`{tenant}.{random}`, only the hash stored, 30 minutes; a new request voids older links). `/auth/reset-password`
+  sets the password, clears the lockout and ends all sessions.
 
 ## Permissions
 
@@ -118,6 +128,15 @@ advances and reimbursements.
   waiting document for the `/approvals/inbox`.
 - Submitters cannot approve their own documents (tenant admins excepted).
 - Approvers can approve, return for correction (back to draft) or reject (final; a reason is required).
+- Delegation (`/approval-delegations`): a user hands their approvals to a colleague for a date range (at most 90
+  days, no overlaps); users with `setup.workflow.manage` can do it for others. While active, the delegate can act on
+  anything the delegator could (checked through `IApproverDirectory.IsApproverAsync`), except documents the delegate
+  submitted; history stores `on_behalf_of_name`. Delegates are e-mailed when a task opens for the person they cover.
+  The delegate still needs the endpoint permission of the module (e.g. invoices) to open and act on the document.
+- Escalation: a rule may set `escalate_after_hours` and an escalation user or role. `ApprovalEscalationService`
+  (background, every `Workflow:EscalationPollMinutes`, default 5) goes tenant by tenant in its own scope; tasks past
+  `escalate_at` are marked escalated, logged as `Escalated` by "System", and the escalation user/role can then approve
+  too and is e-mailed. With no target the level's approvers get a reminder.
 
 ## Sales
 

@@ -6,7 +6,10 @@ import { useSave } from '../../lib/useSave'
 import { useList } from '../../lib/options'
 import { Alert, Button, Card, Input, Select } from '../../components/ui'
 
-type Level = { level: number; name: string; minAmount: number; roleId: string | null; userId: string | null; department: string | null; projectId: string | null }
+type Level = {
+  level: number; name: string; minAmount: number; roleId: string | null; userId: string | null; department: string | null; projectId: string | null
+  escalateAfterHours: number | null; escalateToUserId: string | null; escalateToRoleId: string | null
+}
 const kinds = [['Invoice', 'Invoices'], ['Expense', 'Expenses'], ['TravelRequest', 'Travel requests'], ['Advance', 'Advances'], ['Reimbursement', 'Reimbursements']] as const
 
 export function ApprovalLevelsPage() {
@@ -20,6 +23,8 @@ export function ApprovalLevelsPage() {
         A rule can be limited to one department or project: at each level the most specific matching rule is used (project, then department, then the general rule),
         so keep a general rule as the fallback. Expenses and claims use the employee's department; invoices use their project's department.
         With no rules set, or none that match, one approval by anyone holding the approve permission is needed. People cannot approve what they submitted (tenant admins excepted).
+        If a rule has an escalation, a document still waiting after that many hours is escalated: the chosen user or role can approve it too and is e-mailed
+        (with nobody chosen, the approvers get a reminder). Approvers who are away can hand over their approvals from My account.
       </p>
       <div className="flex flex-wrap gap-2">
         {kinds.map(([k, label]) => <Button key={k} variant={k === kind ? 'primary' : 'secondary'} onClick={() => setKind(k)}>{label}</Button>)}
@@ -53,7 +58,8 @@ function LevelsEditor({ kind, initial }: { kind: string; initial: Level[] }) {
           </div>
         )}
         {rows.map((r, i) => (
-          <div key={i} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[60px_1fr_150px_170px_130px_1fr_auto]">
+          <div key={i} className="space-y-2 border-b border-slate-100 pb-3">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[60px_1fr_150px_170px_130px_1fr_auto]">
             <Input aria-label={`Rule ${i + 1} level`} type="number" min="1" max="5" value={r.level} onChange={(e) => update(i, { level: Number(e.target.value) })} />
             <Input aria-label={`Rule ${i + 1} name`} placeholder="Name, e.g. Finance head" value={r.name} onChange={(e) => update(i, { name: e.target.value })} />
             <Input aria-label={`Rule ${i + 1} department`} list="departments" placeholder="Any department" value={r.department ?? ''} onChange={(e) => update(i, { department: e.target.value || null })} />
@@ -70,9 +76,22 @@ function LevelsEditor({ kind, initial }: { kind: string; initial: Level[] }) {
             </Select>
             <Button variant="ghost" aria-label={`Remove rule ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>✕</Button>
           </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 lg:pl-[68px]">
+            <span>Escalate if still waiting after</span>
+            <Input aria-label={`Rule ${i + 1} escalate after hours`} className="w-24" type="number" min="1" max="720" placeholder="hours"
+              value={r.escalateAfterHours ?? ''} onChange={(e) => update(i, { escalateAfterHours: e.target.value ? Number(e.target.value) : null })} />
+            <span>hours to</span>
+            <Select aria-label={`Rule ${i + 1} escalate to`} className="w-64" value={r.escalateToRoleId ? `r:${r.escalateToRoleId}` : r.escalateToUserId ? `u:${r.escalateToUserId}` : ''}
+              onChange={(e) => update(i, { escalateToRoleId: e.target.value.startsWith('r:') ? e.target.value.slice(2) : null, escalateToUserId: e.target.value.startsWith('u:') ? e.target.value.slice(2) : null })}>
+              <option value="">Nobody (remind the approvers)</option>
+              <optgroup label="Role">{roleList.map((x) => <option key={x.id} value={`r:${x.id}`}>{x.name}</option>)}</optgroup>
+              <optgroup label="User">{users.map((u) => <option key={u.id} value={`u:${u.id}`}>{u.displayName}</option>)}</optgroup>
+            </Select>
+          </div>
+          </div>
         ))}
         {rows.length < 50 && (
-          <Button variant="secondary" onClick={() => setRows([...rows, { level: Math.min(5, Math.max(0, ...rows.map((r) => r.level)) + 1), name: '', minAmount: 0, roleId: null, userId: null, department: null, projectId: null }])}>
+          <Button variant="secondary" onClick={() => setRows([...rows, { level: Math.min(5, Math.max(0, ...rows.map((r) => r.level)) + 1), name: '', minAmount: 0, roleId: null, userId: null, department: null, projectId: null, escalateAfterHours: null, escalateToUserId: null, escalateToRoleId: null }])}>
             Add rule
           </Button>
         )}

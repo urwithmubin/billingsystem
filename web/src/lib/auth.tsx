@@ -4,7 +4,9 @@ import * as client from './api'
 type AuthState = {
   user: client.User | null
   ready: boolean
-  login: (tenantCode: string, email: string, password: string) => Promise<void>
+  /** Resolves to a two-factor token when a code is still needed, otherwise null once signed in. */
+  login: (tenantCode: string, email: string, password: string) => Promise<string | null>
+  loginMfa: (mfaToken: string, code: string) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -20,7 +22,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (tenantCode: string, email: string, password: string) => {
-    setUser(await client.login(tenantCode, email, password))
+    const result = await client.login(tenantCode, email, password)
+    if ('mfaRequired' in result) return result.mfaToken
+    setUser(result)
+    return null
+  }, [])
+
+  const loginMfa = useCallback(async (mfaToken: string, code: string) => {
+    setUser(await client.loginMfa(mfaToken, code))
   }, [])
 
   const logout = useCallback(async () => {
@@ -28,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
-  const value = useMemo(() => ({ user, ready, login, logout }), [user, ready, login, logout])
+  const value = useMemo(() => ({ user, ready, login, loginMfa, logout }), [user, ready, login, loginMfa, logout])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

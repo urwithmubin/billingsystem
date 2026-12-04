@@ -16,10 +16,10 @@ internal static class AuditCapture
         nameof(AuditableEntity.UpdatedBy), nameof(AuditableEntity.RowVersion), nameof(ITenantOwned.TenantId), nameof(Entity.Id),
 
         // Sign-in bookkeeping is recorded in auth.login_history instead.
-        "LastLoginAt", "FailedLoginCount", "LockedUntil",
+        "LastLoginAt", "FailedLoginCount", "LockedUntil", "MfaLastStep",
     ];
 
-    private static readonly HashSet<string> Secret = ["PasswordHash", "TokenHash"];
+    private static readonly HashSet<string> Secret = ["PasswordHash", "TokenHash", "MfaSecret", "MfaRecoveryCodes"];
 
     public static List<AuditEvent> Collect(ChangeTracker tracker, Guid tenantId, Guid? userId, string? ip, DateTimeOffset now)
     {
