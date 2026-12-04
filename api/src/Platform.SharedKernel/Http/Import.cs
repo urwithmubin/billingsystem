@@ -23,7 +23,26 @@ public sealed class CrudImport<TRequest>
 
 public sealed record ImportError(int Line, string Field, string Message);
 
-public sealed record ImportResult(int Rows, int Created, int Skipped, List<string> SkippedCodes, List<ImportError> Errors, bool Applied);
+public sealed record ImportResult(int Rows, int Created, int Skipped, List<string> SkippedCodes, List<ImportError> Errors, bool Applied, string? Note = null);
+
+/// <summary>The downloadable template: the header row and one example row, as .xlsx (default) or CSV.</summary>
+public static class ImportTemplate
+{
+    public static Microsoft.AspNetCore.Http.IResult File(IReadOnlyList<ImportColumn> columns, string name, string? format)
+    {
+        var headers = columns.Select(c => c.Name).ToList();
+        var example = columns.Select(c => c.Example).ToList();
+        if (format == "csv")
+        {
+            var csv = string.Join(',', headers) + "\r\n" + string.Join(',', example.Select(e => Cell(e ?? ""))) + "\r\n";
+            return Microsoft.AspNetCore.Http.Results.File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv; charset=utf-8", $"{name}-import.csv");
+        }
+
+        return Microsoft.AspNetCore.Http.Results.File(Xlsx.Table(headers, [example], name), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{name}-import.xlsx");
+    }
+
+    private static string Cell(string value) => value.IndexOfAny([',', '"', '\n']) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
+}
 
 /// <summary>
 /// One spreadsheet row with typed readers. Problems are collected rather than thrown, so every bad cell in the file
@@ -134,6 +153,24 @@ public sealed class ImportRow(int line, IReadOnlyDictionary<string, string> valu
 public static class SpreadsheetReader
 {
     public const int MaxRows = 5000;
+
+    /// <summary>Reads the multipart "file" of an import request, or returns the problem to send back.</summary>
+    public static async Task<(List<Dictionary<string, string>> Rows, Microsoft.AspNetCore.Http.IResult? Problem)> ReadUploadAsync(
+        Microsoft.AspNetCore.Http.HttpRequest http, CancellationToken ct)
+    {
+        static Microsoft.AspNetCore.Http.IResult Bad(string title) => Microsoft.AspNetCore.Http.Results.Problem(title: title, statusCode: 400);
+        if (!http.HasFormContentType) return ([], Bad("Upload the file as multipart/form-data."));
+        var form = await http.ReadFormAsync(ct);
+        var file = form.Files.GetFile("file");
+        if (file is null || file.Length == 0) return ([], Bad("Choose a .xlsx or .csv file."));
+        if (file.Length > 5 * 1024 * 1024) return ([], Bad("The file is larger than 5 MB. Split it."));
+
+        await using var stream = file.OpenReadStream();
+        var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, ct);
+        buffer.Position = 0;
+        return (Read(buffer, file.FileName), null);
+    }
 
     public static List<Dictionary<string, string>> Read(Stream stream, string fileName)
     {

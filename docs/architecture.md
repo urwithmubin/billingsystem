@@ -366,6 +366,12 @@ is skipped and listed, never updated, because `AfterApply` replaces child rows (
 employee cost rates) that a flat file does not carry. Re-uploading the same file is therefore safe. Duplicate codes
 inside one file are errors. The endpoints need the master's manage permission.
 
+Opening stock has its own import at `/stock-documents/opening-import` (same template, columns and dry-run endpoints).
+Each row is a material in a store, with quantity, unit cost and optionally UOM, location and batch. Rows are grouped
+into one draft Opening document per store and date and checked by `StockDocumentService.ApplyAsync`, the same rules
+as the screen. Nothing reaches the stock ledger until someone posts each draft, so a wrong figure is fixed by editing
+or deleting the draft.
+
 ## Performance
 
 Each API request holds one pooled connection for its lifetime (`RequestConnection`), so queries don't pay an extra

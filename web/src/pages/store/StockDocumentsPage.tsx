@@ -7,7 +7,8 @@ import { useAccess } from '../../lib/access'
 import { date } from '../../lib/format'
 import { DataTable, Pager } from '../../components/DataTable'
 import { DocumentStatus, documentStatuses } from '../../components/DocumentStatus'
-import { Card, Input, Select } from '../../components/ui'
+import { Button, Card, Input, Select } from '../../components/ui'
+import { ImportDialog } from '../../components/ImportDialog'
 import { documentTypes, typeLabel, type StockDocumentSummary } from './storeTypes'
 
 export function StockDocumentsPage() {
@@ -16,6 +17,7 @@ export function StockDocumentsPage() {
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [importing, setImporting] = useState(false)
   const term = useDeferredValue(search)
   const type = params.get('type') ?? ''
   const status = params.get('status') ?? ''
@@ -37,10 +39,13 @@ export function StockDocumentsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-slate-900">Store transactions</h1>
         {can('store.manage') && (
-          <Select aria-label="New transaction" className="w-auto" value="" onChange={(e) => e.target.value && navigate(`/store/documents/new?type=${e.target.value}`)}>
-            <option value="">New transaction…</option>
-            {documentTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </Select>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setImporting(true)}>Import opening stock</Button>
+            <Select aria-label="New transaction" className="w-auto" value="" onChange={(e) => e.target.value && navigate(`/store/documents/new?type=${e.target.value}`)}>
+              <option value="">New transaction…</option>
+              {documentTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </Select>
+          </div>
         )}
       </div>
       <Card
@@ -76,6 +81,9 @@ export function StockDocumentsPage() {
         />
         {rows.data && <Pager page={page} pageSize={rows.data.pageSize} total={rows.data.total} onPage={setPage} />}
       </Card>
+      {importing && <ImportDialog path="/stock-documents" endpoint="/stock-documents/opening-import" title="Opening stock"
+        help="Fill one row per material, store, location and batch. Each store and date becomes one draft opening document; nothing reaches stock until you post it."
+        onClose={() => setImporting(false)} />}
     </div>
   )
 }
