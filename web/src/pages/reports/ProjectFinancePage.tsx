@@ -3,9 +3,9 @@ import { api } from '../../lib/api'
 import { useList } from '../../lib/options'
 import { money } from '../../lib/format'
 import { useUrlFilters } from '../../components/ListFilters'
-import { Button, Card, Field, Input, Select } from '../../components/ui'
+import { Card, Field, Input, Select } from '../../components/ui'
 import { BudgetBar } from '../DashboardPage'
-import { download } from './download'
+import { ReportHeader } from './ReportHeader'
 import type { ProjectFinance } from './reportTypes'
 
 /** Budget vs actual and profitability per project (PRD sections 23 and 24). */
@@ -21,11 +21,7 @@ export function ProjectFinancePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Project finance</h1>
-        <Button variant="secondary" onClick={() => download(`/reports/project-finance?${query}&format=xlsx`, 'project-finance.xlsx')}>Excel</Button>
-        <Button variant="secondary" onClick={() => download(`/reports/project-finance?${query}&format=csv`, 'project-finance.csv')}>CSV</Button>
-      </div>
+      <ReportHeader title="Project finance" path={`/reports/project-finance?${query}`} fileName="project-finance" />
       <div className="flex flex-wrap items-end gap-3">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={filters.get('to')} onChange={(e) => filters.set('to', e.target.value)} /></Field>

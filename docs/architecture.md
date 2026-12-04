@@ -277,3 +277,50 @@ a bill with payments cannot be cancelled. The vendor summary, dashboard and noti
 `/attachments` stores files through `IFileStore` (local folder, `Storage:Path`; a Docker volume in compose).
 Each module registers which record types accept files and the permissions to view and add them
 (`AddAttachmentRule`). Allowed: PDF, images, Office, CSV and text up to 10 MB; a SHA-256 is kept per file.
+
+## Subscriptions and plans
+
+Plans (`core.plans`, seeded with TRIAL, BASIC, PROFESSIONAL and ENTERPRISE) list the modules they include (`store`,
+`sales`, `expenses`, `people`, `reports`) and optional limits: active users, companies, projects, storage and invoices a
+month. A tenant has a plan, an end date and grace days (default 15). Its state is worked out on each read:
+no plan is Unlimited (legacy and demo tenants), then Trial or Active until the end date, Grace for the grace days, and
+ReadOnly after that. `SubscriptionService` caches the snapshot per tenant for a minute; changing a plan or a tenant's
+subscription clears it.
+
+One endpoint filter on the `/api/v1` group enforces it, so modules stay unaware of plans:
+
+- a call to a module the plan does not include gets 403 with type `plan-feature`;
+- in ReadOnly, anything other than GET/HEAD gets 403 `subscription-read-only` (sign-in, viewing and exports still work);
+- a POST that would create a user, company, project, attachment or invoice past the limit gets 403 `plan-limit`.
+
+Auth, notifications, the subscription endpoint and platform administration are never blocked. Tenants created by
+platform admins start on TRIAL; the web hides navigation sections outside the plan and shows a banner from seven days
+before the end date.
+
+## Accounting integration readiness
+
+Nothing is tied to one accounting package (PRD section 31). `accounting.mappings` maps each customer, vendor, employee,
+tax, expense category, payment mode (bank/cash), project (cost centre) and two general ledgers (sales, rounding off) to
+a ledger name in the package. `VoucherBuilder` turns posted documents of a period into balanced double-entry vouchers:
+
+| Document | Debit | Credit |
+| --- | --- | --- |
+| Invoice | Customer (net), TDS deducted by the customer | Sales (taxable), output taxes |
+| Credit note | Sales, output taxes | Customer, TDS |
+| Receipt | Bank/cash mode | Customer |
+| Expense / vendor bill | Expense category per line, input taxes | Vendor or employee (net), TDS deducted |
+| Vendor payment, reimbursement, advance | Vendor or employee | Bank/cash mode |
+| Advance refund | Bank/cash mode | Employee |
+
+A difference of up to ₹1 goes to the rounding-off ledger. An export (`accounting.exports`, `ACC-yyyy-nnnn`) takes every
+voucher of the period not exported before, and is refused while any ledger is unmapped or a voucher does not balance.
+Each document gets one `accounting.entries` row (unique per source), holding the voucher as exported, so the file
+downloads unchanged later, and the package's own voucher number once someone records it. That gives the trace both
+ways: from a document to its batch and external reference, and from a reference back to the document. The file is a
+neutral CSV/Excel layout (one row per voucher line). Permission: `accounting.export`.
+
+## Saved views
+
+Dashboard and report pages keep their filters in the query string, so a saved view (`reports.saved_views`) is just
+a name, the page key and that query string. Views are personal; users with `reports.view` can share one with the
+whole tenant. Saving under an existing name of your own replaces it.

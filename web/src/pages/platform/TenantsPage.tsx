@@ -5,9 +5,21 @@ import { date } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { DataTable } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
-import { Alert, Button, Card, Field, Input, Modal, fieldErrors } from '../../components/ui'
+import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { subscriptionStates } from '../../lib/subscription'
+import type { Plan } from './PlansPage'
 
-type Tenant = { id: string; code: string; name: string; status: number; createdAt: string; users: number; adminEmail: string | null }
+type Tenant = {
+  id: string; code: string; name: string; status: number; createdAt: string; users: number; adminEmail: string | null
+  planId: string | null; planName: string | null; subscription: number; subscriptionEndsOn: string | null; graceDays: number
+}
+type PlanForm = { planId: string; endsOn: string; graceDays: string }
+
+const addDays = (days: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return d.toLocaleDateString('en-CA')
+}
 
 const tenantStatuses: Record<number, { label: string; tone: string }> = {
   1: { label: 'Active', tone: 'bg-green-50 text-green-700 ring-green-200' },
@@ -25,6 +37,23 @@ export function TenantsPage() {
   const [suspending, setSuspending] = useState<Tenant | null>(null)
   const [reason, setReason] = useState('')
   const [created, setCreated] = useState<Tenant | null>(null)
+  const plans = useQuery({ queryKey: ['/platform/plans'], queryFn: () => api<Plan[]>('/platform/plans') })
+  const [planning, setPlanning] = useState<Tenant | null>(null)
+  const [planForm, setPlanForm] = useState<PlanForm>({ planId: '', endsOn: '', graceDays: '15' })
+  const changePlan = useSave(() => api<Tenant>(`/platform/tenants/${planning!.id}/subscription`, json({
+    planId: planForm.planId || null, endsOn: planForm.planId && planForm.endsOn ? planForm.endsOn : null, graceDays: Number(planForm.graceDays || 0),
+  }, 'PUT')), [['/platform/tenants'], ['/platform/plans']], () => setPlanning(null))
+
+  function openPlan(t: Tenant) {
+    changePlan.setProblem(null)
+    setPlanForm({ planId: t.planId ?? '', endsOn: t.subscriptionEndsOn ?? '', graceDays: String(t.graceDays) })
+    setPlanning(t)
+  }
+
+  function pickPlan(planId: string) {
+    const plan = plans.data?.find((p) => p.id === planId)
+    setPlanForm({ ...planForm, planId, endsOn: plan?.defaultDays ? addDays(plan.defaultDays) : planForm.endsOn })
+  }
 
   const create = useSave(() => api<Tenant>('/platform/tenants', json(form)), [['/platform/tenants']], (t) => { setCreating(false); setCreated(t); setForm(blank) })
   const change = useSave(({ tenant, action }: { tenant: Tenant; action: 'suspend' | 'activate' }) =>
@@ -63,6 +92,17 @@ export function TenantsPage() {
             { header: 'Name', cell: (t) => t.name },
             { header: 'Admin', cell: (t) => t.adminEmail ?? '–', className: 'hidden md:table-cell' },
             { header: 'Users', cell: (t) => t.users, className: 'text-right' },
+            {
+              header: 'Plan',
+              cell: (t) => (
+                <button type="button" className="text-left hover:underline" onClick={() => openPlan(t)} title="Change plan">
+                  <span className="text-slate-900">{t.planName ?? 'Unlimited'}</span>
+                  {t.subscription > 0 && <span className="block text-xs text-slate-500">
+                    {subscriptionStates[t.subscription]?.label}{t.subscriptionEndsOn ? ` · ends ${date(t.subscriptionEndsOn)}` : ''}
+                  </span>}
+                </button>
+              ),
+            },
             { header: 'Since', cell: (t) => date(t.createdAt.slice(0, 10)), className: 'whitespace-nowrap hidden md:table-cell' },
             { header: 'Status', cell: (t) => <DocumentStatus status={t.status} labels={tenantStatuses} /> },
             {
@@ -90,6 +130,30 @@ export function TenantsPage() {
           <p className="text-xs text-slate-500 sm:col-span-2">Creates the standard roles, numbering rules and expense categories. The admin then adds companies, branches and users.</p>
           <div className="flex justify-end sm:col-span-2"><Button type="submit" disabled={create.isPending}>Create tenant</Button></div>
         </form>
+      </Modal>
+
+      <Modal title={`Plan for ${planning?.code ?? ''}`} open={planning !== null} onClose={() => setPlanning(null)}>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Plan" className="sm:col-span-3" error={fieldErrors(changePlan.problem?.errors, 'planId')}>
+            <Select value={planForm.planId} onChange={(e) => pickPlan(e.target.value)}>
+              <option value="">Unlimited (no plan)</option>
+              {plans.data?.filter((p) => p.isActive || p.id === planForm.planId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </Field>
+          {planForm.planId && <>
+            <Field label="Ends on" hint="Blank: no end date." className="sm:col-span-2">
+              <Input type="date" value={planForm.endsOn} onChange={(e) => setPlanForm({ ...planForm, endsOn: e.target.value })} />
+            </Field>
+            <Field label="Grace days" hint="Then read-only." error={fieldErrors(changePlan.problem?.errors, 'graceDays')}>
+              <Input type="number" min={0} max={90} value={planForm.graceDays} onChange={(e) => setPlanForm({ ...planForm, graceDays: e.target.value })} />
+            </Field>
+          </>}
+          {changePlan.problem && !changePlan.problem.errors && <div className="sm:col-span-3"><Alert>{changePlan.problem.title}</Alert></div>}
+          <p className="text-xs text-slate-500 sm:col-span-3">Takes effect for the tenant's users within a minute. Existing data above a lower limit is kept; only new records are blocked.</p>
+          <div className="flex justify-end sm:col-span-3">
+            <Button disabled={changePlan.isPending} onClick={() => changePlan.mutate(undefined)}>Save plan</Button>
+          </div>
+        </div>
       </Modal>
 
       <Modal title={`Suspend ${suspending?.code ?? ''}`} open={suspending !== null} onClose={() => setSuspending(null)}>

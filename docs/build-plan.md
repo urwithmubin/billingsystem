@@ -64,6 +64,12 @@ at the end of milestone 3.
 | --- | --- | --- |
 | 12. Automation | Recurring invoices (monthly to yearly drafts from an existing invoice, pause on failure); scheduled report e-mails with Excel/CSV attachments; shared per-tenant background job runner | Done |
 
+## Milestone 9: SaaS and accounting readiness
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 13. SaaS and accounting | Subscription plans (Trial, Basic, Professional, Enterprise) with module switches and limits on users, companies, projects, storage and invoices a month; grace period then read-only; plan editor and per-tenant plan for platform admins; Subscription & usage page and expiry banner; ledger mapping and double-entry voucher export with a trace to the accounting system's reference; saved dashboard and report views | Done |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 

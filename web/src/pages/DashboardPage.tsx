@@ -11,6 +11,7 @@ import type { ProjectFinance } from './reports/reportTypes'
 import { FinanceDashboard, StoreDashboard } from './DashboardViews'
 import { useUrlFilters } from '../components/ListFilters'
 import { Button } from '../components/ui'
+import { SavedViews } from '../components/SavedViews'
 
 type Dashboard = {
   outstanding: number; overdue: number; overdueCount: number; billedThisMonth: number; receivedThisMonth: number; spentThisMonth: number
@@ -43,9 +44,12 @@ export function DashboardPage() {
         <p className="text-sm text-slate-500">{insight ? 'Figures cover the companies you have access to. Revenue and cost are before GST.' : 'Here is what needs your attention.'}</p>
       </div>
 
-      {available.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          {available.map(([k, label]) => <Button key={k} variant={k === view ? 'primary' : 'secondary'} onClick={() => filters.set('view', k)}>{label}</Button>)}
+      {(available.length > 1 || insight) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2">
+            {available.length > 1 && available.map(([k, label]) => <Button key={k} variant={k === view ? 'primary' : 'secondary'} onClick={() => filters.set('view', k)}>{label}</Button>)}
+          </div>
+          {insight && <div className="flex flex-wrap gap-2"><SavedViews page="dashboard" /></div>}
         </div>
       )}
       {view === 'finance' && <FinanceDashboard />}

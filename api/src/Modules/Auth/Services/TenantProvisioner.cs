@@ -41,9 +41,16 @@ public sealed class TenantProvisioner(PlatformDbContext db, PasswordService pass
         ]),
     ];
 
-    public async Task<Tenant> ProvisionAsync(string code, string name, string adminEmail, string adminName, string adminPassword, CancellationToken ct)
+    /// <param name="planCode">Subscription plan, e.g. "TRIAL"; null leaves the tenant unlimited (seed and demo data).</param>
+    public async Task<Tenant> ProvisionAsync(string code, string name, string adminEmail, string adminName, string adminPassword, CancellationToken ct,
+        string? planCode = null)
     {
-        var tenant = new Tenant { Code = code.Trim().ToUpperInvariant(), Name = name.Trim(), CreatedAt = clock.GetUtcNow() };
+        var plan = planCode is null ? null : await db.Set<Platform.Modules.Core.Subscriptions.Plan>().AsNoTracking().SingleOrDefaultAsync(p => p.Code == planCode, ct);
+        var tenant = new Tenant
+        {
+            Code = code.Trim().ToUpperInvariant(), Name = name.Trim(), CreatedAt = clock.GetUtcNow(), PlanId = plan?.Id,
+            SubscriptionEndsOn = plan?.DefaultDays is { } days ? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(days) : null,
+        };
         db.Add(tenant);
         await db.SaveChangesAsync(ct);
 
