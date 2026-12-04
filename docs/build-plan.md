@@ -81,6 +81,7 @@ at the end of milestone 3.
 | Sprint | Builds | Status |
 | --- | --- | --- |
 | 15. Self-service onboarding | Trial sign-up with e-mail confirmation; plan comparison and upgrade requests; platform approval with e-mail to the customer | Done |
+| 16. Bulk import | Excel/CSV templates and upload for customers, vendors, materials, services, projects and employees; check-first preview with row-level errors; create-only, existing codes skipped | Done |
 
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.

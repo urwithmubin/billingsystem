@@ -201,7 +201,7 @@ export const masterConfigs: Record<string, MasterConfig> = {
     extra: (form, setForm) => <StoreLocations form={form} setForm={setForm} />,
   },
   customers: {
-    title: 'Customers', singular: 'Customer', path: '/customers', ...masters,
+    title: 'Customers', singular: 'Customer', path: '/customers', importable: true, ...masters,
     columns: [
       { header: 'Name', cell: (r) => r.legalName },
       { header: 'GSTIN', cell: (r) => r.taxRegistrationNo ?? '–', className: 'hidden md:table-cell' },
@@ -226,7 +226,7 @@ export const masterConfigs: Record<string, MasterConfig> = {
     ],
   },
   vendors: {
-    title: 'Vendors', singular: 'Vendor', path: '/vendors', ...masters,
+    title: 'Vendors', singular: 'Vendor', path: '/vendors', importable: true, ...masters,
     columns: [
       { header: 'Name', cell: (r) => r.legalName },
       { header: 'Type', cell: (r) => ['', 'Service provider', 'Material supplier', 'Both'][r.vendorType], className: 'hidden md:table-cell' },
@@ -263,7 +263,7 @@ export const masterConfigs: Record<string, MasterConfig> = {
     fields: [{ name: 'parentId', label: 'Material type', required: true, options: { path: '/material-types', label: (r) => r.name } }, { name: 'name', label: 'Name', required: true }],
   },
   materials: {
-    title: 'Materials', singular: 'Material', path: '/materials', ...masters,
+    title: 'Materials', singular: 'Material', path: '/materials', importable: true, ...masters,
     columns: [
       { header: 'Name', cell: (r) => r.name },
       { header: 'Type / subtype', cell: (r) => `${r.materialTypeName} / ${r.materialSubtypeName}`, className: 'hidden md:table-cell' },
@@ -305,7 +305,7 @@ export const masterConfigs: Record<string, MasterConfig> = {
     fields: [{ name: 'parentId', label: 'Category', required: true, options: { path: '/service-categories', label: (r) => r.name } }, { name: 'name', label: 'Name', required: true }],
   },
   services: {
-    title: 'Services', singular: 'Service', path: '/services', ...masters,
+    title: 'Services', singular: 'Service', path: '/services', importable: true, ...masters,
     columns: [
       { header: 'Name', cell: (r) => r.name },
       { header: 'Category', cell: (r) => `${r.serviceCategoryName} / ${r.serviceSubcategoryName}`, className: 'hidden md:table-cell' },
@@ -363,7 +363,7 @@ export const masterConfigs: Record<string, MasterConfig> = {
     fields: [{ name: 'name', label: 'Name', required: true }, { name: 'department', label: 'Department' }],
   },
   projects: {
-    title: 'Projects', singular: 'Project', path: '/projects', ...projects,
+    title: 'Projects', singular: 'Project', path: '/projects', importable: true, ...projects,
     columns: [
       { header: 'Name', cell: (r) => r.name },
       { header: 'Customer', cell: (r) => r.customerName ?? '–', className: 'hidden md:table-cell' },
@@ -384,7 +384,7 @@ export const masterConfigs: Record<string, MasterConfig> = {
     ],
   },
   employees: {
-    title: 'Employees', singular: 'Employee', path: '/employees', view: ['employees.view', 'employees.manage'], manage: 'employees.manage',
+    title: 'Employees', singular: 'Employee', path: '/employees', importable: true, view: ['employees.view', 'employees.manage'], manage: 'employees.manage',
     columns: [
       { header: 'Name', cell: (r) => r.name },
       { header: 'Department', cell: (r) => [r.department, r.designation].filter(Boolean).join(' · ') || '–', className: 'hidden md:table-cell' },

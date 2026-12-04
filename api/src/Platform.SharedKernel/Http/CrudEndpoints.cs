@@ -52,6 +52,9 @@ public sealed class CrudSpec<TEntity, TDto, TRequest>
     public Func<TEntity, TRequest, PlatformDbContext, CancellationToken, Task>? AfterApply { get; init; }
 
     public Func<IQueryable<TEntity>, IQueryable<TEntity>>? Include { get; init; }
+
+    /// <summary>When set, adds a spreadsheet template and bulk import (new codes only) under <c>{path}/import</c>.</summary>
+    public CrudImport<TRequest>? Import { get; init; }
 }
 
 public static class CrudEndpoints
@@ -117,8 +120,125 @@ public static class CrudEndpoints
             return Results.Ok(dto);
         }).RequirePermission(spec.ManagePermission);
 
+        if (spec.Import is { } import) MapImport(group, path, spec, import);
         return group;
     }
+
+    private static void MapImport<TEntity, TDto, TRequest>(RouteGroupBuilder group, string path, CrudSpec<TEntity, TDto, TRequest> spec, CrudImport<TRequest> import)
+        where TEntity : AuditableEntity, ICoded
+        where TRequest : IVersionedRequest
+    {
+        var name = path.Trim('/');
+
+        group.MapGet("/import/template", (string? format) =>
+        {
+            var headers = import.Columns.Select(c => c.Name).ToList();
+            var example = import.Columns.Select(c => c.Example).ToList();
+            if (format == "csv")
+            {
+                var csv = string.Join(',', headers) + "\r\n" + string.Join(',', example.Select(e => CsvCell(e ?? ""))) + "\r\n";
+                return Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv; charset=utf-8", $"{name}-import.csv");
+            }
+
+            return Results.File(Xlsx.Table(headers, [example], name), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{name}-import.xlsx");
+        }).RequirePermission(spec.ManagePermission);
+
+        group.MapGet("/import/columns", () => import.Columns).RequirePermission(spec.ManagePermission);
+
+        // Checks every row first. Nothing is saved unless the whole file is valid and dryRun is false. Codes that
+        // already exist are skipped, never overwritten, so re-running an import is safe.
+        group.MapPost("/import", async (bool? dryRun, HttpRequest http, PlatformDbContext db, CancellationToken ct) =>
+        {
+            if (!http.HasFormContentType) return Results.Problem(title: "Upload the file as multipart/form-data.", statusCode: 400);
+            var form = await http.ReadFormAsync(ct);
+            var file = form.Files.GetFile("file");
+            if (file is null || file.Length == 0) return Results.Problem(title: "Choose a .xlsx or .csv file.", statusCode: 400);
+            if (file.Length > 5 * 1024 * 1024) return Results.Problem(title: "The file is larger than 5 MB. Split it.", statusCode: 400);
+
+            List<Dictionary<string, string>> rows;
+            await using (var stream = file.OpenReadStream())
+            {
+                var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer, ct);
+                buffer.Position = 0;
+                rows = SpreadsheetReader.Read(buffer, file.FileName);
+            }
+
+            var errors = new List<ImportError>();
+            var missing = import.Columns.Where(c => c.Required && rows.Count > 0 && !rows[0].ContainsKey(c.Name)).Select(c => c.Name).ToList();
+            if (missing.Count > 0)
+            {
+                errors.Add(new ImportError(1, missing[0], $"Missing column{(missing.Count == 1 ? "" : "s")}: {string.Join(", ", missing)}. Start from the template."));
+                return Results.Ok(new ImportResult(rows.Count, 0, 0, [], errors, false));
+            }
+
+            var lookups = new Dictionary<string, Guid?>();
+            var seen = new HashSet<string>();
+            var existing = (await db.Set<TEntity>().AsNoTracking().Select(e => e.Code).ToListAsync(ct)).ToHashSet();
+            var toCreate = new List<TRequest>();
+            var skipped = new List<string>();
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var row = new ImportRow(i + 2, rows[i], db, lookups, ct);
+                var request = await import.Build(row);
+                var code = Codes.Normalize(request.Code ?? "");
+                if (code.Length > 0 && !seen.Add(code)) row.Fail("Code", $"{code} appears more than once in the file.");
+                else if (code.Length > 0 && existing.Contains(code) && spec.CodeScope is null)
+                {
+                    skipped.Add(code);
+                    continue;
+                }
+
+                // Business validation runs even when some cells could not be read, so a file is fixed in one pass.
+                // Columns that already have a reading error are not reported twice.
+                var flagged = row.Errors.Select(e => e.Field).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var v = await ValidateAsync(spec, request, null, db, ct);
+                foreach (var (field, messages) in v.Errors)
+                {
+                    if (field == "code" && messages.Contains("This code is already in use.") && row.Errors.Count == 0)
+                    {
+                        skipped.Add(code);
+                        goto next;
+                    }
+
+                    var column = ColumnFor(import, field);
+                    if (flagged.Contains(column)) continue;
+                    foreach (var m in messages) row.Fail(column, m);
+                }
+
+                errors.AddRange(row.Errors);
+                if (row.Errors.Count == 0) toCreate.Add(request);
+                next: ;
+            }
+
+            if (errors.Count > 0 || dryRun != false || toCreate.Count == 0)
+                return Results.Ok(new ImportResult(rows.Count, errors.Count > 0 ? 0 : toCreate.Count, skipped.Count, skipped, errors.Take(500).ToList(), false));
+
+            foreach (var request in toCreate)
+            {
+                var entity = spec.Create(request);
+                entity.Code = Codes.Normalize(request.Code);
+                spec.Apply(entity, request);
+                db.Add(entity);
+                if (spec.AfterApply is not null) await spec.AfterApply(entity, request, db, ct);
+            }
+
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new ImportResult(rows.Count, toCreate.Count, skipped.Count, skipped, [], true));
+        }).RequirePermission(spec.ManagePermission).DisableAntiforgery();
+    }
+
+    /// <summary>Maps a validation field ("legalName", "billingAddress.city") back to the closest file column.</summary>
+    private static string ColumnFor<TRequest>(CrudImport<TRequest> import, string field)
+    {
+        var key = field.Split('.')[^1].Replace("Id", "", StringComparison.Ordinal);
+        return import.Columns.FirstOrDefault(c => c.Field is not null && c.Field.Equals(field, StringComparison.OrdinalIgnoreCase))?.Name
+            ?? import.Columns.FirstOrDefault(c => c.Name.Replace(" ", "").Equals(field, StringComparison.OrdinalIgnoreCase))?.Name
+            ?? import.Columns.FirstOrDefault(c => c.Name.Replace(" ", "").Contains(key, StringComparison.OrdinalIgnoreCase))?.Name
+            ?? field;
+    }
+
+    private static string CsvCell(string value) => value.IndexOfAny([',', '"', '\n']) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
 
     private static async Task<Validator> ValidateAsync<TEntity, TDto, TRequest>(
         CrudSpec<TEntity, TDto, TRequest> spec, TRequest request, Guid? id, PlatformDbContext db, CancellationToken ct)
