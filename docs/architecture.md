@@ -330,3 +330,19 @@ neutral CSV/Excel layout (one row per voucher line). Permission: `accounting.exp
 Dashboard and report pages keep their filters in the query string, so a saved view (`reports.saved_views`) is just
 a name, the page key and that query string. Views are personal; users with `reports.view` can share one with the
 whole tenant. Saving under an existing name of your own replaces it.
+
+## Self-service onboarding
+
+`/auth/signup` (anonymous, rate limited, off with `Signup:Enabled=false`) checks the company, organization code, admin
+and password, and e-mails a 24-hour confirmation link. Only a hashed password and hashed token are kept in
+`auth.signups`, which belongs to no tenant. Nothing else exists until `/auth/signup/verify` runs: it provisions the
+tenant through `TenantProvisioner` on the TRIAL plan (standard roles, numbering, expense categories), records the
+creation in the platform tenant's audit trail and e-mails `Platform:AdminEmail`. Opening the link again returns the same
+result. A code that is pending for someone else's sign-up cannot be taken meanwhile.
+
+Tenant admins compare plans (`/subscription/plans`) and ask for one (`/subscription/upgrade-requests`, one waiting
+at a time, cancellable). `auth.upgrade_requests` is read across tenants by platform admins, so it has no row-level
+security; tenant endpoints filter by the caller's tenant themselves. Platform admins approve (switching the plan, ending
+on a chosen date or after the plan's default length) or decline with a reason; the requester is e-mailed either way.
+These endpoints sit under `/subscription`, which the subscription filter never blocks, so a read-only tenant can
+still ask to renew.

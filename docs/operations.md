@@ -37,6 +37,7 @@ Settings are ASP.NET configuration keys; in containers write `:` as `__` (for ex
 | `Storage:Path` | | Attachment folder (a persistent volume). Default `data/files` next to the app. |
 | `Email:Smtp:*`, `Email:From`, `Email:FromName` | For real e-mail | Without an SMTP host, e-mail is only logged (development). |
 | `Email:AppUrl` | For e-mail links | Public URL of the web app, used in password-reset and approval links. |
+| `Signup:Enabled` | | `false` closes self-service trial sign-up (default open). |
 | `Cors:Origins` | If web and API are on different origins | List of allowed origins. |
 | `RateLimiting:AuthPermitsPerMinute` | | Sign-in attempts per IP per minute. |
 | `Email:DispatchEnabled`, `Workflow:EscalationEnabled`, `Sales:RecurringEnabled`, `Reports:SchedulesEnabled` | | Switch a background job off on an instance. |

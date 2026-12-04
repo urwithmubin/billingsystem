@@ -42,8 +42,9 @@ public sealed class TenantProvisioner(PlatformDbContext db, PasswordService pass
     ];
 
     /// <param name="planCode">Subscription plan, e.g. "TRIAL"; null leaves the tenant unlimited (seed and demo data).</param>
+    /// <param name="adminPasswordHash">An already hashed password (self-service sign-up keeps only the hash); overrides <paramref name="adminPassword"/>.</param>
     public async Task<Tenant> ProvisionAsync(string code, string name, string adminEmail, string adminName, string adminPassword, CancellationToken ct,
-        string? planCode = null)
+        string? planCode = null, string? adminPasswordHash = null)
     {
         var plan = planCode is null ? null : await db.Set<Platform.Modules.Core.Subscriptions.Plan>().AsNoTracking().SingleOrDefaultAsync(p => p.Code == planCode, ct);
         var tenant = new Tenant
@@ -67,7 +68,7 @@ public sealed class TenantProvisioner(PlatformDbContext db, PasswordService pass
             DisplayName = adminName,
             IsTenantAdmin = true,
         };
-        admin.PasswordHash = passwords.Hash(admin, adminPassword);
+        admin.PasswordHash = adminPasswordHash ?? passwords.Hash(admin, adminPassword);
         db.Add(admin);
 
         foreach (var rule in NumberingDefaults.Rules)

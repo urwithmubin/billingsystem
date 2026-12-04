@@ -18,6 +18,7 @@ import { RolesPage } from './pages/setup/RolesPage'
 import { NumberingPage } from './pages/setup/NumberingPage'
 import { AuditPage } from './pages/setup/AuditPage'
 import { MasterRoute } from './pages/masters/MasterRoute'
+import { SignupPage, VerifySignupPage } from './pages/SignupPages'
 import { PlansPage } from './pages/platform/PlansPage'
 import { SubscriptionPage } from './pages/setup/SubscriptionPage'
 import { MappingsPage } from './pages/accounting/MappingsPage'
@@ -79,6 +80,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/login" element={<LoginPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/signup/verify" element={<VerifySignupPage />} />
             <Route element={<RequireAuth><AppShell /></RequireAuth>}>
               <Route index element={<Home />} />
               <Route path="account" element={<AccountPage />} />

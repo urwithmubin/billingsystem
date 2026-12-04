@@ -24,7 +24,9 @@ const message = (err: unknown, fallback: string) =>
 export function LoginPage() {
   const { user, login, loginMfa } = useAuth()
   const location = useLocation()
-  const [form, setForm] = useState({ tenantCode: '', email: '', password: '' })
+  // A finished sign-up hands over the new organization code and e-mail.
+  const handed = (location.state as { tenantCode?: string; email?: string } | null) ?? {}
+  const [form, setForm] = useState({ tenantCode: handed.tenantCode ?? '', email: handed.email ?? '', password: '' })
   const [mfaToken, setMfaToken] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -82,17 +84,20 @@ export function LoginPage() {
     <AuthCard title="Sign in" subtitle="Business management and project cost platform" onSubmit={submit}>
       {error && <Alert>{error}</Alert>}
       <Field label="Organization code">
-        <Input value={form.tenantCode} onChange={set('tenantCode')} autoComplete="organization" required autoFocus />
+        <Input value={form.tenantCode} onChange={set('tenantCode')} autoComplete="organization" required autoFocus={!handed.tenantCode} />
       </Field>
       <Field label="Email">
         <Input type="email" value={form.email} onChange={set('email')} autoComplete="username" required />
       </Field>
       <Field label="Password">
-        <Input type="password" value={form.password} onChange={set('password')} autoComplete="current-password" required />
+        <Input type="password" value={form.password} onChange={set('password')} autoComplete="current-password" required autoFocus={!!handed.tenantCode} />
       </Field>
       <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
       <p className="text-center text-sm">
         <Link to="/forgot-password" state={{ tenantCode: form.tenantCode, email: form.email }} className="text-brand-700 hover:underline">Forgot password?</Link>
+      </p>
+      <p className="border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
+        New here? <Link to="/signup" className="font-medium text-brand-700 hover:underline">Start a free trial</Link>
       </p>
     </AuthCard>
   )
