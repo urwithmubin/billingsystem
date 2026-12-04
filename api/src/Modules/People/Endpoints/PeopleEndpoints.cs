@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Core.Domain;
 using Platform.Modules.Masters.Domain;
+using Platform.Modules.Masters.Endpoints;
 using Platform.Modules.People.Domain;
 using Platform.Modules.People.Services;
 using Platform.SharedKernel.Domain;
@@ -39,6 +40,47 @@ public sealed record TimesheetDto(Guid Id, Guid EmployeeId, string EmployeeName,
 
 internal static class PeopleEndpoints
 {
+    private static readonly CrudImport<EmployeeRequest> EmployeeImport = new()
+    {
+        Columns =
+        [
+            new("Code", true, Example: "EMP-001"),
+            new("Name", true, Example: "Anita Desai"),
+            new("Company code", Hint: "Blank uses your only company.", Field: "companyId"),
+            new("Email", Example: "anita@example.com"),
+            new("Phone"),
+            new("Department", Example: "Projects"),
+            new("Designation", Example: "Site engineer"),
+            new("Manager code", Hint: "Code of an existing employee.", Field: "managerId"),
+            new("Cost center code", Field: "costCenterId"),
+            new("Joined on", Hint: "yyyy-mm-dd or dd/mm/yyyy.", Example: "2025-06-01", Field: "joinedOn"),
+            new("Left on", Field: "leftOn"),
+            new("Cost method", Hint: "Timesheet or Allocation.", Example: "Timesheet"),
+            new("Hourly cost", Example: "450", Field: "costRates"),
+            new("Monthly cost", Example: "72000"),
+            new("Rate from", Hint: "Effective date of the costs. Blank uses the joining date."),
+            MasterImports.StatusColumn,
+        ],
+        Build = async row =>
+        {
+            var hourly = row.Decimal("Hourly cost");
+            var monthly = row.Decimal("Monthly cost");
+            var joined = row.Date("Joined on");
+            List<CostRateModel>? rates = null;
+            if (hourly is not null || monthly is not null)
+            {
+                var from = row.Date("Rate from") ?? joined;
+                if (from is null) row.Fail("Rate from", "Give the date the costs apply from, or a joining date.");
+                else rates = [new CostRateModel(from.Value, hourly ?? 0, monthly ?? 0)];
+            }
+
+            return new EmployeeRequest(row.Required("Code"), row.Required("Name"), await MasterImports.CompanyAsync(row), row.Text("Email"), row.Text("Phone"),
+                row.Text("Department"), row.Text("Designation"), await row.RefAsync<Employee>("Manager code"), null,
+                await row.RefAsync<CostCenter>("Cost center code"), joined, row.Date("Left on"), row.Enum<CostMethod>("Cost method"), rates,
+                row.Enum<RecordStatus>("Status"), null);
+        },
+    };
+
     private const string View = Permissions.Employees.View, Manage = Permissions.Employees.Manage;
 
     public static void Map(IEndpointRouteBuilder api)
@@ -47,6 +89,7 @@ internal static class PeopleEndpoints
         {
             ViewPermission = View,
             ManagePermission = Manage,
+            Import = EmployeeImport,
             Project = e => new EmployeeDto(e.Id, e.Code, e.Name, e.CompanyId, e.Email, e.Phone, e.Department, e.Designation, e.ManagerId,
                 e.Manager == null ? null : e.Manager.Name, e.UserId, e.CostCenterId, e.JoinedOn, e.LeftOn, e.CostMethod,
                 e.CostRates.OrderBy(r => r.EffectiveFrom).Select(r => new CostRateModel(r.EffectiveFrom, r.HourlyCost, r.MonthlyCost)).ToList(),

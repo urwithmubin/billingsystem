@@ -5,6 +5,7 @@ import type { Paged } from '../../lib/types'
 import { useSave } from '../../lib/useSave'
 import { useAccess } from '../../lib/access'
 import { DataTable, Pager, type Column } from '../../components/DataTable'
+import { ImportDialog } from '../../components/ImportDialog'
 import { Alert, Button, Card, Field, Input, Modal, Select, StatusBadge, fieldErrors } from '../../components/ui'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -38,6 +39,8 @@ export type MasterConfig = {
   toForm?: (row: Row) => Form
   /** Extra editor sections for child rows (brands, components, documents). */
   extra?: (form: Form, setForm: (form: Form) => void, row: Row | null) => ReactNode
+  /** The API accepts a spreadsheet import at {path}/import. */
+  importable?: boolean
 }
 
 export const get = (obj: Form, path: string): any => path.split('.').reduce<any>((o, k) => o?.[k], obj)
@@ -98,6 +101,7 @@ export function MasterPage({ config }: { config: MasterConfig }) {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<Row | 'new' | null>(null)
+  const [importing, setImporting] = useState(false)
   const term = useDeferredValue(search)
   const rows = useQuery({
     queryKey: [config.path, term, page],
@@ -109,7 +113,12 @@ export function MasterPage({ config }: { config: MasterConfig }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-slate-900">{config.title}</h1>
-        {manage && <Button onClick={() => setEditing('new')}>New {config.singular.toLowerCase()}</Button>}
+        {manage && (
+          <div className="flex gap-2">
+            {config.importable && <Button variant="secondary" onClick={() => setImporting(true)}>Import</Button>}
+            <Button onClick={() => setEditing('new')}>New {config.singular.toLowerCase()}</Button>
+          </div>
+        )}
       </div>
       <Card
         title={rows.data ? `${rows.data.total} ${rows.data.total === 1 ? config.singular.toLowerCase() : config.title.toLowerCase()}` : ''}
@@ -127,6 +136,7 @@ export function MasterPage({ config }: { config: MasterConfig }) {
         />
         {rows.data && <Pager page={page} pageSize={rows.data.pageSize} total={rows.data.total} onPage={setPage} />}
       </Card>
+      {importing && <ImportDialog path={config.path} title={config.title} onClose={() => setImporting(false)} />}
       {editing && <Editor config={config} row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   )

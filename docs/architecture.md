@@ -346,3 +346,21 @@ security; tenant endpoints filter by the caller's tenant themselves. Platform ad
 on a chosen date or after the plan's default length) or decline with a reason; the requester is e-mailed either way.
 These endpoints sit under `/subscription`, which the subscription filter never blocks, so a read-only tenant can
 still ask to renew.
+
+## Bulk import of masters
+
+A `CrudSpec` with an `Import` (columns plus a row-to-request builder) gets three more endpoints under its path:
+`/import/template?format=xlsx|csv`, `/import/columns` and `POST /import` (multipart `file`, `.xlsx` first sheet or CSV,
+5 MB and 5,000 rows at most). Customers, vendors, materials, services, projects and employees have one; layouts live in
+`MasterImports` and `PeopleEndpoints`.
+
+`POST /import` is a dry run unless `dryRun=false`. Every row is read with typed readers (numbers with commas, Yes/No,
+dates as yyyy-mm-dd, dd/mm/yyyy or Excel serials, enum names) and then passed through the same `Validate` as the
+create endpoint, so the rules cannot drift. Problems come back as (row, column, message), all at once. Other masters
+are referenced by code and looked up once per file; a blank company code means the tenant's only company.
+
+The import is all or nothing: nothing is saved while any row has an error. It only creates. A code that already exists
+is skipped and listed, never updated, because `AfterApply` replaces child rows (vendor documents, material brands,
+employee cost rates) that a flat file does not carry. Re-uploading the same file is therefore safe. Duplicate codes
+inside one file are errors. The endpoints need the master's manage permission.
+

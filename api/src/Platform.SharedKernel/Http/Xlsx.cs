@@ -44,7 +44,34 @@ public static class Xlsx
         sheet.Append("</sheetData>");
         if (props.Length > 0) sheet.Append($"""<autoFilter ref="A1:{Ref(props.Length - 1, Math.Max(r, 1))}"/>""");
         sheet.Append("</worksheet>");
+        return Package(sheet.ToString(), sheetName);
+    }
 
+    /// <summary>A sheet of text cells with a bold header row, e.g. an import template.</summary>
+    public static byte[] Table(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string?>> rows, string sheetName)
+    {
+        var sheet = new StringBuilder();
+        sheet.Append($"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="{Ns}">""");
+        sheet.Append("""<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>""");
+        for (var c = 0; c < headers.Count; c++) sheet.Append($"""<col min="{c + 1}" max="{c + 1}" width="{Math.Max(12, Math.Min(40, headers[c].Length + 4))}" customWidth="1"/>""");
+        sheet.Append("</cols><sheetData><row r=\"1\">");
+        for (var c = 0; c < headers.Count; c++) sheet.Append(Text(Ref(c, 1), headers[c], style: 1));
+        sheet.Append("</row>");
+        var r = 1;
+        foreach (var row in rows)
+        {
+            r++;
+            sheet.Append($"""<row r="{r}">""");
+            for (var c = 0; c < row.Count; c++) if (row[c] is { } text) sheet.Append(Text(Ref(c, r), text));
+            sheet.Append("</row>");
+        }
+
+        sheet.Append("</sheetData></worksheet>");
+        return Package(sheet.ToString(), sheetName);
+    }
+
+    private static byte[] Package(string sheetXml, string sheetName)
+    {
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
         {
@@ -54,7 +81,7 @@ public static class Xlsx
             Add(zip, "xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>""");
             // Styles: 0 default, 1 bold header, 2 date, 3 amount #,##0.00
             Add(zip, "xl/styles.xml", $"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="{Ns}"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="4" applyNumberFormat="1"/></cellXfs></styleSheet>""");
-            Add(zip, "xl/worksheets/sheet1.xml", sheet.ToString());
+            Add(zip, "xl/worksheets/sheet1.xml", sheetXml);
         }
 
         return stream.ToArray();

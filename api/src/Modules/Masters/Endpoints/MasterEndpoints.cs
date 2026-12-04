@@ -186,6 +186,7 @@ internal static class MasterEndpoints
         {
             ViewPermission = View,
             ManagePermission = Manage,
+            Import = MasterImports.Customers,
             Project = c => new CustomerDto(c.Id, c.Code, c.LegalName, c.TradeName, c.Category, c.TaxRegistrationNo, c.Pan,
                 new AddressModel(c.BillingAddress.Line1, c.BillingAddress.Line2, c.BillingAddress.City, c.BillingAddress.State, c.BillingAddress.PostalCode, c.BillingAddress.Country),
                 new AddressModel(c.ShippingAddress.Line1, c.ShippingAddress.Line2, c.ShippingAddress.City, c.ShippingAddress.State, c.ShippingAddress.PostalCode, c.ShippingAddress.Country),
@@ -216,6 +217,7 @@ internal static class MasterEndpoints
         {
             ViewPermission = View,
             ManagePermission = Manage,
+            Import = MasterImports.Vendors,
             Project = c => new VendorDto(c.Id, c.Code, c.LegalName, c.TradeName, c.VendorType, c.TaxRegistrationNo, c.Pan,
                 new AddressModel(c.Address.Line1, c.Address.Line2, c.Address.City, c.Address.State, c.Address.PostalCode, c.Address.Country),
                 c.ContactName, c.Email, c.Phone, c.PaymentTermsDays, c.BankAccountName, c.BankAccountNo, c.BankIfsc, c.BankName, c.DefaultTaxDeductionId,
@@ -311,6 +313,7 @@ internal static class MasterEndpoints
         {
             ViewPermission = View,
             ManagePermission = Manage,
+            Import = MasterImports.Materials,
             Project = m => new MaterialDto(m.Id, m.Code, m.Name, m.Description, m.MaterialSubtype!.MaterialTypeId, m.MaterialSubtype.MaterialType!.Name,
                 m.MaterialSubtypeId, m.MaterialSubtype.Name, m.BaseUomId, m.BaseUom!.Code, m.HsnCode, m.TaxCategoryId, m.TaxCategory!.Name,
                 m.IsStockable, m.CanPurchase, m.CanSell, m.CanIssue, m.ReorderLevel, m.StandardRate,
@@ -399,6 +402,7 @@ internal static class MasterEndpoints
         {
             ViewPermission = View,
             ManagePermission = Manage,
+            Import = MasterImports.Services,
             Project = s => new ServiceDto(s.Id, s.Code, s.Name, s.Description, s.ServiceSubcategory!.ServiceCategoryId, s.ServiceSubcategory.ServiceCategory!.Name,
                 s.ServiceSubcategoryId, s.ServiceSubcategory.Name, s.SacCode, s.DefaultUomId, s.DefaultUom!.Code, s.StandardRate, s.TaxCategoryId,
                 s.TaxCategory!.Name, s.Status, s.RowVersion),
@@ -446,6 +450,7 @@ internal static class MasterEndpoints
         {
             ViewPermission = Permissions.Projects.View,
             ManagePermission = Permissions.Projects.Manage,
+            Import = MasterImports.Projects,
             Project = p => new ProjectDto(p.Id, p.Code, p.Name, p.CompanyId, p.Company!.Code, p.CustomerId, p.Customer!.LegalName, p.ProjectManagerUserId,
                 p.CostCenterId, p.CostCenter!.Name, p.Department, p.StartDate, p.EndDate, p.BudgetAmount, p.ProjectStatus, p.Status, p.RowVersion),
             Create = r => new Project { Name = r.Name },
