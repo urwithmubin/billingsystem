@@ -1,0 +1,46 @@
+# Production overrides for one server. Run from deploy/:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file ../.env.production up -d --build
+# Adds HTTPS (Caddy fetches a Let's Encrypt certificate for DOMAIN), turns off demo data, creates the platform admin,
+# sends real e-mail, and publishes only ports 80 and 443. Step-by-step guide: docs/deployment.md.
+services:
+  postgres:
+    ports: !reset []
+
+  api:
+    environment:
+      Database__SeedDemoData: "false"
+      Platform__AdminEmail: ${PLATFORM_ADMIN_EMAIL:?set PLATFORM_ADMIN_EMAIL}
+      Platform__AdminPassword: ${PLATFORM_ADMIN_PASSWORD:?set PLATFORM_ADMIN_PASSWORD}
+      Security__DataKey: ${DATA_KEY:?set DATA_KEY (32+ random characters)}
+      Email__AppUrl: https://${DOMAIN:?set DOMAIN}
+      Email__From: ${EMAIL_FROM:?set EMAIL_FROM}
+      Email__FromName: ${EMAIL_FROM_NAME:-Billing Platform}
+      Email__Smtp__Host: ${SMTP_HOST:-}
+      Email__Smtp__Port: ${SMTP_PORT:-587}
+      Email__Smtp__Username: ${SMTP_USERNAME:-}
+      Email__Smtp__Password: ${SMTP_PASSWORD:-}
+      Email__Smtp__EnableSsl: ${SMTP_SSL:-true}
+      Signup__Enabled: ${SIGNUP_ENABLED:-true}
+    ports: !reset []
+
+  web:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      - web
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:

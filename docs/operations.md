@@ -16,6 +16,9 @@ compose with your orchestrator; nothing in the API depends on compose.
 
 ## Deploying
 
+For a single server with HTTPS, follow the step-by-step [deployment guide](deployment.md), which uses
+`deploy/docker-compose.prod.yml`. The steps below are the general outline.
+
 1. Copy `.env.example` to `.env` and set real values. Never commit `.env`.
 2. From `deploy/`: `docker compose --env-file ../.env up -d --build`.
 3. Put a TLS-terminating reverse proxy (nginx, Caddy, a cloud load balancer) in front of the web and API ports. Do not

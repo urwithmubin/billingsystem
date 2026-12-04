@@ -1,0 +1,8 @@
+# HTTPS in front of the web container (which proxies /api to the API). Caddy gets and renews the certificate.
+{$DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy web:80
+}
