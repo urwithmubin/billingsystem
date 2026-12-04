@@ -119,6 +119,9 @@ public sealed class Customer : MasterEntity
 
     /// <summary>Deduction the customer usually withholds (e.g. TDS 194J), pre-filled on invoices.</summary>
     public Guid? DefaultTaxDeductionId { get; set; }
+
+    /// <summary>When true, every invoice for this customer must reference one of their POs or work orders (PRD section 17).</summary>
+    public bool RequiresPurchaseOrder { get; set; }
 }
 
 public enum VendorType

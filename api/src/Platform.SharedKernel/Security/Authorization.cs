@@ -9,6 +9,11 @@ public interface IAccessControl
 {
     Task<bool> HasPermissionAsync(string permission, CancellationToken ct = default);
 
+    Task<bool> IsTenantAdminAsync(CancellationToken ct = default);
+
+    /// <summary>Ids of the roles the user holds, for approval levels assigned to a role.</summary>
+    Task<IReadOnlySet<Guid>> RoleIdsAsync(CancellationToken ct = default);
+
     /// <summary>Company ids the user may see, or null when the user may see every company.</summary>
     Task<IReadOnlySet<Guid>?> AllowedCompanyIdsAsync(CancellationToken ct = default);
 

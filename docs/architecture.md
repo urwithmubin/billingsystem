@@ -97,3 +97,39 @@ The `Store` module (`store` schema) follows PRD sections 14 and 34.
   `Reversal` movements dated today at the original unit costs.
 - Posting and cancelling check the financial year is open (`DocumentPeriods`).
 
+
+## Approvals
+
+The `Workflow` module holds the approval engine (PRD section 28) used by invoices and, later, expenses, travel,
+advances and reimbursements.
+
+- `approval_levels` per document kind: level number, name, minimum amount, and an approver role or user (or,
+  when neither is set, anyone with the kind's approve permission). A document passes every level whose minimum
+  it reaches. With no levels configured there is one level for holders of the approve permission.
+- Documents implement `IApprovable` (`PendingApprovalLevel`, `SubmittedBy`). `ApprovalEngine` submits, approves,
+  returns for correction and closes; it writes `approval_history` and keeps one open `approval_tasks` row per
+  waiting document for the `/approvals/inbox`.
+- Submitters cannot approve their own documents (tenant admins excepted).
+
+## Sales
+
+The `Sales` module (`sales` schema) follows PRD sections 17 to 19.
+
+- Customer POs and work orders carry an approved pre-tax value, validity dates and `BilledAmount`. Posting an
+  invoice locks the order row, checks validity, and refuses to bill past the remaining value unless the user has
+  `sales.invoices.overbill`. Customers can require a PO/WO on every invoice.
+- Invoices compute discounts, taxes (`TaxCalculator`, supply type from branch/company state vs place of supply)
+  and deductions on the server on every save. Applied taxes are stored in `invoice_tax_lines` with their rates.
+  The invoice is recalculated at submit and at post; if a tax master changed after approval, posting is refused.
+- Workflow: draft → submitted → approved → posted → partly paid → paid, or cancelled. The number is issued at
+  submit. Cancelling a posted invoice needs `sales.invoices.cancel`, is blocked while receipts are allocated, and
+  releases its value back to the order.
+- Receipts are numbered and posted on save. Allocations row-lock the invoices in id order; reversing an
+  allocation or cancelling a receipt marks allocations reversed instead of deleting them.
+- Receivables: open invoices with days overdue, and ageing buckets per customer including unallocated advances.
+
+## Attachments
+
+`/attachments` stores files through `IFileStore` (local folder, `Storage:Path`; a Docker volume in compose).
+Each module registers which record types accept files and the permissions to view and add them
+(`AddAttachmentRule`). Allowed: PDF, images, Office, CSV and text up to 10 MB; a SHA-256 is kept per file.

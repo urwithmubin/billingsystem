@@ -198,6 +198,7 @@ export const masterConfigs: Record<string, MasterConfig> = {
       { name: 'paymentTermsDays', label: 'Payment terms (days)', type: 'number' },
       { name: 'creditLimit', label: 'Credit limit', type: 'number' },
       { name: 'defaultTaxDeductionId', label: 'Usual deduction (TDS)', options: { path: '/tax-deductions', label: (r) => `${r.code} · ${r.name}` } },
+      { name: 'requiresPurchaseOrder', label: 'Every invoice needs a PO or work order', type: 'checkbox' },
     ],
   },
   vendors: {

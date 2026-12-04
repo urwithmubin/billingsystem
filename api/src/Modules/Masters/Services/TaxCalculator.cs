@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Masters.Domain;
+using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Persistence;
 
 namespace Platform.Modules.Masters.Services;
@@ -14,10 +15,7 @@ public sealed record TaxResult(IReadOnlyList<AppliedTax> Additions, IReadOnlyLis
     public decimal TotalDeductions => Deductions.Sum(d => d.Amount);
 }
 
-public sealed class TaxCalculationException(string field, string message) : Exception(message)
-{
-    public string Field { get; } = field;
-}
+public sealed class TaxCalculationException(string field, string message) : BusinessRuleException(message, field);
 
 /// <summary>
 /// Server-side tax engine (PRD section 15). Addition taxes come from each line's tax category, filtered by supply

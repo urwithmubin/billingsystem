@@ -15,6 +15,7 @@ public static class Permissions
         [Describe("Setup", "View users and roles")] public const string UsersView = "setup.users.view";
         [Describe("Setup", "Create and edit users, roles and access")] public const string UsersManage = "setup.users.manage";
         [Describe("Setup", "Edit document numbering rules")] public const string NumberingManage = "setup.numbering.manage";
+        [Describe("Setup", "Configure approval levels")] public const string WorkflowManage = "setup.workflow.manage";
     }
 
     public static class Audit

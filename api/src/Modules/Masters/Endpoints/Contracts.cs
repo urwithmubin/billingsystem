@@ -28,10 +28,10 @@ public sealed record TaxCategoryRequest(string Code, string Name, IReadOnlyList<
 
 public sealed record CustomerDto(Guid Id, string Code, string LegalName, string? TradeName, string? Category, string? TaxRegistrationNo, string? Pan,
     AddressModel BillingAddress, AddressModel ShippingAddress, string? ContactName, string? Email, string? Phone, int PaymentTermsDays,
-    decimal? CreditLimit, Guid? CurrencyId, Guid? DefaultTaxDeductionId, RecordStatus Status, uint RowVersion);
+    decimal? CreditLimit, Guid? CurrencyId, Guid? DefaultTaxDeductionId, RecordStatus Status, uint RowVersion, bool RequiresPurchaseOrder = false);
 public sealed record CustomerRequest(string Code, string LegalName, string? TradeName, string? Category, string? TaxRegistrationNo, string? Pan,
     AddressModel? BillingAddress, AddressModel? ShippingAddress, string? ContactName, string? Email, string? Phone, int? PaymentTermsDays,
-    decimal? CreditLimit, Guid? CurrencyId, Guid? DefaultTaxDeductionId, RecordStatus? Status, uint? RowVersion) : IVersionedRequest;
+    decimal? CreditLimit, Guid? CurrencyId, Guid? DefaultTaxDeductionId, RecordStatus? Status, uint? RowVersion, bool? RequiresPurchaseOrder = null) : IVersionedRequest;
 
 public sealed record VendorDocumentModel(string DocumentType, string? DocumentNo, DateOnly? ExpiryDate);
 public sealed record VendorDto(Guid Id, string Code, string LegalName, string? TradeName, VendorType VendorType, string? TaxRegistrationNo, string? Pan,

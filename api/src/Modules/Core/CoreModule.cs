@@ -14,11 +14,13 @@ public sealed class CoreModule : IModule
     {
         services.AddScoped<INumberGenerator, NumberGenerator>();
         services.AddScoped<Services.DocumentPeriods>();
+        services.AddSingleton<Attachments.IFileStore, Attachments.LocalFileStore>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         CoreEndpoints.Map(api);
         PlatformEndpoints.Map(api);
+        Attachments.AttachmentEndpoints.Map(api);
     }
 }

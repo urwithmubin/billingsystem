@@ -7,7 +7,7 @@ import { Button } from './ui'
 // Modules from PRD section 5. Items without a route are shown as upcoming so the navigation shape is settled early.
 type NavItem = { label: string; to?: string; permissions?: string[] }
 const navigation: { section: string; items: NavItem[] }[] = [
-  { section: 'Overview', items: [{ label: 'Dashboard', to: '/' }] },
+  { section: 'Overview', items: [{ label: 'Dashboard', to: '/' }, { label: 'My approvals', to: '/approvals' }] },
   {
     section: 'Setup',
     items: [
@@ -15,6 +15,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
       { label: 'Users', to: '/setup/users', permissions: ['setup.users.view', 'setup.users.manage'] },
       { label: 'Roles', to: '/setup/roles', permissions: ['setup.users.view', 'setup.users.manage'] },
       { label: 'Numbering', to: '/setup/numbering', permissions: ['setup.numbering.manage'] },
+      { label: 'Approval levels', to: '/setup/approvals', permissions: ['setup.workflow.manage'] },
       { label: 'Audit trail', to: '/setup/audit', permissions: ['audit.view'] },
     ],
   },
@@ -52,7 +53,16 @@ const navigation: { section: string; items: NavItem[] }[] = [
       { label: 'Stores', to: '/masters/stores', permissions: ['store.view', 'store.manage'] },
     ],
   },
-  { section: 'Transactions', items: [{ label: 'Invoices' }, { label: 'Receipts' }, { label: 'Expenses' }] },
+  {
+    section: 'Sales',
+    items: [
+      { label: 'Invoices', to: '/sales/invoices', permissions: ['sales.view', 'sales.invoices.manage', 'sales.invoices.approve'] },
+      { label: 'Receipts', to: '/sales/receipts', permissions: ['sales.view', 'sales.receipts.manage'] },
+      { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'] },
+      { label: 'POs & work orders', to: '/sales/orders', permissions: ['sales.view', 'sales.orders.manage', 'sales.invoices.manage'] },
+    ],
+  },
+  { section: 'Transactions', items: [{ label: 'Expenses' }] },
 ]
 
 export function AppShell() {
@@ -61,9 +71,9 @@ export function AppShell() {
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr] print:block">
       <aside
-        className={`fixed inset-y-0 left-0 z-30 w-60 transform overflow-y-auto bg-brand-900 text-slate-200 transition lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`print:hidden fixed inset-y-0 left-0 z-30 w-60 transform overflow-y-auto bg-brand-900 text-slate-200 transition lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex h-14 items-center px-5 text-base font-semibold text-white">Billing Platform</div>
         <nav className="space-y-5 px-3 pb-6" aria-label="Main">
@@ -100,7 +110,7 @@ export function AppShell() {
       {open && <div className="fixed inset-0 z-20 bg-slate-900/40 lg:hidden" onClick={() => setOpen(false)} />}
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
+        <header className="print:hidden sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
           <Button variant="ghost" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">☰</Button>
           <span className="truncate text-sm text-slate-500">{user?.tenantName}</span>
           <div className="flex items-center gap-3">
@@ -108,7 +118,7 @@ export function AppShell() {
             <Button variant="secondary" onClick={logout}>Sign out</Button>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 print:max-w-none print:p-0">
           <Outlet />
         </main>
       </div>

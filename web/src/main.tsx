@@ -18,6 +18,15 @@ import { StockDocumentsPage } from './pages/store/StockDocumentsPage'
 import { StockDocumentPage } from './pages/store/StockDocumentPage'
 import { StockPage } from './pages/store/StockPage'
 import { StockLedgerPage } from './pages/store/StockLedgerPage'
+import { InvoicesPage } from './pages/sales/InvoicesPage'
+import { InvoicePage } from './pages/sales/InvoicePage'
+import { InvoicePrintPage } from './pages/sales/InvoicePrintPage'
+import { OrdersPage } from './pages/sales/OrdersPage'
+import { ReceiptsPage } from './pages/sales/ReceiptsPage'
+import { ReceiptPage } from './pages/sales/ReceiptPage'
+import { ReceivablesPage } from './pages/sales/ReceivablesPage'
+import { ApprovalsPage } from './pages/ApprovalsPage'
+import { ApprovalLevelsPage } from './pages/setup/ApprovalLevelsPage'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -49,6 +58,17 @@ createRoot(document.getElementById('root')!).render(
               <Route path="store/documents/:id" element={<StockDocumentPage />} />
               <Route path="store/stock" element={<StockPage />} />
               <Route path="store/ledger" element={<StockLedgerPage />} />
+              <Route path="sales/orders" element={<OrdersPage />} />
+              <Route path="sales/invoices" element={<InvoicesPage />} />
+              <Route path="sales/invoices/new" element={<InvoicePage />} />
+              <Route path="sales/invoices/:id" element={<InvoicePage />} />
+              <Route path="sales/invoices/:id/print" element={<InvoicePrintPage />} />
+              <Route path="sales/receipts" element={<ReceiptsPage />} />
+              <Route path="sales/receipts/new" element={<ReceiptPage />} />
+              <Route path="sales/receipts/:id" element={<ReceiptPage />} />
+              <Route path="sales/receivables" element={<ReceivablesPage />} />
+              <Route path="approvals" element={<ApprovalsPage />} />
+              <Route path="setup/approvals" element={<ApprovalLevelsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
