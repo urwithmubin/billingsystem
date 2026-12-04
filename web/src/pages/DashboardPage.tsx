@@ -8,6 +8,9 @@ import { Card } from '../components/ui'
 import { MonthBars } from '../components/MonthBars'
 import { NotificationList, useNotifications } from '../components/Notifications'
 import type { ProjectFinance } from './reports/reportTypes'
+import { FinanceDashboard, StoreDashboard } from './DashboardViews'
+import { useUrlFilters } from '../components/ListFilters'
+import { Button } from '../components/ui'
 
 type Dashboard = {
   outstanding: number; overdue: number; overdueCount: number; billedThisMonth: number; receivedThisMonth: number; spentThisMonth: number
@@ -25,7 +28,11 @@ export function DashboardPage() {
   const { can, ready } = useAccess()
   const navigate = useNavigate()
   const insight = can('reports.view')
-  const data = useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/dashboard'), enabled: ready && insight })
+  const filters = useUrlFilters()
+  const views = [['', 'Management', insight], ['finance', 'Finance', insight], ['store', 'Store', can('store.view', 'reports.view')]] as const
+  const available = views.filter(([, , ok]) => ok)
+  const view = available.some(([k]) => k === filters.get('view')) ? filters.get('view') : ''
+  const data = useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/dashboard'), enabled: ready && insight && view === '' })
   const notes = useNotifications()
   const d = data.data
 
@@ -35,6 +42,15 @@ export function DashboardPage() {
         <h1 className="text-2xl font-semibold text-slate-900">Welcome, {user?.displayName}</h1>
         <p className="text-sm text-slate-500">{insight ? 'Figures cover the companies you have access to. Revenue and cost are before GST.' : 'Here is what needs your attention.'}</p>
       </div>
+
+      {available.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {available.map(([k, label]) => <Button key={k} variant={k === view ? 'primary' : 'secondary'} onClick={() => filters.set('view', k)}>{label}</Button>)}
+        </div>
+      )}
+      {view === 'finance' && <FinanceDashboard />}
+      {view === 'store' && <StoreDashboard />}
+      {view === '' && <>
 
       {insight && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -99,6 +115,7 @@ export function DashboardPage() {
       {insight && d && d.lowStockCount > 0 && (
         <p className="text-sm text-slate-600">{d.lowStockCount === 1 ? '1 material is' : `${d.lowStockCount} materials are`} below reorder level. <Link className="text-brand-700 hover:underline" to="/store/stock">Stock on hand →</Link></p>
       )}
+      </>}
     </div>
   )
 }

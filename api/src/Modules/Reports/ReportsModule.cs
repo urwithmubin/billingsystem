@@ -11,5 +11,9 @@ public sealed class ReportsModule : IModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration) => services.AddScoped<ProjectFinance>();
 
-    public void MapEndpoints(IEndpointRouteBuilder api) => ReportEndpoints.Map(api);
+    public void MapEndpoints(IEndpointRouteBuilder api)
+    {
+        ReportEndpoints.Map(api);
+        DashboardEndpoints.Map(api);
+    }
 }

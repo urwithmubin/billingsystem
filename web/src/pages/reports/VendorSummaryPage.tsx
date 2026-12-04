@@ -20,7 +20,8 @@ export function VendorSummaryPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-slate-900">Vendor summary</h1>
-        <Button variant="secondary" onClick={() => download(`/reports/vendor-summary?${query}&format=csv`, 'vendor-summary.csv')}>Export CSV</Button>
+        <Button variant="secondary" onClick={() => download(`/reports/vendor-summary?${query}&format=xlsx`, 'vendor-summary.xlsx')}>Excel</Button>
+        <Button variant="secondary" onClick={() => download(`/reports/vendor-summary?${query}&format=csv`, 'vendor-summary.csv')}>CSV</Button>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
