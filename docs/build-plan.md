@@ -76,6 +76,12 @@ at the end of milestone 3.
 | --- | --- | --- |
 | 14. Operations | Liveness and readiness health checks (database, migrations, storage, background jobs); one shared job loop with job status and an advisory lock so several API instances can run safely; nightly database and file backups with checksums and retention; tested restore script; container health checks; operations guide | Done |
 
+## Milestone 11: go-live readiness
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 15. Self-service onboarding | Trial sign-up with e-mail confirmation; plan comparison and upgrade requests; platform approval with e-mail to the customer | Done |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 

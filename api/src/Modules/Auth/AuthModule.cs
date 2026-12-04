@@ -32,5 +32,6 @@ public sealed class AuthModule : IModule
         UserAdminEndpoints.Map(api);
         AccountEndpoints.Map(api);
         PlatformAdminEndpoints.Map(api);
+        Onboarding.OnboardingEndpoints.Map(api);
     }
 }

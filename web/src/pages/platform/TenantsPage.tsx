@@ -6,7 +6,7 @@ import { useSave } from '../../lib/useSave'
 import { DataTable } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
-import { subscriptionStates } from '../../lib/subscription'
+import { subscriptionStates, type UpgradeRequest } from '../../lib/subscription'
 import type { Plan } from './PlansPage'
 
 type Tenant = {
@@ -81,6 +81,7 @@ export function TenantsPage() {
         </p>
       )}
       {change.problem && <Alert>{change.problem.title}</Alert>}
+      <PlanRequests />
 
       <Card title={tenants.data ? `${tenants.data.length} tenants` : ''}>
         <DataTable
@@ -167,5 +168,56 @@ export function TenantsPage() {
         </div>
       </Modal>
     </div>
+  )
+}
+
+/** Plan requests from tenant admins, newest first, approved or declined here. */
+function PlanRequests() {
+  const requests = useQuery({ queryKey: ['/platform/upgrade-requests'], queryFn: () => api<UpgradeRequest[]>('/platform/upgrade-requests') })
+  const [deciding, setDeciding] = useState<{ request: UpgradeRequest; approve: boolean } | null>(null)
+  const [endsOn, setEndsOn] = useState('')
+  const [note, setNote] = useState('')
+  const decide = useSave(() => api<UpgradeRequest>(`/platform/upgrade-requests/${deciding!.request.id}/${deciding!.approve ? 'approve' : 'decline'}`,
+    json({ endsOn: endsOn || null, note: note || null })), [['/platform/upgrade-requests'], ['/platform/tenants'], ['/platform/plans']], () => setDeciding(null))
+
+  if (!requests.data?.length) return null
+  return (
+    <Card title={`${requests.data.length} plan request${requests.data.length === 1 ? '' : 's'} waiting`}>
+      <ul className="-my-2 divide-y divide-slate-100">
+        {requests.data.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+            <div>
+              <p className="text-slate-900"><strong>{r.tenantName}</strong> ({r.tenantCode}): {r.fromPlanName ?? 'Unlimited'} → <strong>{r.planName}</strong></p>
+              <p className="text-xs text-slate-500">{r.requestedByName} · {r.requestedByEmail} · {date(r.createdAt.slice(0, 10))}{r.note && <> · “{r.note}”</>}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => { decide.setProblem(null); setNote(''); setEndsOn(''); setDeciding({ request: r, approve: false }) }}>Decline…</Button>
+              <Button onClick={() => { decide.setProblem(null); setNote(''); setEndsOn(''); setDeciding({ request: r, approve: true }) }}>Approve…</Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Modal title={deciding ? `${deciding.approve ? 'Approve' : 'Decline'} ${deciding.request.planName} for ${deciding.request.tenantCode}` : ''} open={deciding !== null} onClose={() => setDeciding(null)}>
+        {deciding && (
+          <div className="space-y-4">
+            {deciding.approve && (
+              <Field label="Ends on" hint="Blank: the plan's default length from today." error={fieldErrors(decide.problem?.errors, 'endsOn')}>
+                <Input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
+              </Field>
+            )}
+            <Field label={deciding.approve ? 'Message to the customer (optional)' : 'Reason'} error={fieldErrors(decide.problem?.errors, 'note')}>
+              <Input autoFocus maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+            </Field>
+            {decide.problem && !decide.problem.errors && <Alert>{decide.problem.title}</Alert>}
+            <p className="text-xs text-slate-500">{deciding.request.requestedByEmail} gets an e-mail with the decision.</p>
+            <div className="flex justify-end">
+              <Button disabled={decide.isPending || (!deciding.approve && !note.trim())} onClick={() => decide.mutate(undefined)}>
+                {deciding.approve ? 'Approve and switch plan' : 'Decline request'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </Card>
   )
 }

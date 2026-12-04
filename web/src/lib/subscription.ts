@@ -37,3 +37,22 @@ export function useSubscription() {
   const includes = (feature?: string) => !feature || !query.data || query.data.features.some((f) => f.code === feature && f.included)
   return { ...query, includes }
 }
+
+export type PlanOption = {
+  id: string; code: string; name: string; description: string | null; features: string[]; maxUsers: number | null; maxCompanies: number | null
+  maxProjects: number | null; maxStorageMb: number | null; maxInvoicesPerMonth: number | null; defaultDays: number | null; current: boolean
+}
+
+export type UpgradeRequest = {
+  id: string; tenantId: string; tenantCode: string; tenantName: string; planId: string; planName: string; fromPlanName: string | null
+  requestedByName: string; requestedByEmail: string; note: string | null; status: number; createdAt: string; decidedAt: string | null
+  decidedByName: string | null; decisionNote: string | null
+}
+
+/** Matches UpgradeRequestStatus on the server. */
+export const upgradeStatuses: Record<number, { label: string; tone: string }> = {
+  1: { label: 'Waiting', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
+  2: { label: 'Approved', tone: 'bg-green-50 text-green-700 ring-green-200' },
+  3: { label: 'Declined', tone: 'bg-red-50 text-red-700 ring-red-200' },
+  4: { label: 'Cancelled', tone: 'bg-slate-100 text-slate-600 ring-slate-200' },
+}

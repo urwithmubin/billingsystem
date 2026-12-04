@@ -82,9 +82,9 @@ public sealed class PlatformFactory : WebApplicationFactory<Program>, IAsyncLife
         return (await response.Content.ReadFromJsonAsync<AuthResponse>())!;
     }
 
-    public async Task<HttpClient> CreateSignedInClientAsync(string tenantCode = "DEMO", string email = "admin@demo.local")
+    public async Task<HttpClient> CreateSignedInClientAsync(string tenantCode = "DEMO", string email = "admin@demo.local", string password = AdminPassword)
     {
-        var auth = await LoginAsync(tenantCode, email);
+        var auth = await LoginAsync(tenantCode, email, password);
         var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
         return client;
