@@ -157,6 +157,23 @@ approved, rejected, paid, settled, completed, cancelled. Numbers (EXP, TRV, ADV,
   any linked expense is still draft or submitted. A balance left over needs a refund reference; expenses beyond
   the advance create an approved reimbursement for the excess.
 
+## Reports, dashboard and notifications
+
+The `Reports` module reads across the other modules and owns no tables.
+
+- `ProjectFinance` (PRD sections 23 and 24): revenue is the pre-tax value of posted invoices; cost is material issued
+  to the project less returns (moving-average value), employee cost from `EmployeeCostCalculator`, and approved
+  expenses (vendor bills before GST because input GST is recoverable; employee claims in full). Profit, margin and
+  budget used follow. `/reports/project-finance` (also `?format=csv`) and `/reports/project-finance/trend`.
+- `/dashboard`: receivables, overdue, billed and received this month, approved-but-unpaid claims, low stock,
+  6-month revenue vs cost, top projects. Needs `reports.view`; scoped to the user's companies.
+- `/reports/vendor-summary`: bills, GST, TDS, paid, to pay, pending approval and material received per vendor.
+- `/notifications` is computed on request, not stored: approvals waiting for the user, overdue invoices, vendor
+  documents expiring within 30 days, advances unsettled for 30 days, approved payments due, the user's returned
+  expenses, low stock, projects over budget. Each appears only with the permission to act on it. Email delivery
+  is not built yet.
+- CSV exports quote fields and neutralise leading `= + - @` to prevent formula injection.
+
 ## Attachments
 
 `/attachments` stores files through `IFileStore` (local folder, `Storage:Path`; a Docker volume in compose).
