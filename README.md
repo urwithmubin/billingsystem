@@ -23,8 +23,8 @@ api/
   src/Modules/Masters/         customers, vendors, materials, services, UOM, brands, taxes, projects
   tests/Platform.Tests/        API tests against a real PostgreSQL database
 web/                           React app
-deploy/                        docker compose for the full stack
-docs/                          plan and architecture notes
+deploy/                        docker compose for the full stack, backup and restore scripts
+docs/                          plan, architecture notes and the operations guide
 ```
 
 ## Run locally
@@ -44,6 +44,7 @@ The demo data is only seeded into an empty database. After pulling changes that 
 rules, sample masters), drop and recreate the local `billing` database.
 
 Full stack in containers: `cd deploy && docker compose --env-file ../.env up --build`, then open http://localhost:8080.
+For production settings, health checks, backups and restore, see [docs/operations.md](docs/operations.md).
 
 ## Tests
 

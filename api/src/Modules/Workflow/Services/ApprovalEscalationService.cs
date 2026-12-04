@@ -1,3 +1,4 @@
+using Platform.SharedKernel.Jobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -12,27 +13,14 @@ namespace Platform.Modules.Workflow.Services;
 /// (each in its own scope so row-level security applies). <c>Workflow:EscalationEnabled</c> turns it off;
 /// <c>Workflow:EscalationPollMinutes</c> sets the interval.
 /// </summary>
-public sealed class ApprovalEscalationService(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<ApprovalEscalationService> logger)
+public sealed class ApprovalEscalationService(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<ApprovalEscalationService> logger, IServiceProvider services)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!configuration.GetValue("Workflow:EscalationEnabled", true)) return;
         var interval = TimeSpan.FromMinutes(Math.Max(1, configuration.GetValue("Workflow:EscalationPollMinutes", 5)));
-        await Task.Delay(TimeSpan.FromSeconds(20), stoppingToken);
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "Approval escalation pass failed.");
-            }
-
-            await Task.Delay(interval, stoppingToken);
-        }
+        await JobLoop.RunAsync(services, "approval-escalation", TimeSpan.FromSeconds(20), interval, exclusive: true, RunOnceAsync, logger, stoppingToken);
     }
 
     /// <summary>One pass over every active tenant. Returns how many approvals were escalated.</summary>

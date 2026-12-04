@@ -19,3 +19,6 @@ dist/
 .DS_Store
 *.log
 data/files/
+
+# Local backups written by the compose backup service
+deploy/backups/

@@ -1,3 +1,4 @@
+using Platform.SharedKernel.Jobs;
 using System.Net;
 using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
@@ -101,28 +102,20 @@ internal sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : I
 /// pushing the claimed rows' next attempt into the future as a lease; failures back off exponentially until
 /// <see cref="EmailOptions.MaxAttempts"/>, then the message is marked failed.
 /// </summary>
-public sealed class EmailDispatcher(IServiceScopeFactory scopes, IOptions<EmailOptions> options, TimeProvider clock, ILogger<EmailDispatcher> logger)
+public sealed class EmailDispatcher(IServiceScopeFactory scopes, IOptions<EmailOptions> options, TimeProvider clock, ILogger<EmailDispatcher> logger, IServiceProvider services)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.DispatchEnabled) return;
-        await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
+        // Not exclusive: batches are claimed with SKIP LOCKED, so every instance can help send.
+        await JobLoop.RunAsync(services, "email-dispatch", TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(Math.Max(1, options.Value.PollSeconds)), exclusive: false,
+            async ct =>
             {
-                while (await DispatchBatchAsync(stoppingToken) > 0)
+                while (await DispatchBatchAsync(ct) > 0)
                 {
                 }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "E-mail dispatch pass failed.");
-            }
-
-            await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, options.Value.PollSeconds)), stoppingToken);
-        }
+            }, logger, stoppingToken);
     }
 
     public async Task<int> DispatchBatchAsync(CancellationToken ct)

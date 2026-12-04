@@ -248,6 +248,12 @@ same permission and company checks as a request apply. Each can be switched off 
 | Recurring invoices | `Sales:RecurringEnabled`, `Sales:RecurringPollMinutes` | 30 min |
 | Scheduled reports | `Reports:SchedulesEnabled`, `Reports:SchedulePollMinutes` | 30 min |
 
+All four run through `JobLoop`, which records each pass in `JobMonitor` (read by the `/health/ready` jobs check) and
+logs failures without stopping. Escalation, recurring invoices and scheduled reports are exclusive: each pass takes a
+PostgreSQL advisory lock named after the job, so with several API instances only one does the pass. E-mail dispatch
+is shared, because it claims batches with `SKIP LOCKED`. Deployment, health checks and backups are in
+[operations.md](operations.md).
+
 ## E-mail
 
 E-mail uses a transactional outbox (`core.email_outbox`): rows are added in the same `SaveChanges` as the change
