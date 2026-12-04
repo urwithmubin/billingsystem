@@ -38,6 +38,9 @@ Settings are ASP.NET configuration keys; in containers write `:` as `__` (for ex
 | `Email:Smtp:*`, `Email:From`, `Email:FromName` | For real e-mail | Without an SMTP host, e-mail is only logged (development). |
 | `Email:AppUrl` | For e-mail links | Public URL of the web app, used in password-reset and approval links. |
 | `Signup:Enabled` | | `false` closes self-service trial sign-up (default open). |
+| `Database:ConnectionPerRequest` | | `true` (default) keeps one database connection per API request. Set `false` only if the connection pool runs short at very high concurrency. |
+| `Diagnostics:QueryWarningThreshold` | | Requests that run more database commands than this (default 40) are logged as warnings. |
+| `Diagnostics:QueryHeaders` | | `true` adds `X-Db-Commands` and `X-Db-Connections` to responses. Development and load testing only. |
 | `Cors:Origins` | If web and API are on different origins | List of allowed origins. |
 | `RateLimiting:AuthPermitsPerMinute` | | Sign-in attempts per IP per minute. |
 | `Email:DispatchEnabled`, `Workflow:EscalationEnabled`, `Sales:RecurringEnabled`, `Reports:SchedulesEnabled` | | Switch a background job off on an instance. |
@@ -95,7 +98,8 @@ is healthy.
 
 The API logs to stdout with Serilog (one line per request plus warnings and errors). Collect container stdout with
 your platform's log driver. Useful searches: `pass failed` (background jobs), `Tenant isolation` (a blocked
-cross-tenant access, which should never happen), `status code 500`.
+cross-tenant access, which should never happen), `status code 500`, `database commands on` (a request that ran
+unusually many queries: the route is in the message).
 
 ## Backups
 
@@ -138,6 +142,34 @@ Run a backup now: `docker compose run --rm --entrypoint sh backup /scripts/backu
 5. Check `/health/ready`, sign in, and open a recent invoice and one of its attachments.
 
 Practise this every quarter on a spare server: a backup you have never restored is a hope, not a backup.
+
+## Performance checks
+
+Run these against a staging copy before go-live and after large releases. Never against production: the seed creates
+posted documents.
+
+```bash
+# 1. Load volume (defaults: 200 customers, 300 materials, 40 projects, 600 stock documents, 2,000 invoices).
+BASE_URL=https://staging.example.com TENANT=PERF EMAIL=admin@perf.example PASSWORD=... INVOICES=20000 node deploy/perf/seed.mjs
+
+# 2. Read-heavy load: virtual users on the dashboard, lists, detail pages and reports. Exits 1 if a target is missed.
+BASE_URL=https://staging.example.com TENANT=PERF EMAIL=admin@perf.example PASSWORD=... USERS=50 SECONDS=120 node deploy/perf/load.mjs
+```
+
+Targets: p95 under 500 ms for lists and detail pages, under 1.5 s for the dashboard and reports, no errors. Start the
+API with `Diagnostics__QueryHeaders=true` to see the database commands per route in the results.
+
+Measured in December 2026 on one 4-core machine running the API, PostgreSQL and the load generator together, 20
+users. With 2,000 invoices, the query fixes and one connection per request took the dashboard from 50 commands on 50
+connections to 30 commands on one, and throughput from 283 to 343 requests/s. At 44,000 invoices in one tenant:
+
+| Route | Before | After |
+| --- | ---: | ---: |
+| Dashboard, p95 | 1,089 ms | 436 ms |
+| Notifications, p95 | 909 ms | 319 ms |
+| Receivables ageing, p95 | 693 ms | 165 ms |
+| Invoice register, full year of 20,000 invoices, single request | 1.0 s | 0.26 s |
+| Throughput | 64 requests/s, 3 targets missed | 191 requests/s, all targets met |
 
 ## Routine checks
 

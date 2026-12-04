@@ -41,6 +41,7 @@ builder.Services.AddPlatformHealthChecks();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
 builder.Services.AddScoped<TenantConnectionInterceptor>();
+builder.Services.AddSingleton<QueryCounter>();
 builder.Services.AddScoped<IAuditLog, AuditLog>();
 
 var connectionString = builder.Configuration.GetConnectionString("Platform")
@@ -48,7 +49,7 @@ var connectionString = builder.Configuration.GetConnectionString("Platform")
 builder.Services.AddDbContext<PlatformDbContext>((sp, options) => options
     .UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(typeof(Program).Assembly.GetName().Name).MigrationsHistoryTable("__ef_migrations", "system"))
     .UseSnakeCaseNamingConvention()
-    .AddInterceptors(sp.GetRequiredService<TenantConnectionInterceptor>()));
+    .AddInterceptors(sp.GetRequiredService<TenantConnectionInterceptor>(), sp.GetRequiredService<QueryCounter>()));
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
@@ -93,6 +94,7 @@ builder.Services.AddScoped<DevelopmentSeeder>();
 
 var app = builder.Build();
 
+app.UseQueryDiagnostics();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
@@ -100,6 +102,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseRequestConnection();
 
 app.MapOpenApi().AllowAnonymous();
 app.MapPlatformHealthChecks();

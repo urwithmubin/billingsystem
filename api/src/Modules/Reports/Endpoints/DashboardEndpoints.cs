@@ -67,7 +67,8 @@ internal static class DashboardEndpoints
             }
 
             var open = await invoices.Where(i => i.Status == InvoiceStatus.Posted || i.Status == InvoiceStatus.PartiallyPaid)
-                .Select(i => new { i.DueDate, Due = i.NetTotal - i.ReceivedAmount - i.CreditedAmount }).ToListAsync(ct);
+                .GroupBy(i => i.DueDate)
+                .Select(g => new { DueDate = g.Key, Count = g.Count(), Due = g.Sum(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount) }).ToListAsync(ct);
             decimal Bucket(Func<int, bool> match) => open.Where(o => match(today.DayNumber - o.DueDate.DayNumber)).Sum(o => o.Due);
             var overdue = open.Where(o => o.DueDate < today).ToList();
 
@@ -77,7 +78,7 @@ internal static class DashboardEndpoints
                 Tile("approval", "Awaiting approval", [InvoiceStatus.Submitted], false, "/sales/invoices?status=2"),
                 Tile("approved", "Approved, not posted", [InvoiceStatus.Approved], false, "/sales/invoices?status=3"),
                 Tile("open", "Open (unpaid)", [InvoiceStatus.Posted, InvoiceStatus.PartiallyPaid], true, "/sales/receivables"),
-                new("overdue", "Overdue", overdue.Count, overdue.Sum(o => o.Due), "/sales/invoices?overdue=true"),
+                new("overdue", "Overdue", overdue.Sum(o => o.Count), overdue.Sum(o => o.Due), "/sales/invoices?overdue=true"),
             };
 
             var vendorDue = await expenses.Where(e => e.PayeeType == PayeeType.Vendor && (e.Status == ClaimStatus.Approved || e.Status == ClaimStatus.PartiallyPaid))

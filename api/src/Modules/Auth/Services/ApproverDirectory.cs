@@ -34,17 +34,22 @@ public sealed class ApproverDirectory(PlatformDbContext db) : IApproverDirectory
         db.Set<User>().AsNoTracking().Where(u => u.Status == UserStatus.Active).OrderBy(u => u.DisplayName).Take(1000)
             .Select(u => new EmailRecipient(u.Id, u.Email, u.DisplayName)).ToListAsync(ct);
 
+    private sealed record ApproverProfile(bool IsTenantAdmin, bool AllCompanies, List<Guid> Companies, List<Guid> Roles, List<string> Permissions);
+
+    // Approver checks run once per open task and delegation, so each user's access is read once per request.
+    private readonly Dictionary<Guid, ApproverProfile?> profiles = [];
+
     public async Task<bool> IsApproverAsync(Guid userId, Guid? targetUserId, Guid? targetRoleId, string permission, Guid? companyId, CancellationToken ct)
     {
-        var user = await db.Set<User>().AsNoTracking().Where(u => u.Id == userId && u.Status == UserStatus.Active)
-            .Select(u => new
-            {
-                u.IsTenantAdmin, u.AllCompanies,
-                Companies = u.CompanyAccess.Select(c => c.CompanyId).ToList(),
-                Roles = u.Roles.Select(r => r.RoleId).ToList(),
-                Permissions = u.Roles.SelectMany(r => r.Role!.Permissions).ToList(),
-            })
-            .SingleOrDefaultAsync(ct);
+        if (!profiles.TryGetValue(userId, out var user))
+        {
+            user = await db.Set<User>().AsNoTracking().Where(u => u.Id == userId && u.Status == UserStatus.Active)
+                .Select(u => new ApproverProfile(u.IsTenantAdmin, u.AllCompanies, u.CompanyAccess.Select(c => c.CompanyId).ToList(),
+                    u.Roles.Select(r => r.RoleId).ToList(), u.Roles.SelectMany(r => r.Role!.Permissions).ToList()))
+                .SingleOrDefaultAsync(ct);
+            profiles[userId] = user;
+        }
+
         if (user is null) return false;
         if (user.IsTenantAdmin) return true;
         if (companyId is { } company && !user.AllCompanies && !user.Companies.Contains(company)) return false;

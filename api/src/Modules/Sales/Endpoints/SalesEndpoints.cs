@@ -514,7 +514,20 @@ internal static class SalesEndpoints
             var q = (await Invoices(db, access, ct)).AsNoTracking()
                 .Where(i => (i.Status == InvoiceStatus.Posted || i.Status == InvoiceStatus.PartiallyPaid) && i.NetTotal > i.ReceivedAmount + i.CreditedAmount);
             if (companyId is not null) q = q.Where(i => i.CompanyId == companyId);
-            var open = await q.Select(i => new { i.CustomerId, Code = i.Customer!.Code, Name = i.Customer.LegalName, i.DueDate, Amount = i.NetTotal - i.ReceivedAmount - i.CreditedAmount }).ToListAsync(ct);
+            // Bucketed in the database: one row per customer instead of every open invoice.
+            var (d30, d60, d90) = (today.AddDays(-30), today.AddDays(-60), today.AddDays(-90));
+            var open = await q.GroupBy(i => new { i.CustomerId, i.Customer!.Code, i.Customer.LegalName })
+                .Select(g => new
+                {
+                    g.Key.CustomerId, g.Key.Code, Name = g.Key.LegalName,
+                    Current = g.Sum(i => i.DueDate >= today ? i.NetTotal - i.ReceivedAmount - i.CreditedAmount : 0),
+                    Days30 = g.Sum(i => i.DueDate < today && i.DueDate >= d30 ? i.NetTotal - i.ReceivedAmount - i.CreditedAmount : 0),
+                    Days60 = g.Sum(i => i.DueDate < d30 && i.DueDate >= d60 ? i.NetTotal - i.ReceivedAmount - i.CreditedAmount : 0),
+                    Days90 = g.Sum(i => i.DueDate < d60 && i.DueDate >= d90 ? i.NetTotal - i.ReceivedAmount - i.CreditedAmount : 0),
+                    Over90 = g.Sum(i => i.DueDate < d90 ? i.NetTotal - i.ReceivedAmount - i.CreditedAmount : 0),
+                    Total = g.Sum(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount),
+                })
+                .ToDictionaryAsync(x => x.CustomerId, ct);
 
             var receipts = (await Visible<Receipt>(db, access, (r, allowed) => r.Where(x => allowed.Contains(x.CompanyId)), ct)).AsNoTracking()
                 .Where(r => r.Status == ReceiptStatus.Posted && r.Amount > r.AllocatedAmount);
@@ -522,14 +535,13 @@ internal static class SalesEndpoints
             var advances = await receipts.GroupBy(r => new { r.CustomerId, r.Customer!.Code, r.Customer.LegalName })
                 .Select(g => new { g.Key.CustomerId, g.Key.Code, Name = g.Key.LegalName, Amount = g.Sum(r => r.Amount - r.AllocatedAmount) }).ToListAsync(ct);
 
-            var customers = open.Select(o => (o.CustomerId, o.Code, o.Name)).Concat(advances.Select(a => (a.CustomerId, a.Code, a.Name))).Distinct();
+            var advance = advances.ToDictionary(a => a.CustomerId);
+            var customers = open.Values.Select(o => (o.CustomerId, o.Code, o.Name)).Concat(advances.Select(a => (a.CustomerId, a.Code, a.Name))).Distinct();
             return customers.Select(c =>
             {
-                var rows = open.Where(o => o.CustomerId == c.CustomerId).Select(o => (Days: today.DayNumber - o.DueDate.DayNumber, o.Amount)).ToList();
-                decimal Bucket(Func<int, bool> match) => rows.Where(r => match(r.Days)).Sum(r => r.Amount);
-                return new AgeingDto(c.CustomerId, c.Code, c.Name, Bucket(d => d <= 0), Bucket(d => d is >= 1 and <= 30), Bucket(d => d is >= 31 and <= 60),
-                    Bucket(d => d is >= 61 and <= 90), Bucket(d => d > 90), rows.Sum(r => r.Amount),
-                    advances.Where(a => a.CustomerId == c.CustomerId).Sum(a => a.Amount));
+                var o = open.GetValueOrDefault(c.CustomerId);
+                return new AgeingDto(c.CustomerId, c.Code, c.Name, o?.Current ?? 0, o?.Days30 ?? 0, o?.Days60 ?? 0, o?.Days90 ?? 0, o?.Over90 ?? 0, o?.Total ?? 0,
+                    advance.GetValueOrDefault(c.CustomerId)?.Amount ?? 0);
             }).OrderByDescending(a => a.Total).ToList();
         }).RequirePermission(View, Permissions.Sales.ReceiptsManage, Permissions.Reports.View);
     }

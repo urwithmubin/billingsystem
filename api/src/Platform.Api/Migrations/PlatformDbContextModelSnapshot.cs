@@ -5481,6 +5481,10 @@ namespace Platform.Api.Migrations
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_invoices_tenant_id");
 
+                    b.HasIndex("TenantId", "DueDate")
+                        .HasDatabaseName("ix_invoices_open_due_date")
+                        .HasFilter("status IN (4, 5)");
+
                     b.HasIndex("TenantId", "InvoiceDate")
                         .HasDatabaseName("ix_invoices_tenant_id_invoice_date");
 
