@@ -205,3 +205,17 @@ internal sealed class CreditNoteTaxLineConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.Amount).Amount();
     }
 }
+
+internal sealed class RecurringInvoiceConfiguration : IEntityTypeConfiguration<RecurringInvoice>
+{
+    public void Configure(EntityTypeBuilder<RecurringInvoice> b)
+    {
+        b.ToTable("recurring_invoices", "sales");
+        b.Property(x => x.Name).HasMaxLength(200);
+        b.Property(x => x.CustomerName).HasMaxLength(300);
+        b.Property(x => x.OwnerName).HasMaxLength(200);
+        b.Property(x => x.Amount).HasPrecision(18, 2);
+        b.Property(x => x.LastError).HasMaxLength(1000);
+        b.HasIndex(x => new { x.TenantId, x.IsActive, x.NextRunOn });
+    }
+}

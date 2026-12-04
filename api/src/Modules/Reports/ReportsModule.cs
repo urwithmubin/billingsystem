@@ -9,11 +9,19 @@ namespace Platform.Modules.Reports;
 
 public sealed class ReportsModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration) => services.AddScoped<ProjectFinance>();
+    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddScoped<ProjectFinance>();
+        services.AddScoped<ReportRunner>();
+        services.AddScoped<ReportScheduleService>();
+        services.AddSingleton<ReportScheduleJob>();
+        services.AddHostedService(sp => sp.GetRequiredService<ReportScheduleJob>());
+    }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         ReportEndpoints.Map(api);
         DashboardEndpoints.Map(api);
+        ScheduleEndpoints.Map(api);
     }
 }

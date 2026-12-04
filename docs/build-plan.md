@@ -58,6 +58,12 @@ at the end of milestone 3.
 | --- | --- | --- |
 | 11. Security | Optional two-step sign-in (authenticator app, recovery codes, admin reset); forgot/reset password by e-mail; My account page (password, two-step, hand-over); approval delegation with "on behalf of" history; time-based approval escalation | Done |
 
+## Milestone 8: automation
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 12. Automation | Recurring invoices (monthly to yearly drafts from an existing invoice, pause on failure); scheduled report e-mails with Excel/CSV attachments; shared per-tenant background job runner | Done |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 

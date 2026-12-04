@@ -42,7 +42,21 @@ public sealed class SmtpOptions
 
 internal sealed class EmailOutbox(PlatformDbContext db, ITenantContext tenant, TimeProvider clock, IOptions<EmailOptions> options) : IEmailOutbox
 {
-    public void Enqueue(string to, string subject, string body, string? category = null)
+    public const int MaxAttachmentBytes = 10 * 1024 * 1024;
+
+    public void Enqueue(string to, string subject, string body, string? category = null) => Add(to, subject, body, category, null);
+
+    public void Enqueue(string to, string subject, string body, string? category, EmailAttachment attachment)
+    {
+        if (attachment.Content.Length > MaxAttachmentBytes)
+        {
+            throw new Platform.SharedKernel.Domain.BusinessRuleException("The attachment is larger than 10 MB. Narrow the report.");
+        }
+
+        Add(to, subject, body, category, attachment);
+    }
+
+    private void Add(string to, string subject, string body, string? category, EmailAttachment? attachment)
     {
         if (!options.Value.Enabled || string.IsNullOrWhiteSpace(to)) return;
         var now = clock.GetUtcNow();
@@ -50,6 +64,7 @@ internal sealed class EmailOutbox(PlatformDbContext db, ITenantContext tenant, T
         {
             TenantId = tenant.TenantId, To = to.Trim(), Subject = subject.Length > 300 ? subject[..300] : subject, Body = body, Category = category,
             CreatedAt = now, NextAttemptAt = now,
+            AttachmentName = attachment?.FileName, AttachmentContentType = attachment?.ContentType, AttachmentContent = attachment?.Content,
         });
     }
 }
@@ -62,6 +77,11 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSe
         using var client = new SmtpClient(o.Smtp.Host, o.Smtp.Port) { EnableSsl = o.Smtp.EnableSsl };
         if (!string.IsNullOrEmpty(o.Smtp.Username)) client.Credentials = new NetworkCredential(o.Smtp.Username, o.Smtp.Password);
         using var mail = new MailMessage(new MailAddress(o.From, o.FromName), new MailAddress(message.To)) { Subject = message.Subject, Body = message.Body };
+        if (message.AttachmentContent is { } content && message.AttachmentName is { } name)
+        {
+            mail.Attachments.Add(new Attachment(new MemoryStream(content), name, message.AttachmentContentType ?? "application/octet-stream"));
+        }
+
         await client.SendMailAsync(mail, ct);
     }
 }
@@ -70,7 +90,8 @@ internal sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : I
 {
     public Task SendAsync(EmailMessage message, CancellationToken ct)
     {
-        logger.LogInformation("E-mail to {To}: {Subject}\n{Body}", message.To, message.Subject, message.Body);
+        logger.LogInformation("E-mail to {To}: {Subject}{Attachment}\n{Body}", message.To, message.Subject,
+            message.AttachmentName is null ? "" : $" [attachment {message.AttachmentName}, {message.AttachmentContent?.Length ?? 0} bytes]", message.Body);
         return Task.CompletedTask;
     }
 }

@@ -43,15 +43,38 @@ public static class TenantScope
     }
 }
 
+/// <summary>
+/// Explicit acting user for background jobs that work on someone's behalf (recurring invoices, scheduled reports),
+/// so permission and company checks apply to that user exactly as in a request.
+/// </summary>
+public static class UserScope
+{
+    private static readonly AsyncLocal<(Guid Id, string? Name)?> Current = new();
+
+    internal static (Guid Id, string? Name)? Override => Current.Value;
+
+    public static IDisposable Begin(Guid userId, string? name)
+    {
+        var previous = Current.Value;
+        Current.Value = (userId, name);
+        return new Restore(previous);
+    }
+
+    private sealed class Restore((Guid, string?)? previous) : IDisposable
+    {
+        public void Dispose() => Current.Value = previous;
+    }
+}
+
 public sealed class HttpTenantContext(IHttpContextAccessor accessor) : ITenantContext
 {
     public Guid? TenantId => TenantScope.Override ?? ReadGuid(PlatformClaims.TenantId);
 
-    public Guid? UserId => ReadGuid(PlatformClaims.UserId) ?? ReadGuid(ClaimTypes.NameIdentifier);
+    public Guid? UserId => UserScope.Override?.Id ?? ReadGuid(PlatformClaims.UserId) ?? ReadGuid(ClaimTypes.NameIdentifier);
 
     public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
-    public string? UserName => accessor.HttpContext?.User.FindFirst("name")?.Value;
+    public string? UserName => UserScope.Override is { } u ? u.Name : accessor.HttpContext?.User.FindFirst("name")?.Value;
 
     private Guid? ReadGuid(string claim)
     {

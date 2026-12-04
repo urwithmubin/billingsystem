@@ -16,11 +16,18 @@ public sealed class SalesModule : IModule
         services.AddScoped<InvoiceService>();
         services.AddScoped<ReceiptService>();
         services.AddScoped<CreditNoteService>();
+        services.AddScoped<RecurringInvoiceService>();
+        services.AddSingleton<RecurringInvoiceJob>();
+        services.AddHostedService(sp => sp.GetRequiredService<RecurringInvoiceJob>());
         services.AddAttachmentRule("CustomerOrder", [Permissions.Sales.View, Permissions.Sales.OrdersManage], [Permissions.Sales.OrdersManage]);
         services.AddAttachmentRule("Invoice", [Permissions.Sales.View, Permissions.Sales.InvoicesManage], [Permissions.Sales.InvoicesManage]);
         services.AddAttachmentRule("CreditNote", [Permissions.Sales.View, Permissions.Sales.InvoicesManage], [Permissions.Sales.InvoicesManage]);
         services.AddAttachmentRule("Receipt", [Permissions.Sales.View, Permissions.Sales.ReceiptsManage], [Permissions.Sales.ReceiptsManage]);
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder api) => SalesEndpoints.Map(api);
+    public void MapEndpoints(IEndpointRouteBuilder api)
+    {
+        SalesEndpoints.Map(api);
+        RecurringEndpoints.Map(api);
+    }
 }

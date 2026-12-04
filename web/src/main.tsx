@@ -7,6 +7,8 @@ import { AuthProvider, useAuth } from './lib/auth'
 import { AppShell } from './components/AppShell'
 import { AccountPage } from './pages/AccountPage'
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages'
+import { RecurringInvoicesPage } from './pages/sales/RecurringInvoicesPage'
+import { ReportSchedulesPage } from './pages/reports/ReportSchedulesPage'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { CompaniesPage } from './pages/CompaniesPage'
@@ -92,6 +94,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="store/ledger" element={<StockLedgerPage />} />
               <Route path="sales/orders" element={<OrdersPage />} />
               <Route path="sales/invoices" element={<InvoicesPage />} />
+              <Route path="sales/recurring" element={<RecurringInvoicesPage />} />
+              <Route path="reports/schedules" element={<ReportSchedulesPage />} />
               <Route path="sales/invoices/new" element={<InvoicePage />} />
               <Route path="sales/invoices/:id" element={<InvoicePage />} />
               <Route path="sales/invoices/:id/print" element={<InvoicePrintPage />} />
