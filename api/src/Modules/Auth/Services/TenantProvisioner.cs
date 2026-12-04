@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Auth.Domain;
 using Platform.Modules.Core.Domain;
 using Platform.Modules.Core.Numbering;
+using Platform.SharedKernel.Modules;
 using Platform.SharedKernel.Persistence;
 using Platform.SharedKernel.Security;
 using Platform.SharedKernel.Tenancy;
@@ -9,7 +10,7 @@ using Platform.SharedKernel.Tenancy;
 namespace Platform.Modules.Auth.Services;
 
 /// <summary>Creates a tenant with its first admin, the standard roles (PRD section 7) and default numbering rules.</summary>
-public sealed class TenantProvisioner(PlatformDbContext db, PasswordService passwords, TimeProvider clock)
+public sealed class TenantProvisioner(PlatformDbContext db, PasswordService passwords, TimeProvider clock, IEnumerable<ITenantSeed> seeds)
 {
     public static IReadOnlyList<(string Name, string Description, string[] Permissions)> StandardRoles { get; } =
     [
@@ -65,6 +66,11 @@ public sealed class TenantProvisioner(PlatformDbContext db, PasswordService pass
         foreach (var rule in NumberingDefaults.Rules)
         {
             db.Add(new NumberingRule { DocumentType = rule.DocumentType, Name = rule.Name, Pattern = rule.Pattern, MinDigits = 5 });
+        }
+
+        foreach (var seed in seeds)
+        {
+            await seed.SeedAsync(ct);
         }
 
         await db.SaveChangesAsync(ct);

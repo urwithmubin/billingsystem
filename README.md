@@ -19,7 +19,8 @@ api/
   src/Platform.Api/            host: auth, errors, OpenAPI, migrations, seeding
   src/Platform.SharedKernel/   tenant context, base entities, DbContext, paging, validation
   src/Modules/Core/            tenants, currencies, companies, branches, financial years
-  src/Modules/Auth/            users, sign-in, refresh tokens, login history
+  src/Modules/Auth/            users, roles, permissions, sign-in, tenant provisioning
+  src/Modules/Masters/         customers, vendors, materials, services, UOM, brands, taxes, projects
   tests/Platform.Tests/        API tests against a real PostgreSQL database
 web/                           React app
 deploy/                        docker compose for the full stack
@@ -61,7 +62,8 @@ dotnet tool restore
 dotnet ef migrations add <Name> -p src/Platform.Api -s src/Platform.Api -o Migrations
 ```
 
-Every new tenant-owned table must also call `RowLevelSecurity.Enable(schema, table)` in its migration.
+Every new tenant-owned table needs row-level security in its migration: run
+`python3 tools/add-rls.py src/Platform.Api/Migrations/<timestamp>_<Name>.cs` right after generating it.
 
 ## Conventions
 

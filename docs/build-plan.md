@@ -18,7 +18,7 @@ at the end of milestone 3.
 | --- | --- | --- |
 | 1. Foundation | Repo, Docker, CI; tenants, companies, branches, financial years, currencies; sign-in, refresh, sign-out; app shell | Done |
 | 2. Access and platform services | Users, roles, permissions, company access; audit events with old/new values; numbering engine | Done (attachments move to M2) |
-| 3. Core masters | Customers, vendors; material type/subtype/material; brands; UOM and conversions; service category/subcategory/service; tax additions and deductions; projects and cost centers | Planned |
+| 3. Core masters | Customers, vendors; material type/subtype/material; brands; UOM and conversions; service category/subcategory/service; tax additions and deductions; tax categories; projects and cost centers | Done |
 
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
