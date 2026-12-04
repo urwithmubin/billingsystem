@@ -1,5 +1,6 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Platform.SharedKernel.Auditing;
 using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Modules;
 using Platform.SharedKernel.Tenancy;
@@ -25,6 +26,7 @@ public class PlatformDbContext(
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PlatformDbContext).Assembly);
         foreach (var assembly in modules.Assemblies)
         {
             modelBuilder.ApplyConfigurationsFromAssembly(assembly);
@@ -100,6 +102,11 @@ public class PlatformDbContext(
                 }
             }
 
+            if (entry.Entity is AuditEvent && entry.State is EntityState.Modified or EntityState.Deleted)
+            {
+                throw new InvalidOperationException("Audit records are immutable.");
+            }
+
             if (entry.Entity is AuditableEntity auditable)
             {
                 if (entry.State == EntityState.Added)
@@ -112,6 +119,14 @@ public class PlatformDbContext(
                     auditable.UpdatedAt = now;
                     auditable.UpdatedBy = userId;
                 }
+            }
+        }
+
+        if (tenantId is { } tid)
+        {
+            foreach (var auditEvent in AuditCapture.Collect(ChangeTracker, tid, userId, tenant.IpAddress, now))
+            {
+                Add(auditEvent);
             }
         }
     }

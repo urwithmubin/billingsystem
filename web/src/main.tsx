@@ -9,6 +9,10 @@ import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { CompaniesPage } from './pages/CompaniesPage'
 import { CompanyDetailPage } from './pages/CompanyDetailPage'
+import { UsersPage } from './pages/setup/UsersPage'
+import { RolesPage } from './pages/setup/RolesPage'
+import { NumberingPage } from './pages/setup/NumberingPage'
+import { AuditPage } from './pages/setup/AuditPage'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -30,6 +34,10 @@ createRoot(document.getElementById('root')!).render(
               <Route index element={<DashboardPage />} />
               <Route path="companies" element={<CompaniesPage />} />
               <Route path="companies/:id" element={<CompanyDetailPage />} />
+              <Route path="setup/users" element={<UsersPage />} />
+              <Route path="setup/roles" element={<RolesPage />} />
+              <Route path="setup/numbering" element={<NumberingPage />} />
+              <Route path="setup/audit" element={<AuditPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
