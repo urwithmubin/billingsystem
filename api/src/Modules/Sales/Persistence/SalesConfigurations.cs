@@ -76,6 +76,9 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.HasIndex(x => new { x.TenantId, x.InvoiceNo }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.CustomerId, x.Status });
         b.HasIndex(x => new { x.TenantId, x.InvoiceDate });
+        // Open (posted, unpaid) invoices: outstanding and overdue tiles, ageing, receivables and reminders. Usually a small
+        // share of all invoices, so a partial index stays small.
+        b.HasIndex(x => new { x.TenantId, x.DueDate }).HasFilter("status IN (4, 5)").HasDatabaseName("ix_invoices_open_due_date");
         b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);

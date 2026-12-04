@@ -8,8 +8,10 @@ All tenants share one PostgreSQL database. Isolation is enforced in three layers
    choose a tenant.
 2. **EF Core**: `PlatformDbContext` adds a query filter `tenant_id = current tenant` to every `ITenantOwned`
    entity, stamps `tenant_id` on insert, and throws `TenantIsolationException` on cross-tenant writes.
-3. **PostgreSQL row-level security**: `TenantConnectionInterceptor` sets `app.tenant_id` on every connection
-   open. Each tenant table has a `FORCE`d policy, so even raw SQL from the application role sees only that
+3. **PostgreSQL row-level security**: `TenantConnectionInterceptor` sets `app.tenant_id` when a connection
+   opens, and again before any command if the current tenant has changed since (an API request keeps one
+   connection open for its whole lifetime, and code can switch tenant with `TenantScope`). A value set inside a
+   transaction is not trusted after it, because a rollback undoes it. Each tenant table has a `FORCE`d policy, so even raw SQL from the application role sees only that
    tenant. The application must not connect as a superuser.
 
 Sign-in and token refresh run before a token exists, so they open a `TenantScope` after resolving the tenant
@@ -363,4 +365,23 @@ The import is all or nothing: nothing is saved while any row has an error. It on
 is skipped and listed, never updated, because `AfterApply` replaces child rows (vendor documents, material brands,
 employee cost rates) that a flat file does not carry. Re-uploading the same file is therefore safe. Duplicate codes
 inside one file are errors. The endpoints need the master's manage permission.
+
+## Performance
+
+Each API request holds one pooled connection for its lifetime (`RequestConnection`), so queries don't pay an extra
+round trip each to set the tenant. `Database:ConnectionPerRequest=false` goes back to a connection per query.
+
+`QueryCounter` counts database commands per request. With `Diagnostics:QueryHeaders` on (development and tests),
+responses carry `X-Db-Commands` and `X-Db-Connections`; in every environment a request over
+`Diagnostics:QueryWarningThreshold` commands (default 40) is logged as a warning with its route. `PerformanceTests`
+holds the budgets: a list runs the same commands for one row as for fifty (no N+1), and the dashboard, notifications,
+project finance, ageing, invoice register and approvals inbox stay within fixed counts on one connection.
+
+Reports aggregate in the database rather than in memory: ageing buckets and overdue totals are `GROUP BY` queries,
+the invoice register reads its GST split in one grouped pass over tax lines, and the profitability trend computes
+employee cost for all months in one pass. Open invoices (posted or part-paid) have a partial index on
+`(tenant_id, due_date)`.
+
+`deploy/perf/seed.mjs` loads volume through the API and `deploy/perf/load.mjs` runs the read mix; see
+[operations](operations.md#performance-checks).
 

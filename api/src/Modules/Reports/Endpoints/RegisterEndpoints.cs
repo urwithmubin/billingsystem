@@ -58,17 +58,38 @@ internal static class RegisterEndpoints
             if (customerId is not null) q = q.Where(i => i.CustomerId == customerId);
             if (projectId is not null) q = q.Where(i => i.ProjectId == projectId);
             if (status is not null) q = q.Where(i => i.Status == status);
-            var rows = await q.OrderBy(i => i.InvoiceDate).ThenBy(i => i.InvoiceNo)
-                .Select(i => new InvoiceRegisterRow(
-                    i.InvoiceNo!, i.InvoiceDate, i.DueDate, i.Customer!.Code, i.CustomerName, i.CustomerTaxNo, i.PlaceOfSupply,
-                    i.Project == null ? null : i.Project.Code, i.CustomerOrder == null ? null : i.CustomerOrder.OrderNo, i.TaxableTotal,
-                    i.TaxLines.Where(t => t.Kind == TaxLineKind.Addition && t.Code.StartsWith("CGST")).Sum(t => t.Amount),
-                    i.TaxLines.Where(t => t.Kind == TaxLineKind.Addition && t.Code.StartsWith("SGST")).Sum(t => t.Amount),
-                    i.TaxLines.Where(t => t.Kind == TaxLineKind.Addition && t.Code.StartsWith("IGST")).Sum(t => t.Amount),
-                    i.TaxLines.Where(t => t.Kind == TaxLineKind.Addition && !t.Code.StartsWith("CGST") && !t.Code.StartsWith("SGST") && !t.Code.StartsWith("IGST")).Sum(t => t.Amount),
-                    i.GrossTotal, i.DeductionTotal, i.NetTotal, i.ReceivedAmount, i.CreditedAmount,
-                    i.Status == InvoiceStatus.Cancelled ? 0 : i.NetTotal - i.ReceivedAmount - i.CreditedAmount, i.Status))
-                .Take(20_000).ToListAsync(ct);
+            var invoices = await q.OrderBy(i => i.InvoiceDate).ThenBy(i => i.InvoiceNo).Take(20_000)
+                .Select(i => new
+                {
+                    i.Id, i.InvoiceNo, i.InvoiceDate, i.DueDate, Customer = i.Customer!.Code, i.CustomerName, i.CustomerTaxNo, i.PlaceOfSupply,
+                    Project = i.Project == null ? null : i.Project.Code, Order = i.CustomerOrder == null ? null : i.CustomerOrder.OrderNo,
+                    i.TaxableTotal, i.GrossTotal, i.DeductionTotal, i.NetTotal, i.ReceivedAmount, i.CreditedAmount, i.Status,
+                })
+                .ToListAsync(ct);
+
+            // GST split in one grouped pass over the tax lines. Four correlated subqueries per invoice took about a
+            // second for 20,000 invoices.
+            var taxes = await db.Set<InvoiceTaxLine>().AsNoTracking()
+                .Where(t => t.Kind == TaxLineKind.Addition && q.Select(i => i.Id).Contains(t.InvoiceId))
+                .GroupBy(t => t.InvoiceId)
+                .Select(g => new
+                {
+                    g.Key,
+                    Cgst = g.Sum(t => t.Code.StartsWith("CGST") ? t.Amount : 0),
+                    Sgst = g.Sum(t => t.Code.StartsWith("SGST") ? t.Amount : 0),
+                    Igst = g.Sum(t => t.Code.StartsWith("IGST") ? t.Amount : 0),
+                    All = g.Sum(t => t.Amount),
+                })
+                .ToDictionaryAsync(x => x.Key, ct);
+
+            var rows = invoices.Select(i =>
+            {
+                taxes.TryGetValue(i.Id, out var t);
+                var (cgst, sgst, igst) = (t?.Cgst ?? 0, t?.Sgst ?? 0, t?.Igst ?? 0);
+                return new InvoiceRegisterRow(i.InvoiceNo!, i.InvoiceDate, i.DueDate, i.Customer, i.CustomerName, i.CustomerTaxNo, i.PlaceOfSupply,
+                    i.Project, i.Order, i.TaxableTotal, cgst, sgst, igst, (t?.All ?? 0) - cgst - sgst - igst, i.GrossTotal, i.DeductionTotal, i.NetTotal,
+                    i.ReceivedAmount, i.CreditedAmount, i.Status == InvoiceStatus.Cancelled ? 0 : i.NetTotal - i.ReceivedAmount - i.CreditedAmount, i.Status);
+            }).ToList();
             return Export.File(rows, format, "invoice-register") ?? Results.Ok(rows);
         }).RequirePermission(Permissions.Reports.View, Permissions.Sales.View);
 

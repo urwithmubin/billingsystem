@@ -106,7 +106,8 @@ internal static class ReportEndpoints
 
             var open = invoices.Where(i => Open.Contains(i.Status));
             var outstanding = await open.SumAsync(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount, ct);
-            var overdue = await open.Where(i => i.DueDate < today).Select(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount).ToListAsync(ct);
+            var overdue = await open.Where(i => i.DueDate < today).GroupBy(_ => 1)
+                .Select(g => new { Count = g.Count(), Amount = g.Sum(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount) }).SingleOrDefaultAsync(ct);
             var billed = await invoices.Where(i => (i.Status == InvoiceStatus.Posted || i.Status == InvoiceStatus.PartiallyPaid || i.Status == InvoiceStatus.Paid) && i.InvoiceDate >= monthStart)
                 .SumAsync(i => i.TaxableTotal, ct);
             var received = await receipts.Where(r => r.ReceiptDate >= monthStart).SumAsync(r => r.Amount, ct);
@@ -122,7 +123,7 @@ internal static class ReportEndpoints
             var projects = (await finance.ProjectsAsync(null, today, null, allowed, ct))
                 .Where(p => p.Revenue != 0 || p.TotalCost != 0).OrderByDescending(p => p.Revenue).Take(8).ToList();
             var trend = await finance.TrendAsync(6, today, allowed, ct);
-            return new DashboardDto(outstanding, overdue.Sum(), overdue.Count, billed, received, spent, awaiting.Sum(), awaiting.Count, lowStock, trend, projects);
+            return new DashboardDto(outstanding, overdue?.Amount ?? 0, overdue?.Count ?? 0, billed, received, spent, awaiting.Sum(), awaiting.Count, lowStock, trend, projects);
         }).WithTags("Reports").RequirePermission(Permissions.Reports.View);
 
         api.MapGet("/notifications", NotificationsAsync).WithTags("Reports");
@@ -166,8 +167,8 @@ internal static class ReportEndpoints
         {
             var overdue = db.Set<Invoice>().AsNoTracking().Where(i => Open.Contains(i.Status) && i.DueDate < today);
             if (allowed is not null) overdue = overdue.Where(i => allowed.Contains(i.CompanyId));
-            var rows = await overdue.Select(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount).ToListAsync(ct);
-            if (rows.Count > 0) list.Add(new("overdue-invoices", "warning", $"{rows.Count} overdue {(rows.Count == 1 ? "invoice" : "invoices")}", $"₹{Money(rows.Sum())} past due.", "/sales/invoices?overdue=true"));
+            var due = await overdue.GroupBy(_ => 1).Select(g => new { Count = g.Count(), Amount = g.Sum(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount) }).SingleOrDefaultAsync(ct);
+            if (due is { Count: > 0 }) list.Add(new("overdue-invoices", "warning", $"{due.Count} overdue {(due.Count == 1 ? "invoice" : "invoices")}", $"₹{Money(due.Amount)} past due.", "/sales/invoices?overdue=true"));
         }
 
         if (await access.HasPermissionAsync(Permissions.Sales.View, ct) || await access.HasPermissionAsync(Permissions.Sales.OrdersManage, ct)

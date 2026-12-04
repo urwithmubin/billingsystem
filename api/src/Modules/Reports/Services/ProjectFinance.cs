@@ -86,16 +86,16 @@ public sealed class ProjectFinance(PlatformDbContext db, EmployeeCostCalculator 
         var expenses = await ExpensesAsync(ids, first, to).GroupBy(e => new { e.Date.Year, e.Date.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Value = g.Sum(e => e.Cost) }).ToListAsync(ct);
 
+        var people = await employeeCost.ByMonthAsync(first, to, companies, ct);
+
         var points = new List<MonthPoint>();
         for (var month = first; month <= to; month = month.AddMonths(1))
         {
-            var end = month.AddMonths(1).AddDays(-1);
-            var people = (await employeeCost.CalculateAsync(month, end < to ? end : to, null, companies, ct)).Sum(r => r.Cost);
             points.Add(new MonthPoint($"{month:yyyy-MM}",
                 revenue.Where(x => x.Year == month.Year && x.Month == month.Month).Sum(x => x.Value)
                     - credits.Where(x => x.Year == month.Year && x.Month == month.Month).Sum(x => x.Value),
                 material.Where(x => x.Year == month.Year && x.Month == month.Month).Sum(x => x.Value),
-                people,
+                people.GetValueOrDefault(month),
                 expenses.Where(x => x.Year == month.Year && x.Month == month.Month).Sum(x => x.Value)));
         }
 
