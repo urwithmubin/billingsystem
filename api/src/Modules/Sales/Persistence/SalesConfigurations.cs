@@ -58,7 +58,7 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.Property(x => x.Terms).HasMaxLength(2000);
         b.Property(x => x.CancelReason).HasMaxLength(500);
         foreach (var name in new[] { nameof(Invoice.Subtotal), nameof(Invoice.DiscountTotal), nameof(Invoice.TaxableTotal), nameof(Invoice.AdditionTotal),
-                     nameof(Invoice.GrossTotal), nameof(Invoice.DeductionTotal), nameof(Invoice.NetTotal), nameof(Invoice.ReceivedAmount) })
+                     nameof(Invoice.GrossTotal), nameof(Invoice.DeductionTotal), nameof(Invoice.NetTotal), nameof(Invoice.ReceivedAmount), nameof(Invoice.CreditedAmount) })
         {
             b.Property<decimal>(name).HasPrecision(18, 2);
         }
@@ -152,5 +152,56 @@ internal sealed class ReceiptAllocationConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.Amount).Amount();
         b.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => x.InvoiceId);
+    }
+}
+
+internal sealed class CreditNoteConfiguration : IEntityTypeConfiguration<CreditNote>
+{
+    public void Configure(EntityTypeBuilder<CreditNote> b)
+    {
+        b.ToTable("credit_notes", "sales");
+        b.Property(x => x.CreditNoteNo).HasMaxLength(50);
+        b.Property(x => x.Reason).HasMaxLength(500);
+        b.Property(x => x.CancelReason).HasMaxLength(500);
+        foreach (var name in new[] { nameof(CreditNote.TaxableTotal), nameof(CreditNote.AdditionTotal), nameof(CreditNote.GrossTotal), nameof(CreditNote.DeductionTotal), nameof(CreditNote.NetTotal) })
+        {
+            b.Property<decimal>(name).HasPrecision(18, 2);
+        }
+
+        b.HasIndex(x => new { x.TenantId, x.CreditNoteNo }).IsUnique();
+        b.HasIndex(x => x.InvoiceId);
+        b.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.CreditNoteId).OnDelete(DeleteBehavior.Cascade);
+        b.HasMany(x => x.TaxLines).WithOne().HasForeignKey(x => x.CreditNoteId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class CreditNoteLineConfiguration : IEntityTypeConfiguration<CreditNoteLine>
+{
+    public void Configure(EntityTypeBuilder<CreditNoteLine> b)
+    {
+        b.ToTable("credit_note_lines", "sales");
+        b.Property(x => x.Description).HasMaxLength(500);
+        b.Property(x => x.HsnSac).HasMaxLength(20);
+        b.Property(x => x.Quantity).HasPrecision(18, 6);
+        b.Property(x => x.TaxableAmount).Amount();
+        b.Property(x => x.TaxAmount).Amount();
+        b.Property(x => x.LineTotal).Amount();
+    }
+}
+
+internal sealed class CreditNoteTaxLineConfiguration : IEntityTypeConfiguration<CreditNoteTaxLine>
+{
+    public void Configure(EntityTypeBuilder<CreditNoteTaxLine> b)
+    {
+        b.ToTable("credit_note_tax_lines", "sales");
+        b.Property(x => x.Code).HasMaxLength(30);
+        b.Property(x => x.Name).HasMaxLength(150);
+        b.Property(x => x.Rate).HasPrecision(7, 4);
+        b.Property(x => x.BaseAmount).Amount();
+        b.Property(x => x.Amount).Amount();
     }
 }

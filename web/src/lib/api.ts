@@ -9,6 +9,7 @@ export type User = {
   tenantId: string
   tenantCode: string
   tenantName: string
+  isPlatformAdmin?: boolean
 }
 
 type AuthResponse = {

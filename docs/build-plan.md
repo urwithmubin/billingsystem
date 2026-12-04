@@ -40,6 +40,12 @@ at the end of milestone 3.
 | --- | --- | --- |
 | 8. Project finance and insight | Project budget vs actual and profitability (revenue, material, people, expenses); revenue/cost trend; management dashboard; vendor summary; CSV export; in-app notifications | Done |
 
+## Milestone 5: gaps closed after review
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 9. Gaps | Credit notes against posted invoices; vendor bills paid in instalments; department/project-based approval routing; approval e-mails (outbox, SMTP, retries, e-mail log); super-admin tenant onboarding (create, suspend, activate) | Done |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 

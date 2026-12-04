@@ -36,6 +36,8 @@ public static class NumberingDefaults
     [
         (DocumentTypes.Invoice, "Sales invoice", "INV/{FY}/{BRANCH}/{SEQ}"),
         (DocumentTypes.Receipt, "Receipt", "REC/{FY}/{BRANCH}/{SEQ}"),
+        (DocumentTypes.CreditNote, "Credit note", "CN/{FY}/{BRANCH}/{SEQ}"),
+        (DocumentTypes.VendorPayment, "Vendor payment", "VP/{FY}/{SEQ}"),
         (DocumentTypes.Expense, "Expense", "EXP/{FY}/{SEQ}"),
         (DocumentTypes.CustomerPo, "Customer purchase order", "PO/{FY}/{CUSTOMER}/{SEQ}"),
         (DocumentTypes.WorkOrder, "Work order", "WO/{FY}/{CUSTOMER}/{SEQ}"),
@@ -106,8 +108,7 @@ public sealed class NumberGenerator(PlatformDbContext db, ITenantContext tenant)
         var rules = await db.Set<NumberingRule>().AsNoTracking()
             .Where(r => r.DocumentType == documentType && (r.CompanyId == null || r.CompanyId == context.CompanyId))
             .ToListAsync(ct);
-        var rule = rules.OrderByDescending(r => r.CompanyId.HasValue).FirstOrDefault()
-            ?? throw new InvalidOperationException($"No numbering rule for document type {documentType}.");
+        var rule = rules.OrderByDescending(r => r.CompanyId.HasValue).FirstOrDefault() ?? await AddDefaultRuleAsync(documentType, ct);
 
         var scope = NumberPattern.RenderScope(rule.Pattern, context);
 
@@ -121,6 +122,19 @@ public sealed class NumberGenerator(PlatformDbContext db, ITenantContext tenant)
             """).ToListAsync(ct);
 
         return NumberPattern.Format(scope, value.Single(), rule.MinDigits);
+    }
+
+    /// <summary>Tenants created before a document type existed get its standard rule the first time it is numbered.</summary>
+    private async Task<NumberingRule> AddDefaultRuleAsync(string documentType, CancellationToken ct)
+    {
+        var standard = NumberingDefaults.Rules.FirstOrDefault(r => r.DocumentType == documentType);
+        if (standard.DocumentType is null) throw new InvalidOperationException($"No numbering rule for document type {documentType}.");
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO system.numbering_rules (id, tenant_id, document_type, name, pattern, min_digits, created_at)
+            VALUES ({Guid.CreateVersion7()}, {tenant.TenantId}, {documentType}, {standard.Name}, {standard.Pattern}, 5, now())
+            ON CONFLICT DO NOTHING
+            """, ct);
+        return await db.Set<NumberingRule>().AsNoTracking().SingleAsync(r => r.DocumentType == documentType && r.CompanyId == null, ct);
     }
 }
 

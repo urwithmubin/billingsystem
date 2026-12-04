@@ -106,6 +106,13 @@ advances and reimbursements.
 - `approval_levels` per document kind: level number, name, minimum amount, and an approver role or user (or,
   when neither is set, anyone with the kind's approve permission). A document passes every level whose minimum
   it reaches. With no levels configured there is one level for holders of the approve permission.
+- A rule can be narrowed to a department and/or a project. At each level number the most specific matching rule
+  wins (project, then department, then general), and its minimum amount decides whether the level applies.
+  Claims route by the employee's department (else the project's), invoices by their project's department. If no
+  rule matches a document's department or project at all, it gets one default level rather than skipping approval.
+- Every opened task e-mails its approvers (the named user, else role holders, else permission holders with
+  access to the company; tenant admins only if nobody else qualifies), never the submitter. Approval at the last
+  level, return and rejection e-mail the submitter.
 - Documents implement `IApprovable` (`PendingApprovalLevel`, `SubmittedBy`). `ApprovalEngine` submits, approves,
   returns for correction and closes; it writes `approval_history` and keeps one open `approval_tasks` row per
   waiting document for the `/approvals/inbox`.
@@ -128,6 +135,13 @@ The `Sales` module (`sales` schema) follows PRD sections 17 to 19.
 - Receipts are numbered and posted on save. Allocations row-lock the invoices in id order; reversing an
   allocation or cancelling a receipt marks allocations reversed instead of deleting them.
 - Receivables: open invoices with days overdue, and ageing buckets per customer including unallocated advances.
+- Credit notes (`CN/{FY}/{BRANCH}/{SEQ}`, numbered at post) are raised against a posted invoice, line by line, by
+  quantity (at the invoiced rate) or by amount. GST and TDS are reversed at the rates stored on the invoice, never
+  today's rates. Drafts count towards the per-line limit so two drafts cannot over-credit. Posting needs
+  `sales.invoices.approve`, row-locks the invoice, cannot exceed what is still due, adds to `Invoice.CreditedAmount`
+  (outstanding = net - received - credited) and releases the taxable value back to the PO/WO. Cancelling a posted
+  credit note reverses both; an invoice with posted credit notes cannot be cancelled. Project revenue is net of
+  posted credit notes.
 
 ## People and project cost
 
@@ -170,9 +184,32 @@ The `Reports` module reads across the other modules and owns no tables.
 - `/reports/vendor-summary`: bills, GST, TDS, paid, to pay, pending approval and material received per vendor.
 - `/notifications` is computed on request, not stored: approvals waiting for the user, overdue invoices, vendor
   documents expiring within 30 days, advances unsettled for 30 days, approved payments due, the user's returned
-  expenses, low stock, projects over budget. Each appears only with the permission to act on it. Email delivery
-  is not built yet.
+  expenses, low stock, projects over budget. Each appears only with the permission to act on it.
 - CSV exports quote fields and neutralise leading `= + - @` to prevent formula injection.
+
+## E-mail
+
+E-mail uses a transactional outbox (`core.email_outbox`): rows are added in the same `SaveChanges` as the change
+that caused them, so a rolled-back approval sends nothing. `EmailDispatcher` (a hosted service) claims batches
+with `FOR UPDATE SKIP LOCKED`, sends through `IEmailSender` (SMTP when `Email:Smtp:Host` is set, otherwise a log
+line), and retries with exponential backoff up to `Email:MaxAttempts`. The outbox is not under row-level security
+because the dispatcher works across tenants; `/email-outbox` (needs `audit.view`) filters by the caller's tenant.
+Links in e-mails use `Email:AppUrl`.
+
+## Platform administration
+
+Super-admins are users with `IsPlatformAdmin` in the reserved `PLATFORM` tenant, created at startup from
+`Platform:AdminEmail` / `Platform:AdminPassword` (development: `superadmin@platform.local` / `Super@12345`). The
+token carries `platform_admin`, and `/platform/tenants` also re-checks the flag in the database. Platform admins
+create tenants through the same `TenantProvisioner` (standard roles, numbering, expense categories, first admin),
+and suspend or re-activate them. Suspending blocks sign-in and token refresh and revokes the tenant's refresh tokens;
+no data is touched. The platform tenant cannot be suspended and holds no business data.
+
+## Expense payments
+
+Vendor bills can be paid in instalments: each payment is a `vendor_payments` row (`VP/{FY}/{SEQ}`) and
+`Expense.PaidAmount` accumulates. The bill is `PartiallyPaid` until payments reach its net amount, then `Paid`;
+a bill with payments cannot be cancelled. The vendor summary, dashboard and notifications use the unpaid balance.
 
 ## Attachments
 

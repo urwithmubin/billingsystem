@@ -35,4 +35,6 @@ public static class DocumentTypes
     public const string Advance = "ADV";
     public const string Reimbursement = "RMB";
     public const string VendorBill = "VB";
+    public const string CreditNote = "CN";
+    public const string VendorPayment = "VP";
 }

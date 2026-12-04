@@ -19,6 +19,9 @@ public enum ClaimStatus
     Settled = 6,
     Completed = 7,
     Cancelled = 8,
+
+    /// <summary>A vendor bill with some, but not all, of its net amount paid.</summary>
+    PartiallyPaid = 9,
 }
 
 public enum PayoutMode
@@ -98,7 +101,11 @@ public sealed class Expense : ClaimDocument
 
     /// <summary>Gross minus deductions: what is owed to the payee.</summary>
     public decimal NetTotal { get; set; }
+
+    /// <summary>Sum of vendor payments made so far.</summary>
+    public decimal PaidAmount { get; set; }
     public List<ExpenseLine> Lines { get; set; } = [];
+    public List<VendorPayment> Payments { get; set; } = [];
     public List<ExpenseTaxLine> TaxLines { get; set; } = [];
 }
 
@@ -185,4 +192,15 @@ public sealed class Reimbursement : ClaimDocument
     public Guid? AdvanceId { get; set; }
     public Advance? Advance { get; set; }
     public decimal Amount { get; set; }
+}
+
+/// <summary>One payment against a vendor bill. A bill can be paid in several instalments.</summary>
+public sealed class VendorPayment : TenantEntity
+{
+    public Guid ExpenseId { get; set; }
+    public required string PaymentNo { get; set; }
+    public DateOnly PaidOn { get; set; }
+    public decimal Amount { get; set; }
+    public PayoutMode Mode { get; set; }
+    public string? Reference { get; set; }
 }

@@ -118,6 +118,9 @@ public sealed class Invoice : TenantEntity, IApprovable
     public decimal NetTotal { get; set; }
     public decimal ReceivedAmount { get; set; }
 
+    /// <summary>Net value of posted credit notes against this invoice.</summary>
+    public decimal CreditedAmount { get; set; }
+
     public string? Remarks { get; set; }
     public string? Terms { get; set; }
     public InvoiceStatus Status { get; set; } = InvoiceStatus.Draft;
@@ -130,7 +133,7 @@ public sealed class Invoice : TenantEntity, IApprovable
     public List<InvoiceLine> Lines { get; set; } = [];
     public List<InvoiceTaxLine> TaxLines { get; set; } = [];
 
-    public decimal Outstanding => NetTotal - ReceivedAmount;
+    public decimal Outstanding => NetTotal - ReceivedAmount - CreditedAmount;
 }
 
 public sealed class InvoiceLine : TenantEntity

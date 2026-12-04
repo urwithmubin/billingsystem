@@ -19,7 +19,7 @@ public sealed record MonthPoint(string Month, decimal Revenue, decimal MaterialC
 }
 
 /// <summary>
-/// Project profitability (PRD sections 23 and 24). Revenue is the pre-tax value of posted invoices. Cost is
+/// Project profitability (PRD sections 23 and 24). Revenue is the pre-tax value of posted invoices less posted credit notes. Cost is
 /// material issued to the project (net of returns, at moving-average cost), employee cost from timesheets or
 /// allocations, and approved expenses: vendor bills before GST (input credit is recoverable), employee claims
 /// in full. Cancelled and unapproved documents are left out.
@@ -27,7 +27,7 @@ public sealed record MonthPoint(string Month, decimal Revenue, decimal MaterialC
 public sealed class ProjectFinance(PlatformDbContext db, EmployeeCostCalculator employeeCost)
 {
     private static readonly InvoiceStatus[] Posted = [InvoiceStatus.Posted, InvoiceStatus.PartiallyPaid, InvoiceStatus.Paid];
-    private static readonly ClaimStatus[] Spent = [ClaimStatus.Approved, ClaimStatus.Paid, ClaimStatus.Settled];
+    private static readonly ClaimStatus[] Spent = [ClaimStatus.Approved, ClaimStatus.PartiallyPaid, ClaimStatus.Paid, ClaimStatus.Settled];
 
     public static readonly DateOnly Beginning = new(2000, 1, 1);
 
@@ -42,8 +42,13 @@ public sealed class ProjectFinance(PlatformDbContext db, EmployeeCostCalculator 
         var revenue = await db.Set<Invoice>().AsNoTracking()
             .Where(i => i.ProjectId != null && ids.Contains(i.ProjectId.Value) && Posted.Contains(i.Status) && i.InvoiceDate >= start && i.InvoiceDate <= to)
             .GroupBy(i => i.ProjectId!.Value)
-            .Select(g => new { g.Key, Revenue = g.Sum(i => i.TaxableTotal), Received = g.Sum(i => i.ReceivedAmount), Outstanding = g.Sum(i => i.NetTotal - i.ReceivedAmount) })
+            .Select(g => new { g.Key, Revenue = g.Sum(i => i.TaxableTotal), Received = g.Sum(i => i.ReceivedAmount), Outstanding = g.Sum(i => i.NetTotal - i.ReceivedAmount - i.CreditedAmount) })
             .ToDictionaryAsync(x => x.Key, ct);
+        var credits = await db.Set<CreditNote>().AsNoTracking()
+            .Where(n => n.ProjectId != null && ids.Contains(n.ProjectId.Value) && n.Status == CreditNoteStatus.Posted && n.CreditNoteDate >= start && n.CreditNoteDate <= to)
+            .GroupBy(n => n.ProjectId!.Value)
+            .Select(g => new { g.Key, Value = g.Sum(n => n.TaxableTotal) })
+            .ToDictionaryAsync(x => x.Key, x => x.Value, ct);
         var material = await MaterialAsync(ids, start, to).GroupBy(m => m.ProjectId).Select(g => new { g.Key, Value = g.Sum(m => m.Value) }).ToDictionaryAsync(x => x.Key, x => x.Value, ct);
         var expenses = await ExpensesAsync(ids, start, to).GroupBy(e => e.ProjectId).Select(g => new { g.Key, Value = g.Sum(e => e.Cost) }).ToDictionaryAsync(x => x.Key, x => x.Value, ct);
         var employees = (await employeeCost.CalculateAsync(from ?? await EarliestAsync(ct), to, projectId, companies, ct))
@@ -56,7 +61,7 @@ public sealed class ProjectFinance(PlatformDbContext db, EmployeeCostCalculator 
             var emp = employees.GetValueOrDefault(p.Id);
             var exp = expenses.GetValueOrDefault(p.Id);
             var cost = mat + emp + exp;
-            var rev = r?.Revenue ?? 0;
+            var rev = (r?.Revenue ?? 0) - credits.GetValueOrDefault(p.Id);
             return new ProjectFinanceRow(p.Id, p.Code, p.Name, p.Customer, p.ProjectStatus, p.BudgetAmount, rev, r?.Received ?? 0, r?.Outstanding ?? 0,
                 mat, emp, exp, cost, rev - cost, rev == 0 ? null : Math.Round((rev - cost) * 100 / rev, 1),
                 p.BudgetAmount is > 0 ? Math.Round(cost * 100 / p.BudgetAmount.Value, 1) : null);
@@ -72,6 +77,10 @@ public sealed class ProjectFinance(PlatformDbContext db, EmployeeCostCalculator 
         if (companies is not null) invoices = invoices.Where(i => companies.Contains(i.CompanyId));
         var revenue = await invoices.GroupBy(i => new { i.InvoiceDate.Year, i.InvoiceDate.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Value = g.Sum(i => i.TaxableTotal) }).ToListAsync(ct);
+        var notes = db.Set<CreditNote>().AsNoTracking().Where(n => n.Status == CreditNoteStatus.Posted && n.CreditNoteDate >= first && n.CreditNoteDate <= to);
+        if (companies is not null) notes = notes.Where(n => companies.Contains(n.CompanyId));
+        var credits = await notes.GroupBy(n => new { n.CreditNoteDate.Year, n.CreditNoteDate.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Value = g.Sum(n => n.TaxableTotal) }).ToListAsync(ct);
         var material = await MaterialAsync(ids, first, to).GroupBy(m => new { m.Date.Year, m.Date.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Value = g.Sum(m => m.Value) }).ToListAsync(ct);
         var expenses = await ExpensesAsync(ids, first, to).GroupBy(e => new { e.Date.Year, e.Date.Month })
@@ -83,7 +92,8 @@ public sealed class ProjectFinance(PlatformDbContext db, EmployeeCostCalculator 
             var end = month.AddMonths(1).AddDays(-1);
             var people = (await employeeCost.CalculateAsync(month, end < to ? end : to, null, companies, ct)).Sum(r => r.Cost);
             points.Add(new MonthPoint($"{month:yyyy-MM}",
-                revenue.Where(x => x.Year == month.Year && x.Month == month.Month).Sum(x => x.Value),
+                revenue.Where(x => x.Year == month.Year && x.Month == month.Month).Sum(x => x.Value)
+                    - credits.Where(x => x.Year == month.Year && x.Month == month.Month).Sum(x => x.Value),
                 material.Where(x => x.Year == month.Year && x.Month == month.Month).Sum(x => x.Value),
                 people,
                 expenses.Where(x => x.Year == month.Year && x.Month == month.Month).Sum(x => x.Value)));

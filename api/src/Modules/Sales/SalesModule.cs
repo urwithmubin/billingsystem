@@ -15,8 +15,10 @@ public sealed class SalesModule : IModule
     {
         services.AddScoped<InvoiceService>();
         services.AddScoped<ReceiptService>();
+        services.AddScoped<CreditNoteService>();
         services.AddAttachmentRule("CustomerOrder", [Permissions.Sales.View, Permissions.Sales.OrdersManage], [Permissions.Sales.OrdersManage]);
         services.AddAttachmentRule("Invoice", [Permissions.Sales.View, Permissions.Sales.InvoicesManage], [Permissions.Sales.InvoicesManage]);
+        services.AddAttachmentRule("CreditNote", [Permissions.Sales.View, Permissions.Sales.InvoicesManage], [Permissions.Sales.InvoicesManage]);
         services.AddAttachmentRule("Receipt", [Permissions.Sales.View, Permissions.Sales.ReceiptsManage], [Permissions.Sales.ReceiptsManage]);
     }
 

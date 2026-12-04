@@ -11,7 +11,7 @@ import { DocumentStatus } from '../../components/DocumentStatus'
 import { Attachments } from '../../components/Attachments'
 import { ApprovalHistory } from '../../components/ApprovalHistory'
 import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
-import { invoiceStatuses, type CustomerOrder, type Invoice, type InvoiceLine } from './salesTypes'
+import { creditNoteStatuses, invoiceStatuses, type CustomerOrder, type Invoice, type InvoiceLine } from './salesTypes'
 
 const emptyLine = (): InvoiceLine => ({ itemKind: 2, materialId: null, serviceId: null, brandId: null, description: null, uomId: null, quantity: 1, rate: null, discountPercent: null, taxCategoryId: null })
 
@@ -119,6 +119,9 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
           {invoice && status >= 3 && status !== 7 && <Button type="button" variant="secondary" onClick={() => navigate(`/sales/invoices/${invoice.id}/print`)}>Print / PDF</Button>}
           {invoice && (status === 4 || status === 5) && can('sales.receipts.manage') && (
             <Button type="button" variant="secondary" onClick={() => navigate(`/sales/receipts/new?customerId=${invoice.customerId}&companyId=${invoice.companyId}&invoiceId=${invoice.id}`)}>Record receipt</Button>
+          )}
+          {invoice && (status === 4 || status === 5) && can('sales.invoices.manage') && (
+            <Button type="button" variant="secondary" onClick={() => navigate(`/sales/credit-notes/new?invoiceId=${invoice.id}`)}>Credit note</Button>
           )}
           {invoice && status !== 7 && !(status === 1 && !invoice.invoiceNo) && (can('sales.invoices.manage') || can('sales.invoices.cancel')) && (
             <Button type="button" variant="ghost" onClick={() => { setReason(''); setDialog('cancel') }}>Cancel…</Button>
@@ -287,6 +290,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
               {saved.taxLines.filter((t) => t.kind === 2).map((t) => <Row key={t.code} label={`Less ${t.code} @ ${t.rate}%`} value={-t.amount} />)}
               <Row label="Net receivable" value={saved.netTotal} strong />
               {saved.receivedAmount > 0 && <Row label="Received" value={-saved.receivedAmount} />}
+              {saved.creditedAmount > 0 && <Row label="Credit notes" value={-saved.creditedAmount} />}
               {status >= 4 && status <= 6 && <Row label="Outstanding" value={saved.outstanding} strong />}
               <p className="pt-2 text-xs text-slate-500">{saved.supplyType === 1 ? 'Intra-state supply (CGST + SGST)' : 'Inter-state supply (IGST)'} · due {date(saved.dueDate)}</p>
             </dl>
@@ -301,6 +305,19 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
               <li key={i} className={`flex justify-between py-2 ${a.isReversed ? 'text-slate-400 line-through' : ''}`}>
                 <Link className="text-brand-700 hover:underline" to={`/sales/receipts/${a.receiptId}`}>{a.receiptNo}</Link>
                 <span>{date(a.allocatedOn)} · ₹{money(a.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {invoice && (invoice.creditNotes?.length ?? 0) > 0 && (
+        <Card title="Credit notes">
+          <ul className="divide-y divide-slate-100 text-sm">
+            {invoice.creditNotes!.map((n) => (
+              <li key={n.id} className={`flex items-center justify-between gap-3 py-2 ${n.status === 3 ? 'text-slate-400 line-through' : ''}`}>
+                <Link className="text-brand-700 hover:underline" to={`/sales/credit-notes/${n.id}`}>{n.creditNoteNo ?? 'Draft credit note'}</Link>
+                <span className="flex items-center gap-3">{date(n.creditNoteDate)} · ₹{money(n.netTotal)} <DocumentStatus status={n.status} labels={creditNoteStatuses} /></span>
               </li>
             ))}
           </ul>

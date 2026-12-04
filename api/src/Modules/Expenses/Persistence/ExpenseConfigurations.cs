@@ -47,7 +47,7 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
     {
         b.MapClaim("expenses");
         b.Property(x => x.BillNo).HasMaxLength(100);
-        foreach (var name in new[] { nameof(Expense.TaxableTotal), nameof(Expense.TaxTotal), nameof(Expense.GrossTotal), nameof(Expense.DeductionTotal), nameof(Expense.NetTotal) })
+        foreach (var name in new[] { nameof(Expense.TaxableTotal), nameof(Expense.TaxTotal), nameof(Expense.GrossTotal), nameof(Expense.DeductionTotal), nameof(Expense.NetTotal), nameof(Expense.PaidAmount) })
         {
             b.Property<decimal>(name).HasPrecision(18, 2);
         }
@@ -57,6 +57,7 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         b.HasOne<Advance>().WithMany().HasForeignKey(x => x.AdvanceId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.ExpenseId).OnDelete(DeleteBehavior.Cascade);
         b.HasMany(x => x.TaxLines).WithOne().HasForeignKey(x => x.ExpenseId).OnDelete(DeleteBehavior.Cascade);
+        b.HasMany(x => x.Payments).WithOne().HasForeignKey(x => x.ExpenseId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.TenantId, x.VendorId });
         b.HasIndex(x => x.AdvanceId);
     }
@@ -136,5 +137,18 @@ internal sealed class ReimbursementConfiguration : IEntityTypeConfiguration<Reim
         b.Property(x => x.Amount).Amount();
         b.HasOne(x => x.Expense).WithMany().HasForeignKey(x => x.ExpenseId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Advance).WithMany().HasForeignKey(x => x.AdvanceId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class VendorPaymentConfiguration : IEntityTypeConfiguration<VendorPayment>
+{
+    public void Configure(EntityTypeBuilder<VendorPayment> b)
+    {
+        b.ToTable("vendor_payments", ClaimMapping.Schema);
+        b.Property(x => x.PaymentNo).HasMaxLength(50);
+        b.Property(x => x.Reference).HasMaxLength(100);
+        b.Property(x => x.Amount).Amount();
+        b.HasIndex(x => new { x.TenantId, x.PaymentNo }).IsUnique();
+        b.HasIndex(x => x.ExpenseId);
     }
 }

@@ -219,7 +219,7 @@ public sealed class InvoiceService(
             invoice.InvoiceNo = await numbers.NextAsync(DocumentTypes.Invoice, context, ct);
         }
 
-        await approvals.SubmitAsync(ApprovalKind.Invoice, invoice, Subject(invoice), ct);
+        await approvals.SubmitAsync(ApprovalKind.Invoice, invoice, await SubjectAsync(invoice, ct), ct);
         invoice.Status = invoice.PendingApprovalLevel is null ? InvoiceStatus.Approved : InvoiceStatus.Submitted;
         if (invoice.Status == InvoiceStatus.Approved) invoice.ApprovedAt = clock.GetUtcNow();
         audit.Record(AuditEntity, invoice.Id, AuditActions.Submit);
@@ -228,7 +228,7 @@ public sealed class InvoiceService(
     public async Task ApproveAsync(Invoice invoice, string? remarks, CancellationToken ct)
     {
         Require(invoice.Status == InvoiceStatus.Submitted, "Only submitted invoices can be approved.");
-        if (await approvals.ApproveAsync(ApprovalKind.Invoice, invoice, Subject(invoice), remarks, ct))
+        if (await approvals.ApproveAsync(ApprovalKind.Invoice, invoice, await SubjectAsync(invoice, ct), remarks, ct))
         {
             invoice.Status = InvoiceStatus.Approved;
             invoice.ApprovedAt = clock.GetUtcNow();
@@ -272,6 +272,7 @@ public sealed class InvoiceService(
         {
             if (!await access.HasPermissionAsync(Permissions.Sales.InvoicesCancel, ct)) throw new PermissionDeniedException(Permissions.Sales.InvoicesCancel);
             Require(invoice.ReceivedAmount == 0, "Receipts are allocated to this invoice. Reverse those allocations first.");
+            Require(invoice.CreditedAmount == 0, "Credit notes are posted against this invoice. Cancel them first.");
             if (invoice.CustomerOrderId is { } orderId)
             {
                 await db.Database.ExecuteSqlAsync($"SELECT 1 FROM sales.customer_orders WHERE id = {orderId} FOR UPDATE", ct);
@@ -292,15 +293,20 @@ public sealed class InvoiceService(
 
     /// <summary>Sets Posted / PartiallyPaid / Paid from the amount received.</summary>
     public static void ApplyPaymentStatus(Invoice invoice) =>
-        invoice.Status = invoice.ReceivedAmount <= 0 ? InvoiceStatus.Posted
-            : invoice.ReceivedAmount < invoice.NetTotal ? InvoiceStatus.PartiallyPaid
+        invoice.Status = invoice.ReceivedAmount + invoice.CreditedAmount <= 0 ? InvoiceStatus.Posted
+            : invoice.ReceivedAmount + invoice.CreditedAmount < invoice.NetTotal ? InvoiceStatus.PartiallyPaid
             : InvoiceStatus.Paid;
 
     private static List<Guid> CurrentDeductions(Invoice invoice) =>
         invoice.TaxLines.Where(t => t.Kind == TaxLineKind.Deduction).Select(t => t.TaxId).Distinct().ToList();
 
-    private static ApprovalSubject Subject(Invoice invoice) =>
-        new(invoice.InvoiceNo, $"Invoice to {invoice.CustomerName}", invoice.NetTotal, invoice.CompanyId);
+    /// <summary>Invoices route by their project's department and the project itself.</summary>
+    private async Task<ApprovalSubject> SubjectAsync(Invoice invoice, CancellationToken ct)
+    {
+        var department = invoice.ProjectId is null ? null
+            : await db.Set<Project>().Where(p => p.Id == invoice.ProjectId).Select(p => p.Department).SingleOrDefaultAsync(ct);
+        return new(invoice.InvoiceNo, $"Invoice to {invoice.CustomerName}", invoice.NetTotal, invoice.CompanyId, department, invoice.ProjectId);
+    }
 
     /// <summary>PO/WO billing control (PRD section 17): validity dates and remaining value unless the user may over-bill.</summary>
     private async Task<CustomerOrder?> CheckOrderAsync(Invoice invoice, bool lockOrder, CancellationToken ct)

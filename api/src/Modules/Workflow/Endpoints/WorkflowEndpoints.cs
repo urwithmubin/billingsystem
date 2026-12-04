@@ -10,7 +10,7 @@ using Platform.SharedKernel.Security;
 
 namespace Platform.Modules.Workflow.Endpoints;
 
-public sealed record ApprovalLevelModel(int Level, string Name, decimal MinAmount, Guid? RoleId, Guid? UserId);
+public sealed record ApprovalLevelModel(int Level, string Name, decimal MinAmount, Guid? RoleId, Guid? UserId, string? Department = null, Guid? ProjectId = null);
 
 public sealed record ApprovalTaskDto(Guid Id, ApprovalKind Kind, Guid DocumentId, string? DocumentNo, string Summary, decimal Amount,
     int Level, string LevelName, Guid? SubmittedBy, string? SubmittedByName, DateTimeOffset SubmittedAt);
@@ -23,21 +23,24 @@ internal static class WorkflowEndpoints
     {
         var levels = api.MapGroup("/approval-levels").WithTags("Workflow");
         levels.MapGet("/{kind}", async (ApprovalKind kind, PlatformDbContext db, CancellationToken ct) =>
-            await db.Set<ApprovalLevel>().AsNoTracking().Where(l => l.Kind == kind).OrderBy(l => l.Level)
-                .Select(l => new ApprovalLevelModel(l.Level, l.Name, l.MinAmount, l.RoleId, l.UserId)).ToListAsync(ct))
+            await db.Set<ApprovalLevel>().AsNoTracking().Where(l => l.Kind == kind)
+                .OrderBy(l => l.Level).ThenBy(l => l.Department).ThenBy(l => l.ProjectId)
+                .Select(l => new ApprovalLevelModel(l.Level, l.Name, l.MinAmount, l.RoleId, l.UserId, l.Department, l.ProjectId)).ToListAsync(ct))
             .RequirePermission(Permissions.Setup.WorkflowManage);
 
         levels.MapPut("/{kind}", async (ApprovalKind kind, List<ApprovalLevelModel> models, PlatformDbContext db, CancellationToken ct) =>
         {
             var v = new Validator().Must(Enum.IsDefined(kind), "kind", "Unknown document kind.")
-                .Must(models.Count <= 5, "levels", "At most five levels.")
-                .Must(models.Select(m => m.Level).Distinct().Count() == models.Count, "levels", "Level numbers must be unique.");
+                .Must(models.Count <= 50, "levels", "At most 50 rules.")
+                .Must(models.Select(m => (m.Level, Department: m.Department?.Trim().ToUpperInvariant() ?? "", m.ProjectId)).Distinct().Count() == models.Count,
+                    "levels", "Each level can have only one rule per department and project.");
             for (var i = 0; i < models.Count; i++)
             {
                 v.Required($"levels[{i}].name", models[i].Name, 100)
                     .Must(models[i].Level is >= 1 and <= 5, $"levels[{i}].level", "Use levels 1 to 5.")
                     .Must(models[i].MinAmount >= 0, $"levels[{i}].minAmount", "Cannot be negative.")
-                    .Must(models[i].RoleId is null || models[i].UserId is null, $"levels[{i}].userId", "Pick a role or a user, not both.");
+                    .Must(models[i].RoleId is null || models[i].UserId is null, $"levels[{i}].userId", "Pick a role or a user, not both.")
+                    .MaxLength($"levels[{i}].department", models[i].Department, 100);
             }
 
             if (!v.IsValid) return Results.ValidationProblem(v.Errors);
@@ -45,7 +48,11 @@ internal static class WorkflowEndpoints
             await db.SaveChangesAsync(ct);
             foreach (var m in models.OrderBy(m => m.Level))
             {
-                db.Add(new ApprovalLevel { Kind = kind, Level = m.Level, Name = m.Name.Trim(), MinAmount = m.MinAmount, RoleId = m.RoleId, UserId = m.UserId });
+                db.Add(new ApprovalLevel
+                {
+                    Kind = kind, Level = m.Level, Name = m.Name.Trim(), MinAmount = m.MinAmount, RoleId = m.RoleId, UserId = m.UserId,
+                    Department = string.IsNullOrWhiteSpace(m.Department) ? null : m.Department.Trim(), ProjectId = m.ProjectId,
+                });
             }
 
             await db.SaveChangesAsync(ct);

@@ -8,6 +8,7 @@ export const claimStatuses: Record<number, { label: string; tone: string }> = {
   6: { label: 'Settled', tone: 'bg-green-50 text-green-700 ring-green-200' },
   7: { label: 'Completed', tone: 'bg-green-50 text-green-700 ring-green-200' },
   8: { label: 'Cancelled', tone: 'bg-slate-100 text-slate-500 ring-slate-200' },
+  9: { label: 'Partly paid', tone: 'bg-teal-50 text-teal-700 ring-teal-200' },
 }
 
 export const payoutModes: Record<number, string> = { 1: 'Cash', 2: 'Bank transfer', 3: 'Cheque', 4: 'Card', 5: 'Online / UPI', 6: 'Other' }
@@ -32,6 +33,8 @@ export type Expense = ClaimDoc & {
   taxableTotal: number; taxTotal: number; grossTotal: number; deductionTotal: number; netTotal: number; lines: ExpenseLine[]
   taxLines: { lineNo: number; kind: 1 | 2; taxId: string; code: string; name: string; rate: number; baseAmount: number; amount: number }[]
   reimbursementId: string | null; reimbursementNo: string | null
+  paidAmount: number; balance: number
+  payments: { id: string; paymentNo: string; paidOn: string; amount: number; mode: number; reference: string | null }[] | null
 }
 export type Travel = ClaimDoc & { purpose: string; fromLocation: string; toLocation: string; departOn: string; returnOn: string; estimatedCost: number; advancedAmount: number }
 export type Advance = ClaimDoc & {

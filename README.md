@@ -38,6 +38,7 @@ Prerequisites: .NET 10 SDK, Node 22, and PostgreSQL 16+ (or Docker).
    OpenAPI document at `/openapi/v1.json`.
 3. Web: `cd web && npm install && npm run dev`, then open http://localhost:5173.
 4. Sign in with organization `DEMO`, email `admin@demo.local`, password `Demo@12345`.
+   Platform operators sign in with organization `PLATFORM`, `superadmin@platform.local`, `Super@12345` to onboard tenants. Approval e-mails are written to the API log unless `Email:Smtp:Host` is set.
 
 The demo data is only seeded into an empty database. After pulling changes that add seed data (roles, numbering
 rules, sample masters), drop and recreate the local `billing` database.

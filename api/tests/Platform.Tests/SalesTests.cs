@@ -81,6 +81,57 @@ public sealed class SalesTests(PlatformFactory factory)
     }
 
     [Fact]
+    public async Task Credit_notes_reverse_gst_at_invoice_rates_and_reduce_outstanding()
+    {
+        var x = await ArrangeAsync();
+        var invoice = await CreatePosted(x.Admin, Invoice(x, x.LocalCustomer)); // taxable 1800, CGST/SGST 9% each, TDS 2%, net 2088
+
+        // Draft invoices cannot be credited.
+        var draft = await Read<InvoiceDto>(await x.Admin.PostAsJsonAsync("/api/v1/invoices", Invoice(x, x.LocalCustomer)));
+        await Problem(await x.Admin.PostAsJsonAsync("/api/v1/credit-notes",
+            new CreditNoteRequest(draft.Id, Day, "Returned", [new CreditNoteLineRequest(1, 1, null)], null)), HttpStatusCode.BadRequest);
+
+        var note = await Read<CreditNoteDto>(await x.Admin.PostAsJsonAsync("/api/v1/credit-notes",
+            new CreditNoteRequest(invoice.Id, Day.AddDays(2), "One unit returned damaged", [new CreditNoteLineRequest(1, 1, null)], null)));
+        Assert.Equal(CreditNoteStatus.Draft, note.Status);
+        Assert.Null(note.CreditNoteNo);
+        Assert.Equal(900m, note.TaxableTotal);
+        Assert.Equal(["CGST9", "SGST9"], note.TaxLines.Where(t => t.Kind == TaxLineKind.Addition).Select(t => t.Code).Order());
+        Assert.Equal(162m, note.AdditionTotal);
+        Assert.Equal(18m, note.DeductionTotal);
+        Assert.Equal(1044m, note.NetTotal);
+
+        // A second draft cannot credit more than is left on the line.
+        Assert.Contains("amount", await Problem(await x.Admin.PostAsJsonAsync("/api/v1/credit-notes",
+            new CreditNoteRequest(invoice.Id, Day.AddDays(2), "Price fix", [new CreditNoteLineRequest(1, null, 901)], null)), HttpStatusCode.BadRequest));
+
+        var posted = await Read<CreditNoteDto>(await x.Admin.PostAsJsonAsync($"/api/v1/credit-notes/{note.Id}/post", new ActionRequest(null, null)));
+        Assert.Equal(CreditNoteStatus.Posted, posted.Status);
+        Assert.StartsWith("CN/2026-27/", posted.CreditNoteNo);
+
+        var after = await x.Admin.GetFromJsonAsync<InvoiceDto>($"/api/v1/invoices/{invoice.Id}");
+        Assert.Equal(1044m, after!.CreditedAmount);
+        Assert.Equal(1044m, after.Outstanding);
+        Assert.Equal(InvoiceStatus.PartiallyPaid, after.Status);
+        Assert.Equal(posted.CreditNoteNo, Assert.Single(after.CreditNotes!).CreditNoteNo);
+
+        // The invoice cannot be cancelled while a posted credit note stands against it.
+        await Problem(await x.Admin.PostAsJsonAsync($"/api/v1/invoices/{invoice.Id}/cancel", new ActionRequest("Wrong customer", null)), HttpStatusCode.UnprocessableEntity);
+
+        var cancelled = await Read<CreditNoteDto>(await x.Admin.PostAsJsonAsync($"/api/v1/credit-notes/{note.Id}/cancel", new ActionRequest("Raised in error", null)));
+        Assert.Equal(CreditNoteStatus.Cancelled, cancelled.Status);
+        var restored = await x.Admin.GetFromJsonAsync<InvoiceDto>($"/api/v1/invoices/{invoice.Id}");
+        Assert.Equal(2088m, restored!.Outstanding);
+        Assert.Equal(InvoiceStatus.Posted, restored.Status);
+
+        // A clerk without approve rights can draft but not post.
+        var clerk = await factory.CreateUserClientAsync(x.Admin, [Permissions.Sales.View, Permissions.Sales.InvoicesManage]);
+        var clerkNote = await Read<CreditNoteDto>(await clerk.PostAsJsonAsync("/api/v1/credit-notes",
+            new CreditNoteRequest(invoice.Id, Day.AddDays(3), "Rate correction", [new CreditNoteLineRequest(1, null, 100)], null)));
+        Assert.Equal(HttpStatusCode.Forbidden, (await clerk.PostAsJsonAsync($"/api/v1/credit-notes/{clerkNote.Id}/post", new ActionRequest(null, null))).StatusCode);
+    }
+
+    [Fact]
     public async Task Invoices_are_validated()
     {
         var x = await ArrangeAsync(requiresPo: true);

@@ -17,6 +17,8 @@ public enum ApprovalKind
 /// One approval step for a kind of document. A level applies when the document amount is at least
 /// <see cref="MinAmount"/>, so small invoices can need one approval and large ones two. Approvers are the given
 /// user, holders of the given role, or (when neither is set) anyone with the kind's approve permission.
+/// A rule may be narrowed to a department and/or a project (PRD: amount/project/department-based routing);
+/// at each level the most specific matching rule wins, so a general rule acts as the fallback.
 /// </summary>
 public sealed class ApprovalLevel : TenantEntity
 {
@@ -26,6 +28,12 @@ public sealed class ApprovalLevel : TenantEntity
     public decimal MinAmount { get; set; }
     public Guid? RoleId { get; set; }
     public Guid? UserId { get; set; }
+
+    /// <summary>Only documents of this department (case-insensitive), or any department when null.</summary>
+    public string? Department { get; set; }
+
+    /// <summary>Only documents of this project, or any project when null.</summary>
+    public Guid? ProjectId { get; set; }
 }
 
 public enum ApprovalStepAction

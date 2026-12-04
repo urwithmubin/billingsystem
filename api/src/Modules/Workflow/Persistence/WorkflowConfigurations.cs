@@ -11,7 +11,8 @@ internal sealed class ApprovalLevelConfiguration : IEntityTypeConfiguration<Appr
         b.ToTable("approval_levels", "workflow");
         b.Property(x => x.Name).HasMaxLength(100);
         b.Property(x => x.MinAmount).HasPrecision(18, 2);
-        b.HasIndex(x => new { x.TenantId, x.Kind, x.Level }).IsUnique();
+        b.Property(x => x.Department).HasMaxLength(100);
+        b.HasIndex(x => new { x.TenantId, x.Kind, x.Level });
     }
 }
 
