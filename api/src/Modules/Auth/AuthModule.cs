@@ -1,0 +1,24 @@
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Platform.Modules.Auth.Endpoints;
+using Platform.Modules.Auth.Services;
+using Platform.SharedKernel.Modules;
+
+namespace Platform.Modules.Auth;
+
+public sealed class AuthModule : IModule
+{
+    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.Section))
+            .Validate(o => o.SigningKey.Length >= 32, "Jwt:SigningKey must be at least 32 characters.")
+            .ValidateOnStart();
+        services.Configure<LockoutOptions>(configuration.GetSection(LockoutOptions.Section));
+        services.AddSingleton<TokenService>();
+        services.AddSingleton<PasswordService>();
+    }
+
+    public void MapEndpoints(IEndpointRouteBuilder api) => AuthEndpoints.Map(api);
+}

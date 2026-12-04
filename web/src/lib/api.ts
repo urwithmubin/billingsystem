@@ -1,0 +1,107 @@
+// Thin fetch wrapper. The access token lives in memory; the refresh token is kept in localStorage for now.
+// TODO(sprint 2): move the refresh token to an httpOnly, SameSite=Strict cookie.
+
+export type User = {
+  id: string
+  email: string
+  displayName: string
+  isTenantAdmin: boolean
+  tenantId: string
+  tenantCode: string
+  tenantName: string
+}
+
+type AuthResponse = {
+  accessToken: string
+  accessTokenExpiresAt: string
+  refreshToken: string
+  refreshTokenExpiresAt: string
+  user: User
+}
+
+export type Problem = {
+  title?: string
+  status?: number
+  errors?: Record<string, string[]>
+}
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly problem: Problem
+
+  constructor(status: number, problem: Problem) {
+    super(problem.title ?? `Request failed (${status})`)
+    this.status = status
+    this.problem = problem
+  }
+}
+
+const REFRESH_KEY = 'billing.refreshToken'
+let accessToken: string | null = null
+let refreshing: Promise<User | null> | null = null
+let onSignedOut: () => void = () => {}
+
+export function setSignedOutHandler(handler: () => void) {
+  onSignedOut = handler
+}
+
+function store(auth: AuthResponse) {
+  accessToken = auth.accessToken
+  localStorage.setItem(REFRESH_KEY, auth.refreshToken)
+  return auth.user
+}
+
+async function send(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers)
+  if (init.body) headers.set('Content-Type', 'application/json')
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  return fetch(`/api/v1${path}`, { ...init, headers })
+}
+
+async function parse<T>(response: Response): Promise<T> {
+  if (response.status === 204) return undefined as T
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(response.status, body as Problem)
+  return body as T
+}
+
+export async function login(tenantCode: string, email: string, password: string) {
+  return store(await parse<AuthResponse>(await send('/auth/login', { method: 'POST', body: JSON.stringify({ tenantCode, email, password }) })))
+}
+
+/** Restores a session from the stored refresh token. Concurrent callers share one refresh call. */
+export function restoreSession(): Promise<User | null> {
+  refreshing ??= (async () => {
+    const refreshToken = localStorage.getItem(REFRESH_KEY)
+    if (!refreshToken) return null
+    const response = await send('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) })
+    if (!response.ok) {
+      localStorage.removeItem(REFRESH_KEY)
+      accessToken = null
+      return null
+    }
+    return store(await response.json())
+  })().finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
+
+export async function logout() {
+  const refreshToken = localStorage.getItem(REFRESH_KEY)
+  localStorage.removeItem(REFRESH_KEY)
+  accessToken = null
+  if (refreshToken) await send('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) }).catch(() => {})
+}
+
+/** Calls the API, refreshing the access token once on 401. */
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response = await send(path, init)
+  if (response.status === 401 && (await restoreSession())) {
+    response = await send(path, init)
+  }
+  if (response.status === 401) onSignedOut()
+  return parse<T>(response)
+}
+
+export const json = (body: unknown, method = 'POST'): RequestInit => ({ method, body: JSON.stringify(body) })

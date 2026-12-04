@@ -1,0 +1,72 @@
+import { useState } from 'react'
+import { NavLink, Outlet } from 'react-router-dom'
+import { useAuth } from '../lib/auth'
+import { Button } from './ui'
+
+// Modules from PRD section 5. Items without a route are shown as upcoming so the navigation shape is settled early.
+const navigation: { section: string; items: { label: string; to?: string }[] }[] = [
+  { section: 'Overview', items: [{ label: 'Dashboard', to: '/' }] },
+  { section: 'Setup', items: [{ label: 'Companies & branches', to: '/companies' }, { label: 'Users & roles' }, { label: 'Numbering' }] },
+  { section: 'Masters', items: [{ label: 'Customers' }, { label: 'Vendors' }, { label: 'Materials' }, { label: 'Services' }, { label: 'Taxes' }, { label: 'Projects' }] },
+  { section: 'Transactions', items: [{ label: 'Store' }, { label: 'Invoices' }, { label: 'Receipts' }, { label: 'Expenses' }] },
+]
+
+export function AppShell() {
+  const { user, logout } = useAuth()
+  const [open, setOpen] = useState(false)
+
+  return (
+    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
+      <aside
+        className={`fixed inset-y-0 left-0 z-30 w-60 transform bg-brand-900 text-slate-200 transition lg:static lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <div className="flex h-14 items-center px-5 text-base font-semibold text-white">Billing Platform</div>
+        <nav className="space-y-5 px-3 pb-6" aria-label="Main">
+          {navigation.map((group) => (
+            <div key={group.section}>
+              <p className="px-2 pb-1.5 text-xs font-medium tracking-wide text-slate-400 uppercase">{group.section}</p>
+              <ul className="space-y-0.5">
+                {group.items.map((item) => (
+                  <li key={item.label}>
+                    {item.to ? (
+                      <NavLink
+                        to={item.to}
+                        end={item.to === '/'}
+                        onClick={() => setOpen(false)}
+                        className={({ isActive }) =>
+                          `block rounded-md px-2 py-1.5 text-sm ${isActive ? 'bg-brand-700 text-white' : 'hover:bg-brand-800 hover:text-white'}`
+                        }
+                      >
+                        {item.label}
+                      </NavLink>
+                    ) : (
+                      <span className="flex items-center justify-between rounded-md px-2 py-1.5 text-sm text-slate-500" title="Coming in a later sprint">
+                        {item.label}
+                        <span className="text-[10px] tracking-wide uppercase">soon</span>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </aside>
+      {open && <div className="fixed inset-0 z-20 bg-slate-900/40 lg:hidden" onClick={() => setOpen(false)} />}
+
+      <div className="flex min-w-0 flex-col">
+        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
+          <Button variant="ghost" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">☰</Button>
+          <span className="truncate text-sm text-slate-500">{user?.tenantName}</span>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-sm text-slate-700 sm:inline">{user?.displayName}</span>
+            <Button variant="secondary" onClick={logout}>Sign out</Button>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

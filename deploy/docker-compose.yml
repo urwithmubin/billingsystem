@@ -1,0 +1,47 @@
+# Local full stack: docker compose --env-file ../.env up --build   (run from deploy/)
+# Web on http://localhost:8080, API on http://localhost:5080, PostgreSQL on localhost:5432.
+name: billing
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      # The superuser is only used by the init script. The app connects as "billing", a normal role,
+      # because superusers bypass row-level security.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-billing}
+      APP_DB_PASSWORD: ${POSTGRES_PASSWORD:-billing}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ../api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Platform: Host=postgres;Database=billing;Username=billing;Password=${POSTGRES_PASSWORD:-billing}
+      Database__MigrateOnStartup: "true"
+      Database__SeedDemoData: "true"
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?set SEED_ADMIN_PASSWORD in .env}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
+    ports:
+      - "5080:8080"
+
+  web:
+    build: ../web
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:

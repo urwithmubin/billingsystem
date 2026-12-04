@@ -1,0 +1,104 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Platform.Api.Infrastructure;
+using Platform.Modules.Auth;
+using Platform.Modules.Auth.Services;
+using Platform.Modules.Core;
+using Platform.SharedKernel.Modules;
+using Platform.SharedKernel.Persistence;
+using Platform.SharedKernel.Tenancy;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(context.Configuration).Enrich.FromLogContext().WriteTo.Console());
+
+// Modules register in dependency order. Later milestones add Masters, Store, Sales, Expense, Workflow.
+IModule[] modules = [new CoreModule(), new AuthModule()];
+var catalog = new ModuleCatalog(modules);
+builder.Services.AddSingleton(catalog);
+foreach (var module in modules)
+{
+    module.AddServices(builder.Services, builder.Configuration);
+}
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
+builder.Services.AddScoped<TenantConnectionInterceptor>();
+
+var connectionString = builder.Configuration.GetConnectionString("Platform")
+    ?? throw new InvalidOperationException("ConnectionStrings:Platform is not configured.");
+builder.Services.AddDbContext<PlatformDbContext>((sp, options) => options
+    .UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(typeof(Program).Assembly.GetName().Name).MigrationsHistoryTable("__ef_migrations", "system"))
+    .UseSnakeCaseNamingConvention()
+    .AddInterceptors(sp.GetRequiredService<TenantConnectionInterceptor>()));
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+    {
+        bearer.MapInboundClaims = false;
+        bearer.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = jwt.Value.Issuer,
+            ValidAudience = jwt.Value.Audience,
+            IssuerSigningKey = TokenService.CreateKey(jwt.Value.SigningKey),
+            ValidateIssuerSigningKey = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            NameClaimType = "name",
+        };
+    });
+
+// Secure by default: every endpoint needs a signed-in user with a tenant unless it opts out with AllowAnonymous.
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireClaim(PlatformClaims.TenantId).Build());
+
+var authPermitsPerMinute = builder.Configuration.GetValue("RateLimiting:AuthPermitsPerMinute", 10);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = authPermitsPerMinute, Window = TimeSpan.FromMinutes(1) }));
+});
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DatabaseExceptionHandler>();
+builder.Services.AddOpenApi();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [])
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
+builder.Services.AddScoped<DevelopmentSeeder>();
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseSerilogRequestLogging();
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
+app.MapOpenApi().AllowAnonymous();
+app.MapGet("/health", async (PlatformDbContext db, CancellationToken ct) =>
+        await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503))
+    .AllowAnonymous()
+    .ExcludeFromDescription();
+
+var api = app.MapGroup("/api/v1");
+foreach (var module in modules)
+{
+    module.MapEndpoints(api);
+}
+
+await app.Services.InitializeDatabaseAsync(app.Configuration);
+await app.RunAsync();
+
+public partial class Program;
