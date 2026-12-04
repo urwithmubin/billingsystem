@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Platform.Modules.Masters.Endpoints;
+using Platform.Modules.Store.Domain;
+using Platform.Modules.Store.Endpoints;
 using Platform.SharedKernel.Http;
 using static Platform.Tests.TestHelpers;
 
@@ -146,5 +148,53 @@ public sealed class ImportTests(PlatformFactory factory)
         var viewer = await factory.CreateUserClientAsync(admin, ["masters.view"]);
         var response = await viewer.PostAsync("/api/v1/customers/import", Csv("Code,Legal name\nX,Y\n"));
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Opening_stock_import_creates_one_draft_per_store_and_reports_bad_rows()
+    {
+        var client = await factory.CreateSignedInClientAsync();
+        var s = Unique();
+        var company = await CreateCompanyAsync(client, $"OS{s}");
+        var main = await Read<StoreDto>(await client.PostAsJsonAsync("/api/v1/stores",
+            new StoreRequest($"OM{s}", "Main", company.Id, null, null, false, [new LocationModel(null, "R1", "Rack 1")], null, null)));
+        var site = await Read<StoreDto>(await client.PostAsJsonAsync("/api/v1/stores", new StoreRequest($"OT{s}", "Site", company.Id, null, null, false, null, null, null)));
+        var (material, _, _) = await CreateMaterialAsync(client, s);
+
+        var bad = $"""
+            Store code,Material code,Quantity,Unit cost,UOM,Location code,As of date
+            {main.Code},{material.Code},100,150,,R1,2026-04-01
+            {main.Code},{material.Code},-5,150,,,2026-04-01
+            {site.Code},NOPE{s},10,,,R9,2026-04-01
+            """;
+        var checkedBad = await Read<ImportResult>(await client.PostAsync("/api/v1/stock-documents/opening-import?dryRun=false", Csv(bad)));
+        Assert.False(checkedBad.Applied);
+        Assert.Contains(checkedBad.Errors, e => e is { Line: 3, Field: "Quantity" });
+        Assert.Contains(checkedBad.Errors, e => e is { Line: 4, Field: "Material code" });
+        Assert.Contains(checkedBad.Errors, e => e is { Line: 4, Field: "Unit cost" });
+        Assert.Contains(checkedBad.Errors, e => e is { Line: 4, Field: "Location code" });
+
+        var good = $"""
+            Store code,Material code,Quantity,Unit cost,UOM,Location code,Batch no,As of date
+            {main.Code},{material.Code},100,150,,R1,B1,31/03/2026
+            {main.Code},{material.Code},2,1400,BOX,,,31/03/2026
+            {site.Code},{material.Code},40,150,,,,31/03/2026
+            """;
+        var preview = await Read<ImportResult>(await client.PostAsync("/api/v1/stock-documents/opening-import", Csv(good)));
+        Assert.Empty(preview.Errors);
+        Assert.False(preview.Applied);
+        Assert.Contains("2 draft", preview.Note);
+
+        var applied = await Read<ImportResult>(await client.PostAsync("/api/v1/stock-documents/opening-import?dryRun=false", Csv(good)));
+        Assert.True(applied.Applied);
+        var drafts = await client.GetFromJsonAsync<PagedResult<StockDocumentSummaryDto>>($"/api/v1/stock-documents?type=Opening&warehouseId={main.Id}");
+        var draft = Assert.Single(drafts!.Items);
+        Assert.Equal(StockDocumentStatus.Draft, draft.Status);
+        var detail = await client.GetFromJsonAsync<StockDocumentDto>($"/api/v1/stock-documents/{draft.Id}");
+        Assert.Equal(new DateOnly(2026, 3, 31), detail!.DocumentDate);
+        Assert.Equal([100m, 20m], detail.Lines.Select(l => l.BaseQuantity).ToList());
+        Assert.Empty(detail.Movements);
+
+        Assert.True((await client.PostAsJsonAsync($"/api/v1/stock-documents/{draft.Id}/post", new DocumentActionRequest(null, null))).IsSuccessStatusCode);
     }
 }

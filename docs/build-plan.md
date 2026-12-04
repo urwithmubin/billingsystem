@@ -83,6 +83,7 @@ at the end of milestone 3.
 | 15. Self-service onboarding | Trial sign-up with e-mail confirmation; plan comparison and upgrade requests; platform approval with e-mail to the customer | Done |
 | 16. Bulk import | Excel/CSV templates and upload for customers, vendors, materials, services, projects and employees; check-first preview with row-level errors; create-only, existing codes skipped | Done |
 | 17. Performance | Per-request query counter and N+1 warnings; query-budget tests; one connection per request; reports aggregated in SQL; partial index for open invoices; volume seed and load-test scripts | Done |
+| 18. Opening stock import | Excel/CSV upload of opening balances per store, location and batch, checked first, creating draft Opening documents for review and posting | Done |
 
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.

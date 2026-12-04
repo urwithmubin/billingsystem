@@ -6,23 +6,32 @@ import { Alert, Button, Modal } from './ui'
 
 type ImportColumn = { name: string; required: boolean; hint?: string | null; example?: string | null }
 type ImportError = { line: number; field: string; message: string }
-type ImportResult = { rows: number; created: number; skipped: number; skippedCodes: string[]; errors: ImportError[]; applied: boolean }
+type ImportResult = { rows: number; created: number; skipped: number; skippedCodes: string[]; errors: ImportError[]; applied: boolean; note?: string | null }
 
 /**
  * Bulk import from a spreadsheet: download the template, upload a file to check it (nothing is saved), then import.
  * Rows whose code already exists are skipped, so the same file can be uploaded again safely.
  */
-export function ImportDialog({ path, title, onClose }: { path: string; title: string; onClose: () => void }) {
+export function ImportDialog({ path, title, endpoint, help, onClose }: {
+  path: string
+  title: string
+  /** Import URL when it is not {path}/import, e.g. /stock-documents/opening-import. */
+  endpoint?: string
+  /** Replaces the default step 2 ("one row per record…"). */
+  help?: string
+  onClose: () => void
+}) {
   const queryClient = useQueryClient()
   const [file, setFile] = useState<File | null>(null)
-  const name = path.replace(/^\//, '')
-  const columns = useQuery({ queryKey: [path, 'import-columns'], queryFn: () => api<ImportColumn[]>(`${path}/import/columns`), staleTime: Infinity })
+  const base = endpoint ?? `${path}/import`
+  const name = (endpoint ?? path).replace(/^\//, '').replaceAll('/', '-')
+  const columns = useQuery({ queryKey: [base, 'import-columns'], queryFn: () => api<ImportColumn[]>(`${base}/columns`), staleTime: Infinity })
 
   const run = useMutation<ImportResult, ApiError, boolean>({
     mutationFn: (apply) => {
       const form = new FormData()
       form.append('file', file!)
-      return api<ImportResult>(`${path}/import?dryRun=${!apply}`, { method: 'POST', body: form })
+      return api<ImportResult>(`${base}?dryRun=${!apply}`, { method: 'POST', body: form })
     },
     onSuccess: (result) => {
       if (result.applied) {
@@ -46,11 +55,11 @@ export function ImportDialog({ path, title, onClose }: { path: string; title: st
         <ol className="list-decimal space-y-1 pl-5 text-slate-600">
           <li>
             Download the template:{' '}
-            <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => void download(`${path}/import/template`, `${name}-import.xlsx`)}>Excel</button>
+            <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => void download(`${base}/template`, `${name}-import.xlsx`)}>Excel</button>
             {' · '}
-            <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => void download(`${path}/import/template?format=csv`, `${name}-import.csv`)}>CSV</button>
+            <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => void download(`${base}/template?format=csv`, `${name}-import.csv`)}>CSV</button>
           </li>
-          <li>Fill one row per record. Refer to other masters by their code. Codes that already exist are skipped, never changed.</li>
+          <li>{help ?? 'Fill one row per record. Refer to other masters by their code. Codes that already exist are skipped, never changed.'}</li>
           <li>Upload the file. It is checked first and nothing is saved until you press Import.</li>
         </ol>
 
@@ -81,7 +90,7 @@ export function ImportDialog({ path, title, onClose }: { path: string; title: st
           <div className="space-y-3">
             {result.applied ? (
               <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800">
-                Imported {result.created} {result.created === 1 ? 'record' : 'records'}.{result.skipped > 0 && ` Skipped ${result.skipped} that already existed.`}
+                {result.note ?? <>Imported {result.created} {result.created === 1 ? 'record' : 'records'}.</>}{result.skipped > 0 && ` Skipped ${result.skipped} that already existed.`}
               </div>
             ) : result.errors.length > 0 ? (
               <Alert>
@@ -89,7 +98,7 @@ export function ImportDialog({ path, title, onClose }: { path: string; title: st
               </Alert>
             ) : (
               <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-slate-700">
-                {result.created > 0 ? `${result.created} ready to import.` : 'Nothing new to import.'}
+                {result.created > 0 ? `${result.created} ${result.created === 1 ? 'row' : 'rows'} ready to import.` : 'Nothing new to import.'}{result.note && ` ${result.note}`}
                 {result.skipped > 0 && ` ${result.skipped} already exist and will be skipped (${result.skippedCodes.slice(0, 5).join(', ')}${result.skipped > 5 ? '…' : ''}).`}
               </div>
             )}

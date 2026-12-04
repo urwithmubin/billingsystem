@@ -130,18 +130,7 @@ public static class CrudEndpoints
     {
         var name = path.Trim('/');
 
-        group.MapGet("/import/template", (string? format) =>
-        {
-            var headers = import.Columns.Select(c => c.Name).ToList();
-            var example = import.Columns.Select(c => c.Example).ToList();
-            if (format == "csv")
-            {
-                var csv = string.Join(',', headers) + "\r\n" + string.Join(',', example.Select(e => CsvCell(e ?? ""))) + "\r\n";
-                return Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv; charset=utf-8", $"{name}-import.csv");
-            }
-
-            return Results.File(Xlsx.Table(headers, [example], name), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{name}-import.xlsx");
-        }).RequirePermission(spec.ManagePermission);
+        group.MapGet("/import/template", (string? format) => ImportTemplate.File(import.Columns, name, format)).RequirePermission(spec.ManagePermission);
 
         group.MapGet("/import/columns", () => import.Columns).RequirePermission(spec.ManagePermission);
 
@@ -149,20 +138,8 @@ public static class CrudEndpoints
         // already exist are skipped, never overwritten, so re-running an import is safe.
         group.MapPost("/import", async (bool? dryRun, HttpRequest http, PlatformDbContext db, CancellationToken ct) =>
         {
-            if (!http.HasFormContentType) return Results.Problem(title: "Upload the file as multipart/form-data.", statusCode: 400);
-            var form = await http.ReadFormAsync(ct);
-            var file = form.Files.GetFile("file");
-            if (file is null || file.Length == 0) return Results.Problem(title: "Choose a .xlsx or .csv file.", statusCode: 400);
-            if (file.Length > 5 * 1024 * 1024) return Results.Problem(title: "The file is larger than 5 MB. Split it.", statusCode: 400);
-
-            List<Dictionary<string, string>> rows;
-            await using (var stream = file.OpenReadStream())
-            {
-                var buffer = new MemoryStream();
-                await stream.CopyToAsync(buffer, ct);
-                buffer.Position = 0;
-                rows = SpreadsheetReader.Read(buffer, file.FileName);
-            }
+            var (rows, problem) = await SpreadsheetReader.ReadUploadAsync(http, ct);
+            if (problem is not null) return problem;
 
             var errors = new List<ImportError>();
             var missing = import.Columns.Where(c => c.Required && rows.Count > 0 && !rows[0].ContainsKey(c.Name)).Select(c => c.Name).ToList();
@@ -238,7 +215,6 @@ public static class CrudEndpoints
             ?? field;
     }
 
-    private static string CsvCell(string value) => value.IndexOfAny([',', '"', '\n']) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
 
     private static async Task<Validator> ValidateAsync<TEntity, TDto, TRequest>(
         CrudSpec<TEntity, TDto, TRequest> spec, TRequest request, Guid? id, PlatformDbContext db, CancellationToken ct)

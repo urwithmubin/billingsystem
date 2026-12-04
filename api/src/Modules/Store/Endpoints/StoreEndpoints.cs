@@ -94,6 +94,7 @@ internal static class StoreEndpoints
     private static void MapDocuments(IEndpointRouteBuilder api)
     {
         var group = api.MapGroup("/stock-documents").WithTags("Store");
+        OpeningStockImport.Map(group);
 
         group.MapGet("/", async (
             [AsParameters] PageQuery page, StockDocumentType? type, StockDocumentStatus? status, Guid? warehouseId, Guid? projectId,
