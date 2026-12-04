@@ -25,6 +25,15 @@ import { OrdersPage } from './pages/sales/OrdersPage'
 import { ReceiptsPage } from './pages/sales/ReceiptsPage'
 import { ReceiptPage } from './pages/sales/ReceiptPage'
 import { ReceivablesPage } from './pages/sales/ReceivablesPage'
+import { ClaimsPage } from './pages/claims/ClaimsPage'
+import { claimKinds } from './pages/claims/claimTypes'
+import { ExpensePage } from './pages/claims/ExpensePage'
+import { TravelPage } from './pages/claims/TravelPage'
+import { AdvancePage } from './pages/claims/AdvancePage'
+import { ReimbursementPage } from './pages/claims/ReimbursementPage'
+import { AllocationsPage } from './pages/people/AllocationsPage'
+import { TimesheetsPage } from './pages/people/TimesheetsPage'
+import { EmployeeCostPage } from './pages/people/EmployeeCostPage'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { ApprovalLevelsPage } from './pages/setup/ApprovalLevelsPage'
 
@@ -69,6 +78,20 @@ createRoot(document.getElementById('root')!).render(
               <Route path="sales/receivables" element={<ReceivablesPage />} />
               <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="setup/approvals" element={<ApprovalLevelsPage />} />
+              <Route path="expenses" element={<ClaimsPage kind={claimKinds.expenses} />} />
+              <Route path="expenses/new" element={<ExpensePage />} />
+              <Route path="expenses/:id" element={<ExpensePage />} />
+              <Route path="travel" element={<ClaimsPage kind={claimKinds.travel} />} />
+              <Route path="travel/new" element={<TravelPage />} />
+              <Route path="travel/:id" element={<TravelPage />} />
+              <Route path="advances" element={<ClaimsPage kind={claimKinds.advances} />} />
+              <Route path="advances/new" element={<AdvancePage />} />
+              <Route path="advances/:id" element={<AdvancePage />} />
+              <Route path="reimbursements" element={<ClaimsPage kind={claimKinds.reimbursements} />} />
+              <Route path="reimbursements/:id" element={<ReimbursementPage />} />
+              <Route path="people/allocations" element={<AllocationsPage />} />
+              <Route path="people/timesheets" element={<TimesheetsPage />} />
+              <Route path="people/cost" element={<EmployeeCostPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

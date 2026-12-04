@@ -63,6 +63,22 @@ public sealed class ApprovalEngine(PlatformDbContext db, IAccessControl access, 
         Record(kind, document.Id, level, ApprovalStepAction.Returned, remarks);
     }
 
+    /// <summary>Rejects the document outright; the caller moves it to its rejected status.</summary>
+    public async Task RejectAsync(ApprovalKind kind, IApprovable document, string? remarks, CancellationToken ct)
+    {
+        var level = document.PendingApprovalLevel ?? throw new BusinessRuleException("This document is not waiting for approval.");
+        if (string.IsNullOrWhiteSpace(remarks)) throw new BusinessRuleException("Give a reason for rejecting.", "remarks");
+        var task = await OpenTaskAsync(kind, document.Id, ct);
+        if (!await CanApproveAsync(kind, task, document.SubmittedBy, ct))
+        {
+            throw new PermissionDeniedException(ApprovePermission(kind));
+        }
+
+        task.Status = ApprovalTaskStatus.Done;
+        document.PendingApprovalLevel = null;
+        Record(kind, document.Id, level, ApprovalStepAction.Rejected, remarks);
+    }
+
     /// <summary>Closes any open approval when a document is cancelled or withdrawn.</summary>
     public async Task CloseAsync(ApprovalKind kind, IApprovable document, string? remarks, CancellationToken ct)
     {

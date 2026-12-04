@@ -34,6 +34,7 @@ public static class AuditActions
     public const string Post = "POST";
     public const string Cancel = "CANCEL";
     public const string Pay = "PAY";
+    public const string Settle = "SETTLE";
     public const string Export = "EXPORT";
 }
 

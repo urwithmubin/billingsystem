@@ -27,6 +27,13 @@ at the end of milestone 3.
 | 4. Store | Stores and locations; opening, receipt (GRN), issue to project, transfer, returns, adjustment and physical count; moving-average valuation; immutable stock ledger; stock on hand, low stock, project consumption | Done |
 | 5. Sales | Customer POs and work orders; invoices with stored tax lines; receipts with allocation; approval workflow; attachments | Done |
 
+## Milestone 3 sprints
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 6. People cost | Employees with effective-dated cost rates; project allocations (capped at 100%); timesheets; project employee cost by timesheet hours or allocation share | Done |
+| 7. Expenses and travel | Expense categories; employee and vendor expenses with GST and TDS; travel requests; advances with settlement (refund or extra reimbursement); reimbursement claims; approve, return, reject, cancel, pay | Done |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 

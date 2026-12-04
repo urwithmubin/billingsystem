@@ -34,6 +34,7 @@ public enum ApprovalStepAction
     Approved = 2,
     Returned = 3,
     Cancelled = 4,
+    Rejected = 5,
 }
 
 /// <summary>Append-only history of who did what at which level.</summary>

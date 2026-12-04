@@ -62,7 +62,25 @@ const navigation: { section: string; items: NavItem[] }[] = [
       { label: 'POs & work orders', to: '/sales/orders', permissions: ['sales.view', 'sales.orders.manage', 'sales.invoices.manage'] },
     ],
   },
-  { section: 'Transactions', items: [{ label: 'Expenses' }] },
+  {
+    section: 'Expenses',
+    items: [
+      { label: 'Expenses', to: '/expenses', permissions: ['expenses.view', 'expenses.manage', 'expenses.approve', 'expenses.pay'] },
+      { label: 'Travel requests', to: '/travel', permissions: ['expenses.view', 'expenses.manage', 'expenses.approve', 'expenses.pay'] },
+      { label: 'Advances', to: '/advances', permissions: ['expenses.view', 'expenses.manage', 'expenses.approve', 'expenses.pay'] },
+      { label: 'Reimbursements', to: '/reimbursements', permissions: ['expenses.view', 'expenses.manage', 'expenses.approve', 'expenses.pay'] },
+      { label: 'Expense categories', to: '/masters/expense-categories', permissions: ['masters.manage'] },
+    ],
+  },
+  {
+    section: 'People',
+    items: [
+      { label: 'Employees', to: '/masters/employees', permissions: ['employees.view', 'employees.manage'] },
+      { label: 'Project allocations', to: '/people/allocations', permissions: ['employees.view', 'employees.manage', 'projects.view'] },
+      { label: 'Timesheets', to: '/people/timesheets' },
+      { label: 'Project employee cost', to: '/people/cost', permissions: ['employees.view', 'employees.manage', 'reports.view'] },
+    ],
+  },
 ]
 
 export function AppShell() {

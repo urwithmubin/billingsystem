@@ -3,7 +3,7 @@ import { api } from '../lib/api'
 import { Card } from './ui'
 
 type Step = { level: number; action: number; userName: string | null; remarks: string | null; at: string }
-const actions = ['', 'Submitted', 'Approved', 'Returned for correction', 'Cancelled']
+const actions = ['', 'Submitted', 'Approved', 'Returned for correction', 'Cancelled', 'Rejected']
 
 /** Who submitted, approved or returned a document, level by level. */
 export function ApprovalHistory({ kind, documentId, version }: { kind: string; documentId: string; version: number }) {
