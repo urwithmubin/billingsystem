@@ -1,123 +1,12 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useAccess } from '../lib/access'
 import { Button } from './ui'
 import { NotificationBell } from './Notifications'
 import { useSubscription } from '../lib/subscription'
 import { date, today } from '../lib/format'
-
-// Modules from PRD section 5. Items without a route are shown as upcoming so the navigation shape is settled early.
-type NavItem = { label: string; to?: string; permissions?: string[] }
-// `feature` is the subscription module a section belongs to; sections outside the tenant's plan are hidden.
-type NavSection = { section: string; feature?: string; items: NavItem[] }
-const platformNavigation: NavSection[] = [{ section: 'Platform', items: [{ label: 'Tenants', to: '/' }, { label: 'Plans', to: '/platform/plans' }] }]
-const navigation: NavSection[] = [
-  { section: 'Overview', items: [{ label: 'Dashboard', to: '/' }, { label: 'My approvals', to: '/approvals' }] },
-  {
-    section: 'Setup',
-    items: [
-      { label: 'Companies & branches', to: '/companies', permissions: ['setup.companies.view', 'setup.companies.manage'] },
-      { label: 'Users', to: '/setup/users', permissions: ['setup.users.view', 'setup.users.manage'] },
-      { label: 'Roles', to: '/setup/roles', permissions: ['setup.users.view', 'setup.users.manage'] },
-      { label: 'Numbering', to: '/setup/numbering', permissions: ['setup.numbering.manage'] },
-      { label: 'Approval levels', to: '/setup/approvals', permissions: ['setup.workflow.manage'] },
-      { label: 'Audit trail', to: '/setup/audit', permissions: ['audit.view'] },
-      { label: 'E-mail log', to: '/setup/emails', permissions: ['audit.view'] },
-      { label: 'Subscription & usage', to: '/setup/subscription', permissions: ['setup.users.manage'] },
-    ],
-  },
-  {
-    section: 'Masters',
-    items: [
-      { label: 'Customers', to: '/masters/customers', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Vendors', to: '/masters/vendors', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Materials', to: '/masters/materials', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Material types', to: '/masters/material-types', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Material subtypes', to: '/masters/material-subtypes', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Brands', to: '/masters/brands', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Services', to: '/masters/services', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Service categories', to: '/masters/service-categories', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Service subcategories', to: '/masters/service-subcategories', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Units of measure', to: '/masters/uoms', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Tax additions', to: '/masters/tax-additions', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Tax deductions', to: '/masters/tax-deductions', permissions: ['masters.view', 'masters.manage'] },
-      { label: 'Tax categories', to: '/masters/tax-categories', permissions: ['masters.view', 'masters.manage'] },
-    ],
-  },
-  {
-    section: 'Projects',
-    items: [
-      { label: 'Projects', to: '/masters/projects', permissions: ['projects.view', 'projects.manage'] },
-      { label: 'Cost centers', to: '/masters/cost-centers', permissions: ['projects.view', 'projects.manage'] },
-    ],
-  },
-  {
-    section: 'Store',
-    feature: 'store',
-    items: [
-      { label: 'Stock on hand', to: '/store/stock', permissions: ['store.view', 'store.manage'] },
-      { label: 'Transactions', to: '/store/documents', permissions: ['store.view', 'store.manage'] },
-      { label: 'Stock ledger', to: '/store/ledger', permissions: ['store.view', 'store.manage'] },
-      { label: 'Stores', to: '/masters/stores', permissions: ['store.view', 'store.manage'] },
-    ],
-  },
-  {
-    section: 'Sales',
-    feature: 'sales',
-    items: [
-      { label: 'Invoices', to: '/sales/invoices', permissions: ['sales.view', 'sales.invoices.manage', 'sales.invoices.approve'] },
-      { label: 'Recurring invoices', to: '/sales/recurring', permissions: ['sales.invoices.manage'] },
-      { label: 'Credit notes', to: '/sales/credit-notes', permissions: ['sales.view', 'sales.invoices.manage', 'sales.invoices.approve'] },
-      { label: 'Receipts', to: '/sales/receipts', permissions: ['sales.view', 'sales.receipts.manage'] },
-      { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'] },
-      { label: 'POs & work orders', to: '/sales/orders', permissions: ['sales.view', 'sales.orders.manage', 'sales.invoices.manage'] },
-    ],
-  },
-  {
-    section: 'Expenses',
-    feature: 'expenses',
-    items: [
-      { label: 'Expenses', to: '/expenses', permissions: ['expenses.view', 'expenses.manage', 'expenses.approve', 'expenses.pay'] },
-      { label: 'Travel requests', to: '/travel', permissions: ['expenses.view', 'expenses.manage', 'expenses.approve', 'expenses.pay'] },
-      { label: 'Advances', to: '/advances', permissions: ['expenses.view', 'expenses.manage', 'expenses.approve', 'expenses.pay'] },
-      { label: 'Reimbursements', to: '/reimbursements', permissions: ['expenses.view', 'expenses.manage', 'expenses.approve', 'expenses.pay'] },
-      { label: 'Expense categories', to: '/masters/expense-categories', permissions: ['masters.manage'] },
-    ],
-  },
-  {
-    section: 'People',
-    feature: 'people',
-    items: [
-      { label: 'Employees', to: '/masters/employees', permissions: ['employees.view', 'employees.manage'] },
-      { label: 'Project allocations', to: '/people/allocations', permissions: ['employees.view', 'employees.manage', 'projects.view'] },
-      { label: 'Timesheets', to: '/people/timesheets' },
-    ],
-  },
-  {
-    section: 'Reports',
-    feature: 'reports',
-    items: [
-      { label: 'Project finance', to: '/reports/projects', permissions: ['reports.view'] },
-      { label: 'Vendor summary', to: '/reports/vendors', permissions: ['reports.view'] },
-      { label: 'Registers', to: '/reports/registers', permissions: ['reports.view', 'sales.view', 'expenses.view'] },
-      { label: 'Statements', to: '/reports/statements', permissions: ['reports.view', 'sales.view', 'expenses.view'] },
-      { label: 'Tax summary', to: '/reports/tax', permissions: ['reports.view'] },
-      { label: 'Travel & claims', to: '/reports/claims', permissions: ['reports.view', 'expenses.view'] },
-      { label: 'Scheduled reports', to: '/reports/schedules', permissions: ['reports.view'] },
-      { label: 'Project employee cost', to: '/people/cost', permissions: ['employees.view', 'employees.manage', 'reports.view'] },
-      { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'] },
-    ],
-  },
-  {
-    section: 'Accounting',
-    feature: 'reports',
-    items: [
-      { label: 'Ledger mapping', to: '/accounting/mappings', permissions: ['accounting.export'] },
-      { label: 'Voucher export', to: '/accounting/exports', permissions: ['accounting.export'] },
-    ],
-  },
-]
+import { Icon, matches, navigation, platformNavigation, type NavGroup } from './navigation'
 
 /** Warns before the trial or subscription ends, and explains read-only mode once it has. */
 function SubscriptionBanner() {
@@ -142,57 +31,148 @@ function SubscriptionBanner() {
   )
 }
 
+const stored = (key: string) => {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+const store = (key: string, value: string) => {
+  try { localStorage.setItem(key, value) } catch { /* private mode: keep the choice for this visit only */ }
+}
+
+function NavEntry({ to, label, icon, collapsed, onNavigate }: { to: string; label: string; icon: NavGroup['icon']; collapsed: boolean; onNavigate: () => void }) {
+  return (
+    <NavLink
+      to={to}
+      end={to === '/'}
+      onClick={onNavigate}
+      title={collapsed ? label : undefined}
+      className={({ isActive }) => `nav-row ${isActive ? 'nav-row-active' : ''} ${collapsed ? 'justify-center' : ''}`}
+    >
+      <Icon name={icon} />
+      {!collapsed && <span className="truncate">{label}</span>}
+    </NavLink>
+  )
+}
+
+function SubItems({ group, pathname, onNavigate, flyout }: { group: NavGroup; pathname: string; onNavigate: () => void; flyout?: boolean }) {
+  const { can } = useAccess()
+  // The longest matching path wins, so a parent page is not lit while one of its siblings is open.
+  const active = group.items.filter((i) => matches(i.to, pathname)).sort((a, b) => b.to.length - a.to.length)[0]
+  return (
+    <ul className={flyout ? 'space-y-0.5' : 'space-y-0.5 py-1 pl-[30px]'}>
+      {group.items.map((item) => (
+        <li key={item.to} className="group/item relative">
+          <Link to={item.to} onClick={onNavigate} aria-current={item === active ? 'page' : undefined}
+            className={`nav-sub ${item === active ? 'nav-sub-active' : ''} ${item.create && can(...item.create.permissions) ? 'pr-8' : ''}`}>
+            {item.label}
+          </Link>
+          {item.create && can(...item.create.permissions) && (
+            <Link to={item.create.to} onClick={onNavigate} aria-label={`New ${item.label.toLowerCase().replace(/s$/, '')}`} title="Create new"
+              className="nav-plus absolute top-1/2 right-1.5 -translate-y-1/2">
+              <Icon name="plus" className="size-3.5" />
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function AppShell() {
   const { user, logout } = useAuth()
   const { can } = useAccess()
   const { includes } = useSubscription()
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => stored('nav.collapsed') === '1')
+  const groups = (user?.isPlatformAdmin ? platformNavigation : navigation)
+    .map((g) => ({ ...g, items: g.items.filter((i) => includes(i.feature) && (!i.permissions || can(...i.permissions))) }))
+    .filter((g) => g.items.length > 0)
+  const current = groups.find((g) => g.items.some((i) => matches(i.to, pathname)))
+  // One section is expanded at a time; it follows the page you are on until you pick another.
+  const [expanded, setExpanded] = useState<string | undefined>(current?.key)
+  const [followed, setFollowed] = useState(current?.key)
+  if (current && current.key !== followed) {
+    setFollowed(current.key)
+    setExpanded(current.key)
+  }
+  const currentItem = current?.items.filter((i) => matches(i.to, pathname)).sort((a, b) => b.to.length - a.to.length)[0]
+  const close = () => setOpen(false)
+  const toggleCollapsed = () => setCollapsed((c) => { store('nav.collapsed', c ? '0' : '1'); return !c })
+  // The narrow rail is a desktop-only mode; the phone drawer always shows labels.
+  const rail = collapsed && !open
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr] print:block">
+    <div className={`min-h-screen lg:grid ${collapsed ? 'lg:grid-cols-[64px_1fr]' : 'lg:grid-cols-[248px_1fr]'} transition-[grid-template-columns] duration-200 print:block`}>
       <aside
-        className={`print:hidden fixed inset-y-0 left-0 z-30 w-60 transform overflow-y-auto bg-brand-900 text-slate-200 transition lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`sidebar print:hidden fixed inset-y-0 left-0 z-30 flex w-62 transform flex-col transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${rail ? 'lg:w-16' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="flex h-14 items-center px-5 text-base font-semibold text-white">Billing Platform</div>
-        <nav className="space-y-5 px-3 pb-6" aria-label="Main">
-          {(user?.isPlatformAdmin ? platformNavigation : navigation)
-            .filter((group) => includes(group.feature) && group.items.some((item) => !item.permissions || can(...item.permissions)))
-            .map((group) => (
-            <div key={group.section}>
-              <p className="px-2 pb-1.5 text-xs font-medium tracking-wide text-slate-400 uppercase">{group.section}</p>
-              <ul className="space-y-0.5">
-                {group.items.filter((item) => !item.permissions || can(...item.permissions)).map((item) => (
-                  <li key={item.label}>
-                    {item.to ? (
-                      <NavLink
-                        to={item.to}
-                        end={item.to === '/'}
-                        onClick={() => setOpen(false)}
-                        className={({ isActive }) =>
-                          `block rounded-md px-2 py-1.5 text-sm ${isActive ? 'bg-brand-700 text-white' : 'hover:bg-brand-800 hover:text-white'}`
-                        }
-                      >
-                        {item.label}
-                      </NavLink>
-                    ) : (
-                      <span className="flex items-center justify-between rounded-md px-2 py-1.5 text-sm text-slate-500" title="Coming in a later sprint">
-                        {item.label}
-                        <span className="text-[10px] tracking-wide uppercase">soon</span>
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <div className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-white/5 ${rail ? 'lg:justify-center lg:px-0' : ''} px-4`}>
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 text-sm font-bold text-white shadow-md shadow-black/20">B</span>
+          <span className={`truncate text-[15px] font-semibold tracking-tight text-white ${rail ? 'lg:hidden' : ''}`}>Billing Platform</span>
+        </div>
+        <nav className={`flex-1 space-y-0.5 px-2.5 py-3 ${rail ? 'lg:overflow-visible' : 'overflow-y-auto'} sidebar-scroll`} aria-label="Main">
+          {groups.map((group) => {
+                        const lit = group === current
+            if (group.link) return <NavEntry key={group.key} to={group.items[0].to} label={group.label} icon={group.icon} collapsed={rail} onNavigate={close} />
+            const isOpen = expanded === group.key && !rail
+            return (
+              <div key={group.key} className="group/nav relative">
+                <button
+                  type="button"
+                  onClick={() => (rail ? undefined : setExpanded(isOpen ? undefined : group.key))}
+                  aria-expanded={rail ? undefined : isOpen}
+                  aria-haspopup={rail ? 'menu' : undefined}
+                  className={`nav-row w-full ${lit ? 'nav-row-lit' : ''} ${rail ? 'justify-center' : ''}`}
+                >
+                  <Icon name={group.icon} />
+                  {!rail && (
+                    <>
+                      <span className="flex-1 truncate text-left">{group.label}</span>
+                      <Icon name="chevron" className={`size-3.5 opacity-60 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`} />
+                    </>
+                  )}
+                </button>
+                {rail ? (
+                  <div className="nav-flyout invisible absolute top-0 left-full z-40 pl-2 opacity-0 transition duration-150 group-focus-within/nav:visible group-focus-within/nav:opacity-100 group-hover/nav:visible group-hover/nav:opacity-100">
+                    <div className="w-56 rounded-lg border border-white/10 bg-sidebar-800 p-1.5 shadow-xl shadow-black/30">
+                      <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">{group.label}</p>
+                      <SubItems group={group} pathname={pathname} onNavigate={close} flyout />
+                    </div>
+                  </div>
+                ) : (
+                  <div className={`grid transition-[grid-template-rows] duration-200 ease-out ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                    <div className="overflow-hidden" inert={!isOpen}>
+                      <SubItems group={group} pathname={pathname} onNavigate={close} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </nav>
+        <button type="button" onClick={toggleCollapsed} aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} title={collapsed ? 'Expand menu' : 'Collapse menu'}
+          className={`hidden h-11 shrink-0 items-center gap-2.5 border-t border-white/5 px-5 text-xs text-slate-400 transition hover:bg-white/5 hover:text-white lg:flex ${collapsed ? 'justify-center px-0' : ''}`}>
+          <Icon name="collapse" className={`size-4 transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`} />
+          {!collapsed && 'Collapse'}
+        </button>
       </aside>
-      {open && <div className="fixed inset-0 z-20 bg-slate-900/40 lg:hidden" onClick={() => setOpen(false)} />}
+      {open && <div className="fixed inset-0 z-20 bg-slate-900/40 backdrop-blur-[1px] lg:hidden" onClick={close} />}
 
       <div className="flex min-w-0 flex-col">
-        <header className="print:hidden sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
-          <Button variant="ghost" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">☰</Button>
-          <span className="truncate text-sm text-slate-500">{user?.tenantName}</span>
+        <header className="print:hidden sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button variant="ghost" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">☰</Button>
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+              <span className="truncate text-slate-500">{user?.tenantName}</span>
+              {current && currentItem && (
+                <>
+                  <Icon name="chevron" className="size-3 shrink-0 text-slate-300" />
+                  {!current.link && <><span className="hidden truncate text-slate-500 sm:inline">{current.label}</span><Icon name="chevron" className="hidden size-3 shrink-0 text-slate-300 sm:inline" /></>}
+                  <span className="truncate font-medium text-slate-800">{currentItem.label}</span>
+                </>
+              )}
+            </nav>
+          </div>
           <div className="flex items-center gap-3">
             <NotificationBell />
             <Link to="/account" className="hidden text-sm text-slate-700 hover:text-brand-700 hover:underline sm:inline" title="My account">{user?.displayName}</Link>
