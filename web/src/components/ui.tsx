@@ -9,7 +9,7 @@ export function Button({ variant = 'primary', className, ...props }: ButtonProps
     <button
       className={cx(
         'inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50',
-        variant === 'primary' && 'bg-brand-700 text-white hover:bg-brand-800',
+        variant === 'primary' && 'bg-accent-600 text-white shadow-xs hover:bg-accent-700',
         variant === 'secondary' && 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50',
         variant === 'ghost' && 'text-slate-600 hover:bg-slate-100',
         className,

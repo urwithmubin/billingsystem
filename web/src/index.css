@@ -14,10 +14,13 @@
   --color-sidebar-900: #181d2c;
   --color-sidebar-800: #222839;
   --color-sidebar-700: #2d3448;
+  --color-accent-50: #eef4ff;
+  --color-accent-100: #dbe7ff;
   --color-accent-300: #93bbff;
   --color-accent-400: #5f9bff;
   --color-accent-500: #3b7ff5;
   --color-accent-600: #2563d9;
+  --color-accent-700: #1d4fb3;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -85,10 +88,42 @@
   .group\/item:focus-within .nav-plus {
     @apply opacity-100;
   }
+  .nav-plus-on {
+    @apply border-white/40 text-white;
+  }
+  /* Rail tiles: icon over a short label; the current section is a solid accent tile. */
+  .rail-tile {
+    @apply relative flex flex-col items-center gap-1 rounded-lg px-0.5 pt-2 pb-1.5 text-[10.5px] leading-tight font-medium text-slate-400 transition-colors duration-150;
+  }
+  .rail-tile:hover,
+  .rail-tile-open {
+    @apply bg-white/8 text-white;
+  }
+  .rail-tile-active,
+  .rail-tile-active:hover {
+    @apply bg-accent-500 text-white shadow-md shadow-black/25;
+  }
+  /* A small corner notch marks sections that open a submenu. */
+  .rail-tile-more::after {
+    content: "";
+    @apply absolute right-1 bottom-1 border-4 border-transparent border-r-current border-b-current opacity-40;
+    border-width: 0 0 4px 4px;
+    border-color: transparent transparent currentColor transparent;
+  }
+  .nav-flyout {
+    animation: flyout-in 120ms ease-out;
+  }
+  @keyframes flyout-in {
+    from { opacity: 0; transform: translateX(-4px); }
+  }
+  .top-icon {
+    @apply grid size-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-800;
+  }
   @media (prefers-reduced-motion: reduce) {
     .sidebar *,
     .sidebar {
       transition: none !important;
+      animation: none !important;
     }
   }
 }
