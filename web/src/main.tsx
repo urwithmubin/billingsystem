@@ -8,6 +8,7 @@ import { AppShell } from './components/AppShell'
 import { AccountPage } from './pages/AccountPage'
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages'
 import { RecurringInvoicesPage } from './pages/sales/RecurringInvoicesPage'
+import { ReportsCenterPage } from './pages/reports/ReportsCenterPage'
 import { ReportSchedulesPage } from './pages/reports/ReportSchedulesPage'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
@@ -133,6 +134,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="people/allocations" element={<AllocationsPage />} />
               <Route path="people/timesheets" element={<TimesheetsPage />} />
               <Route path="people/cost" element={<EmployeeCostPage />} />
+              <Route path="reports" element={<ReportsCenterPage />} />
               <Route path="reports/projects" element={<ProjectFinancePage />} />
               <Route path="reports/vendors" element={<VendorSummaryPage />} />
               <Route path="reports/registers" element={<RegistersPage />} />
