@@ -6,7 +6,7 @@ import { useList } from '../../lib/options'
 import { useSave } from '../../lib/useSave'
 import { date, today } from '../../lib/format'
 import { DataTable } from '../../components/DataTable'
-import { Alert, Button, Card, Field, Input, Select } from '../../components/ui'
+import { Alert, Button, Card, Field, IconButton, Input, PageHeader, Select } from '../../components/ui'
 
 type Entry = { id: string; employeeId: string; employeeName: string; projectId: string; projectCode: string; workDate: string; hours: number; description: string | null }
 type Me = { id: string; code: string; name: string }
@@ -46,9 +46,9 @@ export function TimesheetsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Timesheets</h1>
+      <PageHeader title="Timesheets" />
       {!who && !manage && <Alert>Your sign-in is not linked to an employee record yet. Ask an admin to link it on the employee.</Alert>}
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="filter-bar">
         {manage && (
           <Field label="Employee">
             <Select className="w-56" value={who} onChange={(e) => setEmployeeId(e.target.value)}>
@@ -57,10 +57,10 @@ export function TimesheetsPage() {
             </Select>
           </Field>
         )}
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="secondary" onClick={() => setWeek(addDays(week, -7))}>← Previous week</Button>
-          <span className="text-sm font-medium">{date(week)} – {date(addDays(week, 6))}</span>
-          <Button type="button" variant="secondary" onClick={() => setWeek(addDays(week, 7))}>Next week →</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" onClick={() => setWeek(addDays(week, -7))}>Previous week</Button>
+          <span className="px-1 text-sm whitespace-nowrap max-sm:order-first max-sm:w-full font-medium tabular-nums">{date(week)} to {date(addDays(week, 6))}</span>
+          <Button type="button" variant="secondary" onClick={() => setWeek(addDays(week, 7))}>Next week</Button>
         </div>
       </div>
 
@@ -76,7 +76,7 @@ export function TimesheetsPage() {
                 <Input aria-label={`Entry ${i + 1} date`} type="date" className="w-40" value={l.workDate} onChange={(e) => setLine(i, { workDate: e.target.value })} />
                 <Input aria-label={`Entry ${i + 1} hours`} type="number" min="0" max="24" step="0.25" placeholder="Hours" className="w-24" value={l.hours ?? ''} onChange={(e) => setLine(i, { hours: e.target.value === '' ? null : Number(e.target.value) })} />
                 <Input aria-label={`Entry ${i + 1} work done`} placeholder="Work done" className="w-64" value={l.description ?? ''} onChange={(e) => setLine(i, { description: e.target.value || null })} />
-                {lines.length > 1 && <Button type="button" variant="ghost" aria-label={`Remove entry ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</Button>}
+                {lines.length > 1 && <IconButton icon="trash" label={`Remove entry ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))} />}
               </div>
             ))}
             {save.problem && <Alert>{save.problem.errors ? Object.values(save.problem.errors).flat().join(' ') : save.problem.title}</Alert>}
@@ -89,17 +89,17 @@ export function TimesheetsPage() {
       )}
 
       {who && (
-        <Card title={`This week · ${total} hours`}>
+        <Card title={`${total} ${total === 1 ? 'hour' : 'hours'} this week`}>
           <DataTable
             rows={entries.data}
-            loading={entries.isLoading}
+            loading={entries.isLoading} error={entries.isError}
             empty="No hours booked this week."
             columns={[
               { header: 'Date', cell: (e) => date(e.workDate), className: 'whitespace-nowrap' },
               { header: 'Project', cell: (e) => e.projectCode },
               { header: 'Hours', cell: (e) => e.hours, className: 'text-right' },
               { header: 'Work done', cell: (e) => e.description ?? '–', className: 'hidden md:table-cell' },
-              { header: '', cell: (e) => <button type="button" className="text-xs text-red-600" onClick={() => remove.mutate(e.id)}>Remove</button>, className: 'text-right' },
+              { header: '', cell: (e) => <IconButton icon="trash" label={`Remove ${e.hours} hours on ${date(e.workDate)}`} onClick={() => remove.mutate(e.id)} />, className: 'text-right' },
             ]}
           />
         </Card>

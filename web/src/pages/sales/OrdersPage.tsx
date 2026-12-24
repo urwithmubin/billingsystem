@@ -10,7 +10,7 @@ import { date, money, today } from '../../lib/format'
 import { DataTable, Pager } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { Attachments } from '../../components/Attachments'
-import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { Alert, Button, DialogFooter, Field, IconButton, Input, ListCard, Modal, Notice, PageHeader, SearchInput, Select, fieldErrors } from '../../components/ui'
 import { orderStatuses, type CustomerOrder } from './salesTypes'
 
 export function OrdersPage() {
@@ -26,18 +26,20 @@ export function OrdersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Customer POs and work orders</h1>
+      <PageHeader title="Customer POs and work orders" actions={<>
         {can('sales.orders.manage') && <Button onClick={() => setEditing('new')}>New PO / work order</Button>}
-      </div>
-      <Card title={rows.data ? `${rows.data.total} orders` : ''} actions={<Input placeholder="Number, reference or customer" className="w-56" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />}>
+      </>} />
+      <ListCard
+        search={<SearchInput placeholder="Number, reference or customer" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />}
+        count={rows.data ? `${rows.data.total} orders` : ''}
+      >
         <DataTable
           rows={rows.data?.items}
-          loading={rows.isLoading}
+          loading={rows.isLoading} error={rows.isError}
           onRowClick={setEditing}
           empty="No customer POs or work orders yet."
           columns={[
-            { header: 'Number', cell: (o) => <span className="font-medium text-brand-700">{o.orderNo ?? 'Draft'}</span> },
+            { header: 'Number', cell: (o) => <span className="font-medium text-accent-700">{o.orderNo ?? 'Draft'}</span> },
             { header: 'Customer ref.', cell: (o) => o.customerReference },
             { header: 'Customer', cell: (o) => o.customerName, className: 'hidden md:table-cell' },
             { header: 'Valid to', cell: (o) => date(o.validTo), className: 'hidden lg:table-cell whitespace-nowrap' },
@@ -48,7 +50,7 @@ export function OrdersPage() {
           ]}
         />
         {rows.data && <Pager page={page} pageSize={rows.data.pageSize} total={rows.data.total} onPage={setPage} />}
-      </Card>
+      </ListCard>
       {editing && <OrderEditor order={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   )
@@ -90,14 +92,14 @@ function OrderEditor({ order, onClose }: { order: CustomerOrder | null; onClose:
   }
 
   return (
-    <Modal title={order ? `${order.orderNo ?? 'Draft order'} · ${order.customerReference}` : 'New PO / work order'} open onClose={onClose}>
+    <Modal title={order ? `${order.orderNo ?? 'Draft order'} for ${order.customerReference}` : 'New PO / work order'} open sheet onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
         {order && order.status === 2 && (
-          <p className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">
-            Billed ₹{money(order.billedAmount)} of ₹{money(order.approvedValue)} · ₹{money(order.remainingValue)} left ·{' '}
-            <button type="button" className="text-brand-700 hover:underline" onClick={() => navigate(`/sales/invoices?customerId=${order.customerId}`)}>see invoices</button>
-          </p>
+          <Notice>
+            Billed ₹{money(order.billedAmount)} of ₹{money(order.approvedValue)}, ₹{money(order.remainingValue)} left.{' '}
+            <button type="button" className="link" onClick={() => navigate(`/sales/invoices?customerId=${order.customerId}`)}>See invoices</button>
+          </Notice>
         )}
         <fieldset disabled={!editable} className="grid gap-4 sm:grid-cols-2">
           <Field label="Type" error={err('orderType')}>
@@ -139,15 +141,15 @@ function OrderEditor({ order, onClose }: { order: CustomerOrder | null; onClose:
           <Field label="Remarks" error={err('remarks')} className="sm:col-span-2"><Input value={form.remarks ?? ''} onChange={(e) => setForm({ ...form, remarks: e.target.value || null })} /></Field>
         </fieldset>
 
-        <fieldset disabled={!editable} className="border-t border-slate-200 pt-4">
-          <legend className="mb-2 text-sm font-medium text-slate-700">Scope (optional)</legend>
+        <fieldset disabled={!editable} className="border-t border-rule pt-4">
+          <legend className="mb-2 text-sm font-medium text-ink-2">Scope (optional)</legend>
           <div className="space-y-2">
             {lines.map((l, i) => (
               <div key={i} className="grid grid-cols-[1fr_80px_110px_auto] gap-2">
                 <Input aria-label={`Scope ${i + 1} description`} placeholder="Description" value={l.description} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
                 <Input aria-label={`Scope ${i + 1} quantity`} type="number" step="any" placeholder="Qty" value={l.quantity} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, quantity: Number(e.target.value) } : x)))} />
                 <Input aria-label={`Scope ${i + 1} rate`} type="number" step="any" placeholder="Rate" value={l.rate} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, rate: Number(e.target.value) } : x)))} />
-                <Button type="button" variant="ghost" aria-label={`Remove scope ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</Button>
+                <IconButton icon="trash" label={`Remove scope ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))} />
               </div>
             ))}
             {editable && <Button type="button" variant="secondary" onClick={() => setLines([...lines, { materialId: null, serviceId: null, description: '', uomId: null, quantity: 1, rate: 0 }])}>Add scope line</Button>}
@@ -158,19 +160,19 @@ function OrderEditor({ order, onClose }: { order: CustomerOrder | null; onClose:
         {order && <Attachments entityType="CustomerOrder" entityId={order.id} canEdit={editable} />}
 
         {order && order.status <= 2 && can('sales.orders.manage') && (
-          <div className="flex items-end gap-2 border-t border-slate-200 pt-4">
+          <div className="flex items-end gap-2 border-t border-rule pt-4">
             <Field label="Reason (to cancel)" className="flex-1"><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
             {order.status === 2 && <Button type="button" variant="secondary" onClick={() => save.mutate('close')}>Close order</Button>}
             <Button type="button" variant="ghost" disabled={!reason.trim()} onClick={() => save.mutate('cancel')}>Cancel order</Button>
           </div>
         )}
-        <div className="flex justify-between gap-2">
-          {order ? <Link to={`/sales/invoices/new`} className="self-center text-sm text-brand-700 hover:underline">New invoice →</Link> : <span />}
+        <DialogFooter>
+          {order ? <Link to={`/sales/invoices/new`} className="self-center text-sm link">New invoice</Link> : <span />}
           <div className="flex gap-2">
             {editable && <Button type="submit" variant="secondary" disabled={save.isPending}>Save</Button>}
             {editable && (!order || order.status === 1) && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('activate')}>Save and activate</Button>}
           </div>
-        </div>
+        </DialogFooter>
       </form>
     </Modal>
   )

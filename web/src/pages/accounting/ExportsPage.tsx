@@ -6,7 +6,7 @@ import { date, money } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useUrlFilters } from '../../components/ListFilters'
 import { DataTable } from '../../components/DataTable'
-import { Alert, Button, Card, Field, Input, Modal } from '../../components/ui'
+import { Alert, Badge, Button, Card, DialogFooter, Field, Input, Modal, Notice, PageHeader } from '../../components/ui'
 import { download } from '../reports/download'
 import { Totals } from '../reports/ReportHeader'
 import { sourceLinks, type AccountingExport, type Entry, type Voucher } from './accountingTypes'
@@ -42,10 +42,7 @@ export function ExportsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Voucher export</h1>
-        <p className="mt-1 text-sm text-slate-500">Posted invoices, credit notes, receipts, expenses and payments as double-entry vouchers, for import into Tally or any other accounting package. Each document is exported once.</p>
-      </div>
+      <PageHeader title="Voucher export" subtitle="Posted invoices, credit notes, receipts, expenses and payments as double-entry vouchers, for import into Tally or any other accounting package. Each document is exported once." />
 
       <Card>
         <div className="flex flex-wrap items-end gap-4">
@@ -63,17 +60,17 @@ export function ExportsPage() {
           </div>
         </div>
         {unmapped.length > 0 && (
-          <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <div className="mt-4"><Notice tone="warn">
             {unmapped.length} voucher{unmapped.length === 1 ? ' uses' : 's use'} ledgers that are not mapped yet.{' '}
             <Link className="font-medium underline" to={`/accounting/mappings${missing[0] && missing[0] !== 'customer' ? `?type=${missing[0]}` : ''}`}>Map ledgers</Link>
-          </p>
+          </Notice></div>
         )}
         {run.problem && <div className="mt-4"><Alert>{run.problem.title}{run.problem.detail && <span className="block text-xs">{run.problem.detail}</span>}</Alert></div>}
         {done && (
-          <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
+          <div className="mt-4"><Notice tone="good">
             {done.exportNo}: {done.documents} vouchers exported.{' '}
             <button type="button" className="font-medium underline" onClick={() => download(`/accounting/exports/${done.id}/file`, `${done.exportNo}.csv`)}>Download CSV</button>
-          </p>
+          </Notice></div>
         )}
         {vouchers.data && (
           <Totals cells={[
@@ -88,22 +85,22 @@ export function ExportsPage() {
       <Card title="Vouchers">
         <DataTable
           rows={rows}
-          loading={vouchers.isLoading}
+          loading={vouchers.isLoading} error={vouchers.isError}
           empty={pendingOnly ? 'Nothing left to export in this period.' : 'No posted documents in this period.'}
           onRowClick={(v) => setShown(v)}
           columns={[
             { header: 'Date', cell: (v) => date(v.date), className: 'whitespace-nowrap' },
             { header: 'Type', cell: (v) => v.voucherType, className: 'hidden sm:table-cell' },
-            { header: 'Document', cell: (v) => <span className="font-medium text-slate-900">{v.documentNo}</span> },
+            { header: 'Document', cell: (v) => <span className="font-medium text-ink">{v.documentNo}</span> },
             { header: 'Party', cell: (v) => v.party, className: 'hidden md:table-cell' },
             { header: 'Amount', cell: (v) => money(v.debit), className: 'text-right tabular-nums' },
             {
               header: 'State',
               cell: (v) => v.exportNo
-                ? <span className="text-xs text-slate-600">{v.exportNo}{v.externalReference && <span className="block text-slate-500">{v.externalReference}</span>}</span>
-                : !v.mapped ? <span className="text-xs font-medium text-amber-700">Needs mapping</span>
-                : !v.balanced ? <span className="text-xs font-medium text-red-700">Does not balance</span>
-                : <span className="text-xs text-green-700">Ready</span>,
+                ? <span className="text-xs text-ink-2">{v.exportNo}{v.externalReference && <span className="block text-muted">{v.externalReference}</span>}</span>
+                : !v.mapped ? <Badge tone="warn">Needs mapping</Badge>
+                : !v.balanced ? <Badge tone="bad">Does not balance</Badge>
+                : <Badge tone="good">Ready</Badge>,
             },
           ]}
         />
@@ -112,15 +109,15 @@ export function ExportsPage() {
       <Card title="Export history">
         <DataTable
           rows={exports.data}
-          loading={exports.isLoading}
+          loading={exports.isLoading} error={exports.isError}
           empty="Nothing exported yet."
           columns={[
-            { header: 'Batch', cell: (x) => <span className="font-medium text-slate-900">{x.exportNo}</span>, className: 'whitespace-nowrap' },
+            { header: 'Batch', cell: (x) => <span className="font-medium text-ink">{x.exportNo}</span>, className: 'whitespace-nowrap' },
             { header: 'Period', cell: (x) => `${date(x.from)} – ${date(x.to)}`, className: 'hidden md:table-cell whitespace-nowrap' },
             { header: 'Vouchers', cell: (x) => x.documents, className: 'text-right' },
             { header: 'Debit total', cell: (x) => money(x.totalDebit), className: 'text-right tabular-nums hidden sm:table-cell' },
             { header: 'References', cell: (x) => `${x.referenced} of ${x.documents}`, className: 'text-right hidden lg:table-cell' },
-            { header: 'By', cell: (x) => <>{x.createdByName}<span className="block text-xs text-slate-500">{date(x.createdAt.slice(0, 10))}</span></>, className: 'hidden xl:table-cell whitespace-nowrap' },
+            { header: 'By', cell: (x) => <>{x.createdByName}<span className="block text-xs text-muted">{date(x.createdAt.slice(0, 10))}</span></>, className: 'hidden xl:table-cell whitespace-nowrap' },
             {
               header: '', className: 'text-right whitespace-nowrap',
               cell: (x) => <>
@@ -147,21 +144,21 @@ function VoucherDetail({ voucher: v }: { voucher: Voucher }) {
   const link = sourceLinks[v.sourceType]?.(v.sourceId)
   return (
     <div className="space-y-4 text-sm">
-      <p className="text-slate-600">
-        {v.narration} · {date(v.date)}{v.costCentre && <> · cost centre <strong>{v.costCentre}</strong></>}
-        {link && <> · <Link className="text-brand-700 underline" to={link}>Open document</Link></>}
+      <p className="text-ink-2">
+        {v.narration}, {date(v.date)}{v.costCentre && <>, cost centre <strong>{v.costCentre}</strong></>}.
+        {link && <> <Link className="link" to={link}>Open document</Link></>}
       </p>
-      <div className="-mx-5 overflow-x-auto">
+      <div className="relative -mx-5 overflow-x-auto first:-mt-5 last:-mb-5">
         <table className="w-full text-left">
-          <thead className="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+          <thead className="table-head">
             <tr><th className="px-5 py-2 font-medium">Ledger</th><th className="px-5 py-2 text-right font-medium">Debit</th><th className="px-5 py-2 text-right font-medium">Credit</th></tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-rule">
             {v.lines.map((l, i) => (
               <tr key={i}>
                 <td className="px-5 py-2">
-                  {l.ledger ? <span className="text-slate-900">{l.ledger}</span> : <span className="font-medium text-amber-700">Not mapped</span>}
-                  {l.ledger !== l.name && <span className="block text-xs text-slate-500">{l.name}</span>}
+                  {l.ledger ? <span className="text-ink">{l.ledger}</span> : <span className="font-medium text-warn">Not mapped</span>}
+                  {l.ledger !== l.name && <span className="block text-xs text-muted">{l.name}</span>}
                 </td>
                 <td className="px-5 py-2 text-right tabular-nums">{l.debit ? money(l.debit) : ''}</td>
                 <td className="px-5 py-2 text-right tabular-nums">{l.credit ? money(l.credit) : ''}</td>
@@ -175,7 +172,7 @@ function VoucherDetail({ voucher: v }: { voucher: Voucher }) {
           </tbody>
         </table>
       </div>
-      {v.exportNo && <p className="text-slate-600">Exported in {v.exportNo}{v.externalReference ? `, posted as ${v.externalReference}` : ''}.</p>}
+      {v.exportNo && <p className="text-ink-2">Exported in {v.exportNo}{v.externalReference ? `, posted as ${v.externalReference}` : ''}.</p>}
     </div>
   )
 }
@@ -191,16 +188,16 @@ function References({ batch }: { batch: AccountingExport }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600">After importing the file, note the voucher number your accounting package gave each document.</p>
-      <div className="-mx-5 overflow-x-auto">
+      <p className="text-sm text-ink-2">After importing the file, note the voucher number your accounting package gave each document.</p>
+      <div className="relative -mx-5 overflow-x-auto first:-mt-5 last:-mb-5">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+          <thead className="table-head">
             <tr><th className="px-5 py-2 font-medium">Document</th><th className="px-5 py-2 text-right font-medium">Amount</th><th className="px-5 py-2 font-medium">Their reference</th></tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-rule">
             {entries.data?.map((e) => (
               <tr key={e.id}>
-                <td className="px-5 py-2"><span className="text-slate-900">{e.documentNo}</span><span className="block text-xs text-slate-500">{date(e.date)}</span></td>
+                <td className="px-5 py-2"><span className="text-ink">{e.documentNo}</span><span className="block text-xs text-muted">{date(e.date)}</span></td>
                 <td className="px-5 py-2 text-right tabular-nums">{money(e.amount)}</td>
                 <td className="px-5 py-1.5">
                   <Input aria-label={`Reference for ${e.documentNo}`} maxLength={100} value={edits[e.id] ?? e.externalReference ?? ''}
@@ -212,7 +209,7 @@ function References({ batch }: { batch: AccountingExport }) {
         </table>
       </div>
       {save.problem && <Alert>{save.problem.title}</Alert>}
-      <div className="flex justify-end"><Button disabled={!changed || save.isPending} onClick={() => save.mutate(undefined)}>Save references</Button></div>
+      <DialogFooter><Button disabled={!changed || save.isPending} onClick={() => save.mutate(undefined)}>Save references</Button></DialogFooter>
     </div>
   )
 }

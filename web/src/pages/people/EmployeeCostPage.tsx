@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { useList } from '../../lib/options'
-import { money } from '../../lib/format'
+import { count, money } from '../../lib/format'
 import { useUrlFilters } from '../../components/ListFilters'
-import { Card, Field, Input, Select } from '../../components/ui'
+import { Card, Field, Input, PageHeader, Select } from '../../components/ui'
 
 type Row = { projectId: string; projectCode: string; employeeId: string; employeeCode: string; employeeName: string; method: number; hours: number; allocatedDays: number; cost: number }
 
@@ -23,8 +23,8 @@ export function EmployeeCostPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Project employee cost</h1>
-      <div className="flex flex-wrap items-end gap-3">
+      <PageHeader title="Project employee cost" />
+      <div className="filter-bar">
         <Field label="From"><Input type="date" value={from} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={to} onChange={(e) => filters.set('to', e.target.value)} /></Field>
         <Field label="Project">
@@ -34,13 +34,13 @@ export function EmployeeCostPage() {
           </Select>
         </Field>
       </div>
-      <Card title={rows.data ? `₹${money(total)} across ${byProject.length} projects` : 'Loading…'}>
-        {byProject.length === 0 && rows.data && <p className="text-sm text-slate-500">No hours or allocations in this period.</p>}
+      <Card title={rows.data ? `₹${money(total)} across ${count(byProject.length, 'project')}` : 'Cost by project'}>
+        {byProject.length === 0 && rows.data && <p className="text-sm text-muted">No hours or allocations in this period.</p>}
         <div className="space-y-6">
           {byProject.map(([code, list]) => (
-            <div key={code} className="-mx-5 overflow-x-auto">
+            <div key={code} className="relative -mx-5 overflow-x-auto first:-mt-5 last:-mb-5">
               <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+                <thead className="table-head">
                   <tr>
                     <th className="px-3 py-2 pl-5 font-medium">{code}</th>
                     <th className="px-3 py-2 font-medium">Costed by</th>
@@ -49,11 +49,11 @@ export function EmployeeCostPage() {
                     <th className="px-3 py-2 pr-5 text-right font-medium">Cost</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-rule">
                   {list!.map((r) => (
                     <tr key={r.employeeId}>
                       <td className="px-3 py-2 pl-5">{r.employeeCode} · {r.employeeName}</td>
-                      <td className="px-3 py-2 text-slate-600">{r.method === 1 ? 'Timesheet' : 'Allocation'}</td>
+                      <td className="px-3 py-2 text-ink-2">{r.method === 1 ? 'Timesheet' : 'Allocation'}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{r.hours || '–'}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{r.allocatedDays || '–'}</td>
                       <td className="px-3 py-2 pr-5 text-right tabular-nums">{money(r.cost)}</td>

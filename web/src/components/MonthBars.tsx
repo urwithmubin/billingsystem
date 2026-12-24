@@ -29,18 +29,18 @@ export function MonthBars({ months, series, values, title }: Props) {
   return (
     <figure className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <figcaption className="text-sm font-medium text-slate-900">{title}</figcaption>
-        <div className="flex items-center gap-4 text-xs text-slate-600">
+        <figcaption className="text-[15px] font-semibold text-ink">{title}</figcaption>
+        <div className="flex items-center gap-4 text-xs text-ink-2">
           {series.map((s) => (
-            <span key={s.key} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />{s.label}</span>
+            <span key={s.key} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: s.color }} />{s.label}</span>
           ))}
-          <button type="button" className="text-brand-700 hover:underline" onClick={() => setTable(!table)}>{table ? 'Show chart' : 'Show table'}</button>
+          <button type="button" className="link" onClick={() => setTable(!table)}>{table ? 'Show chart' : 'Show table'}</button>
         </div>
       </div>
       {table ? (
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-slate-500"><tr><th className="py-1 font-medium">Month</th>{series.map((s) => <th key={s.key} className="py-1 text-right font-medium">{s.label}</th>)}</tr></thead>
-          <tbody className="divide-y divide-slate-100">
+          <thead className="text-left text-xs text-muted"><tr><th className="py-1 font-medium">Month</th>{series.map((s) => <th key={s.key} className="py-1 text-right font-medium">{s.label}</th>)}</tr></thead>
+          <tbody className="divide-y divide-rule">
             {months.map((m, i) => <tr key={m}><td className="py-1">{monthLabel(m)}</td>{series.map((s) => <td key={s.key} className="py-1 text-right tabular-nums">{money(values[s.key][i])}</td>)}</tr>)}
           </tbody>
         </table>
@@ -49,33 +49,33 @@ export function MonthBars({ months, series, values, title }: Props) {
           <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={title} onMouseLeave={() => setHover(null)}>
             {ticks.map((t) => (
               <g key={t}>
-                <line x1={left} x2={width} y1={y(t)} y2={y(t)} stroke="#e2e8f0" strokeWidth={1} />
-                <text x={left - 6} y={y(t) + 4} textAnchor="end" className="fill-slate-500 text-[10px]">{compact(t)}</text>
+                <line x1={left} x2={width} y1={y(t)} y2={y(t)} className="stroke-rule" strokeWidth={1} />
+                <text x={left - 6} y={y(t) + 4} textAnchor="end" className="fill-muted text-[10px]">{compact(t)}</text>
               </g>
             ))}
             {months.map((m, i) => {
               const x0 = left + band * i + (band - barWidth * series.length - 2 * (series.length - 1)) / 2
               return (
                 <g key={m}>
-                  {hover === i && <rect x={left + band * i} y={top} width={band} height={height - top - bottom} fill="#f1f5f9" />}
+                  {hover === i && <rect x={left + band * i} y={top} width={band} height={height - top - bottom} className="fill-sunken" />}
                   {series.map((s, j) => {
                     const v = values[s.key][i]
                     const h = Math.max(0, y(0) - y(v))
-                    return <path key={s.key} d={roundedTop(x0 + j * (barWidth + 2), y(0) - h, barWidth, h, Math.min(4, h))} fill={s.color} />
+                    return <path key={s.key} d={roundedTop(x0 + j * (barWidth + 2), y(0) - h, barWidth, h, Math.min(4, h))} style={{ fill: s.color }} />
                   })}
-                  <text x={left + band * i + band / 2} y={height - 6} textAnchor="middle" className="fill-slate-500 text-[10px]">{monthLabel(m)}</text>
+                  <text x={left + band * i + band / 2} y={height - 6} textAnchor="middle" className="fill-muted text-[10px]">{monthLabel(m)}</text>
                   <rect x={left + band * i} y={0} width={band} height={height} fill="transparent" onMouseEnter={() => setHover(i)} />
                 </g>
               )
             })}
           </svg>
           {hover !== null && (
-            <div className="pointer-events-none absolute top-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs shadow-md"
+            <div className="pointer-events-none absolute top-2 rounded-control border border-rule bg-surface px-3 py-2 text-xs shadow-pop"
               style={{ left: `${Math.min(75, ((left + band * hover + band) / width) * 100)}%` }}>
-              <p className="mb-1 font-medium text-slate-900">{monthLabel(months[hover])}</p>
+              <p className="mb-1 font-medium text-ink">{monthLabel(months[hover])}</p>
               {series.map((s) => (
-                <p key={s.key} className="flex items-center gap-1.5 text-slate-700">
-                  <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />{s.label}: ₹{money(values[s.key][hover])}
+                <p key={s.key} className="flex items-center gap-1.5 text-ink-2">
+                  <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: s.color }} />{s.label}: ₹{money(values[s.key][hover])}
                 </p>
               ))}
             </div>

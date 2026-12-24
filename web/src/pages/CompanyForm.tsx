@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { ApiError, api, json, type Problem } from '../lib/api'
 import type { Company, Currency } from '../lib/types'
-import { Alert, Button, Field, Input, Select, fieldErrors } from '../components/ui'
+import { Alert, Button, DialogFooter, Field, Input, Select, fieldErrors } from '../components/ui'
 
 type Props = { company?: Company; onSaved: (company: Company) => void }
 
@@ -102,9 +102,9 @@ export function CompanyForm({ company, onSaved }: Props) {
           Active
         </label>
       </div>
-      <div className="flex justify-end">
+      <DialogFooter>
         <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save company'}</Button>
-      </div>
+      </DialogFooter>
     </form>
   )
 }

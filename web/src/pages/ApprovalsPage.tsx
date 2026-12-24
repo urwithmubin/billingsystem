@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { money } from '../lib/format'
 import { DataTable } from '../components/DataTable'
-import { Card } from '../components/ui'
+import { Badge, Card, PageHeader } from '../components/ui'
 
 type Task = { id: string; kind: number; documentId: string; documentNo: string | null; summary: string; amount: number; level: number; levelName: string; submittedByName: string | null; submittedAt: string; escalatedAt?: string | null }
 
@@ -20,20 +20,19 @@ export function ApprovalsPage() {
   const tasks = useQuery({ queryKey: ['approvals', 'inbox'], queryFn: () => api<Task[]>('/approvals/inbox') })
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Waiting for my approval</h1>
-        <Link to="/account#delegation" className="text-sm font-medium text-brand-700 hover:underline">Going on leave? Hand over your approvals →</Link>
-      </div>
-      <Card title={tasks.data ? `${tasks.data.length} waiting` : ''}>
+      <PageHeader title="Waiting for my approval" actions={<>
+        <Link to="/account#delegation" className="text-sm link">Going on leave? Hand over your approvals</Link>
+      </>} />
+      <Card title={tasks.data ? `${tasks.data.length} waiting` : 'Waiting'}>
         <DataTable
           rows={tasks.data}
-          loading={tasks.isLoading}
+          loading={tasks.isLoading} error={tasks.isError}
           empty="Nothing is waiting for you."
           onRowClick={(t) => navigate(approvalKinds[t.kind].path(t.documentId))}
           columns={[
             { header: 'Type', cell: (t) => approvalKinds[t.kind]?.label },
-            { header: 'Number', cell: (t) => <span className="font-medium text-brand-700">{t.documentNo ?? '–'}</span> },
-            { header: 'Summary', cell: (t) => <span>{t.summary}{t.escalatedAt && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">Escalated</span>}</span> },
+            { header: 'Number', cell: (t) => <span className="font-medium text-accent-700">{t.documentNo ?? '–'}</span> },
+            { header: 'Summary', cell: (t) => <span>{t.summary}{t.escalatedAt && <span className="ml-2"><Badge tone="warn">Escalated</Badge></span>}</span> },
             { header: 'Level', cell: (t) => `${t.level} · ${t.levelName}`, className: 'hidden md:table-cell' },
             { header: 'From', cell: (t) => t.submittedByName ?? '–', className: 'hidden md:table-cell' },
             { header: 'Waiting since', cell: (t) => new Date(t.submittedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }), className: 'hidden lg:table-cell' },

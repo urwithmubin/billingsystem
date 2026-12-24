@@ -6,7 +6,7 @@ import type { Paged } from '../../lib/types'
 import { useAccess } from '../../lib/access'
 import { date, money, today } from '../../lib/format'
 import { DocumentStatus } from '../../components/DocumentStatus'
-import { Button, Card, Field, Input, Select } from '../../components/ui'
+import { Button, Card, Field, Input, PageState, Select } from '../../components/ui'
 import { claimKinds, claimStatuses, type Advance, type ClaimSummary, type Travel } from './claimTypes'
 import { ClaimFooter, ClaimToolbar, useClaim } from './ClaimWorkflow'
 import { PartyFields, useParties } from './ClaimParties'
@@ -16,7 +16,7 @@ const kind = claimKinds.advances
 export function AdvancePage() {
   const { id } = useParams()
   const advance = useQuery({ queryKey: [kind.api, id], queryFn: () => api<Advance>(`${kind.api}/${id}`), enabled: !!id })
-  if (id && !advance.data) return <p className="text-sm text-slate-500">{advance.isError ? 'This advance could not be loaded.' : 'Loading…'}</p>
+  if (id && !advance.data) return <PageState error={advance.isError && 'This advance could not be loaded.'} />
   return <Editor key={advance.data?.header.rowVersion ?? 'new'} advance={advance.data ?? null} />
 }
 
@@ -81,12 +81,12 @@ function Editor({ advance }: { advance: Advance | null }) {
 
       {advance && status >= 5 && (
         <Card title={status === 6 ? `Settled on ${date(advance.settledOn)}` : 'Expenses against this advance'}>
-          {advance.expenses.length === 0 ? <p className="text-sm text-slate-500">No expenses yet. The employee adds expenses and picks this advance on them.</p> : (
-            <ul className="divide-y divide-slate-100 text-sm">
+          {advance.expenses.length === 0 ? <p className="text-sm text-muted">No expenses yet. The employee adds expenses and picks this advance on them.</p> : (
+            <ul className="divide-y divide-rule text-sm">
               {advance.expenses.map((e) => (
                 <li key={e.expenseId} className="flex items-center justify-between gap-3 py-2">
-                  <Link className="text-brand-700 hover:underline" to={`/expenses/${e.expenseId}`}>{e.expenseNo ?? 'Draft'}</Link>
-                  <span className="text-slate-500">{date(e.expenseDate)}</span>
+                  <Link className="link" to={`/expenses/${e.expenseId}`}>{e.expenseNo ?? 'Draft'}</Link>
+                  <span className="text-muted">{date(e.expenseDate)}</span>
                   <DocumentStatus status={e.status} labels={claimStatuses} />
                   <span className="tabular-nums">₹{money(e.netTotal)}</span>
                 </li>
@@ -94,14 +94,14 @@ function Editor({ advance }: { advance: Advance | null }) {
             </ul>
           )}
           {status === 6 && (
-            <dl className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-sm">
+            <dl className="mt-4 space-y-1 border-t border-rule pt-3 text-sm">
               <div className="flex justify-between"><dt>Advance</dt><dd>₹{money(advance.amount)}</dd></div>
               <div className="flex justify-between"><dt>Expenses adjusted</dt><dd>₹{money(advance.settledExpenses)}</dd></div>
               {advance.refundAmount > 0 && <div className="flex justify-between font-medium"><dt>Refunded by employee</dt><dd>₹{money(advance.refundAmount)} · {advance.refundReference}</dd></div>}
               {advance.additionalAmount > 0 && (
                 <div className="flex justify-between font-medium">
                   <dt>Payable to employee</dt>
-                  <dd>₹{money(advance.additionalAmount)} · <Link className="text-brand-700 hover:underline" to={`/reimbursements/${advance.reimbursementId}`}>{advance.reimbursementNo}</Link></dd>
+                  <dd>₹{money(advance.additionalAmount)} · <Link className="link" to={`/reimbursements/${advance.reimbursementId}`}>{advance.reimbursementNo}</Link></dd>
                 </div>
               )}
             </dl>

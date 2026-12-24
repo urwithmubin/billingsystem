@@ -1,14 +1,15 @@
+import type { Tone } from '../../components/ui'
 /** Shared by expenses, travel requests, advances and reimbursements (same numbers as the API's ClaimStatus). */
-export const claimStatuses: Record<number, { label: string; tone: string }> = {
-  1: { label: 'Draft', tone: 'bg-slate-100 text-slate-700 ring-slate-200' },
-  2: { label: 'Submitted', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  3: { label: 'Approved', tone: 'bg-sky-50 text-sky-800 ring-sky-200' },
-  4: { label: 'Rejected', tone: 'bg-red-50 text-red-700 ring-red-200' },
-  5: { label: 'Paid', tone: 'bg-green-50 text-green-700 ring-green-200' },
-  6: { label: 'Settled', tone: 'bg-green-50 text-green-700 ring-green-200' },
-  7: { label: 'Completed', tone: 'bg-green-50 text-green-700 ring-green-200' },
-  8: { label: 'Cancelled', tone: 'bg-slate-100 text-slate-500 ring-slate-200' },
-  9: { label: 'Partly paid', tone: 'bg-teal-50 text-teal-700 ring-teal-200' },
+export const claimStatuses: Record<number, { label: string; tone: Tone }> = {
+  1: { label: 'Draft', tone: 'neutral' },
+  2: { label: 'Submitted', tone: 'warn' },
+  3: { label: 'Approved', tone: 'info' },
+  4: { label: 'Rejected', tone: 'bad' },
+  5: { label: 'Paid', tone: 'good' },
+  6: { label: 'Settled', tone: 'good' },
+  7: { label: 'Completed', tone: 'good' },
+  8: { label: 'Cancelled', tone: 'neutral' },
+  9: { label: 'Partly paid', tone: 'info' },
 }
 
 export const payoutModes: Record<number, string> = { 1: 'Cash', 2: 'Bank transfer', 3: 'Cheque', 4: 'Card', 5: 'Online / UPI', 6: 'Other' }

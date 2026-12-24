@@ -4,7 +4,7 @@ import { api, json } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { useAccess } from '../../lib/access'
 import { DataTable } from '../../components/DataTable'
-import { Alert, Button, Card, Field, Input, Modal, fieldErrors } from '../../components/ui'
+import { Alert, Button, Card, DialogFooter, Field, Input, Modal, PageHeader, fieldErrors } from '../../components/ui'
 
 type Role = { id: string; name: string; description: string | null; permissions: string[]; isSystem: boolean; userCount: number; rowVersion: number }
 type Permission = { code: string; group: string; description: string }
@@ -16,14 +16,13 @@ export function RolesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Roles</h1>
+      <PageHeader title="Roles" actions={<>
         {can('setup.users.manage') && <Button onClick={() => setEditing('new')}>New role</Button>}
-      </div>
+      </>} />
       <Card>
         <DataTable
           rows={roles.data}
-          loading={roles.isLoading}
+          loading={roles.isLoading} error={roles.isError}
           onRowClick={can('setup.users.manage') ? setEditing : undefined}
           columns={[
             { header: 'Role', cell: (r) => <span className="font-medium">{r.name}</span> },
@@ -54,7 +53,7 @@ function RoleEditor({ role, onClose }: { role: Role | null; onClose: () => void 
   }
 
   return (
-    <Modal title={role ? `Edit ${role.name}` : 'New role'} open onClose={onClose}>
+    <Modal title={role ? `Edit ${role.name}` : 'New role'} open sheet onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {(save.problem?.title && !save.problem.errors) && <Alert>{save.problem.title}</Alert>}
         {remove.problem && <Alert>{remove.problem.title}</Alert>}
@@ -65,7 +64,7 @@ function RoleEditor({ role, onClose }: { role: Role | null; onClose: () => void 
         <div className="space-y-4">
           {groups.map(([group, permissions]) => (
             <fieldset key={group}>
-              <legend className="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">{group}</legend>
+              <legend className="mb-1.5 text-sm font-semibold text-ink">{group}</legend>
               <div className="grid gap-1.5 sm:grid-cols-2">
                 {permissions!.map((p) => (
                   <label key={p.code} className="flex items-start gap-2 text-sm">
@@ -76,10 +75,10 @@ function RoleEditor({ role, onClose }: { role: Role | null; onClose: () => void 
             </fieldset>
           ))}
         </div>
-        <div className="flex justify-between">
+        <DialogFooter>
           {role && !role.isSystem ? <Button type="button" variant="secondary" onClick={() => remove.mutate(undefined)}>Delete role</Button> : <span />}
           <Button type="submit" disabled={save.isPending}>Save role</Button>
-        </div>
+        </DialogFooter>
       </form>
     </Modal>
   )

@@ -20,7 +20,7 @@ export function TaxSummaryPage() {
   return (
     <div className="space-y-6">
       <ReportHeader title="Tax summary" subtitle="Posted invoices less credit notes, and approved expenses, by tax. Defaults to this month." path={path} fileName="tax-summary" />
-      <div className="flex flex-wrap items-end gap-3 print:hidden">
+      <div className="filter-bar">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={filters.get('to')} onChange={(e) => filters.set('to', e.target.value)} /></Field>
       </div>
@@ -28,22 +28,22 @@ export function TaxSummaryPage() {
         <Card title="Net position">
           <Totals cells={[['Output GST', money(total('Output'))], ['Input GST', money(total('Input'))], ['Net GST payable', money(total('Output') - total('Input'))],
             ['TDS receivable', money(total('Deducted by'))], ['TDS payable', money(total('Deducted from'))]]} bare />
-          <p className="mt-2 text-xs text-slate-500">Indicative: input GST is shown as booked, before any eligibility checks your accountant applies.</p>
+          <p className="mt-2 text-xs text-muted">Indicative: input GST is shown as booked, before any eligibility checks your accountant applies.</p>
         </Card>
       )}
-      {rows.isLoading && <p className="text-sm text-slate-500">Loading…</p>}
-      {rows.data?.length === 0 && <Card><p className="text-sm text-slate-500">No taxes in this period.</p></Card>}
+      {rows.isLoading && <p className="text-sm text-muted">Loading…</p>}
+      {rows.data?.length === 0 && <Card><p className="text-sm text-muted">No taxes in this period.</p></Card>}
       {sections.map(([section, items]) => (
         <Card key={section} title={section}>
-          <div className="-mx-5 overflow-x-auto">
+          <div className="relative -mx-5 overflow-x-auto first:-mt-5 last:-mb-5">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs tracking-wide text-slate-500 uppercase">
+              <thead className="table-head">
                 <tr><th className="px-5 py-2 font-medium">Tax</th><th className="px-3 py-2 text-right font-medium">Rate</th><th className="px-3 py-2 text-right font-medium">On</th><th className="px-5 py-2 text-right font-medium">Amount</th></tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-rule">
                 {items!.map((r) => (
                   <tr key={r.code + r.rate}>
-                    <td className="px-5 py-2"><span className="font-medium">{r.code}</span> <span className="text-slate-500">{r.name}</span></td>
+                    <td className="px-5 py-2"><span className="font-medium">{r.code}</span> <span className="text-muted">{r.name}</span></td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.rate}%</td>
                     <td className="px-3 py-2 text-right tabular-nums">{money(r.baseAmount)}</td>
                     <td className="px-5 py-2 text-right font-medium tabular-nums">{money(r.amount)}</td>

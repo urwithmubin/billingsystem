@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { useList } from '../../lib/options'
-import { date, money } from '../../lib/format'
+import { count, date, money } from '../../lib/format'
 import { useUrlFilters } from '../../components/ListFilters'
 import { DataTable } from '../../components/DataTable'
-import { Button, Card, Field, Input, Select } from '../../components/ui'
+import { Card, Field, Input, Select, Tabs } from '../../components/ui'
 import { ReportHeader, Totals } from './ReportHeader'
 
 type Statement = {
@@ -29,16 +29,13 @@ export function StatementPage() {
   return (
     <div className="space-y-6">
       <ReportHeader
-        title={s ? `Statement · ${s.partyName}` : vendor ? 'Vendor statement' : 'Customer statement'}
-        subtitle={s ? `${date(s.from)} to ${date(s.to)} · ${vendor ? 'positive balance = we owe the vendor' : 'positive balance = the customer owes us'}` : 'Pick a party to see every invoice, receipt, credit note, bill and payment with a running balance.'}
+        title={s ? `Statement for ${s.partyName}` : vendor ? 'Vendor statement' : 'Customer statement'}
+        subtitle={s ? `${date(s.from)} to ${date(s.to)}. ${vendor ? 'A positive balance is what we owe the vendor.' : 'A positive balance is what the customer owes us.'}` : 'Pick a party to see every invoice, receipt, credit note, bill and payment with a running balance.'}
         path={partyId ? path : undefined}
         fileName={s ? `statement-${s.partyCode}` : undefined}
       />
-      <div className="flex flex-wrap items-end gap-3 print:hidden">
-        <div className="flex gap-2">
-          <Button variant={vendor ? 'secondary' : 'primary'} onClick={() => { filters.set('party', ''); }}>Customer</Button>
-          <Button variant={vendor ? 'primary' : 'secondary'} onClick={() => filters.set('party', 'vendor')}>Vendor</Button>
-        </div>
+      <Tabs label="Statement for" value={vendor ? 'vendor' : ''} onChange={(k) => filters.set('party', k)} items={[['', 'Customer'], ['vendor', 'Vendor']]} />
+      <div className="filter-bar">
         <Field label={vendor ? 'Vendor' : 'Customer'}>
           <Select className="w-64" value={list.some((x) => x.id === partyId) ? partyId : ''} onChange={(e) => filters.set('id', e.target.value)}>
             <option value="">Select…</option>
@@ -50,10 +47,10 @@ export function StatementPage() {
       </div>
 
       {partyId && (
-        <Card title={s ? `${s.lines.length} entries` : 'Loading…'}>
+        <Card title={s ? count(s.lines.length, 'entry', 'entries') : 'Entries'}>
           <DataTable
             rows={s?.lines.map((l, i) => ({ ...l, id: String(i) }))}
-            loading={data.isLoading}
+            loading={data.isLoading} error={data.isError}
             empty="Nothing in this period."
             columns={[
               { header: 'Date', cell: (l) => date(l.date), className: 'whitespace-nowrap' },

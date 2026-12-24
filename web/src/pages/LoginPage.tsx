@@ -4,16 +4,42 @@ import { ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { Alert, Button, Field, Input } from '../components/ui'
 
+const modules = [
+  ['Sales', 'Orders, invoices, receipts and credit notes'],
+  ['Expenses and claims', 'Bills, travel, advances and reimbursements'],
+  ['Store', 'Receipts, issues and stock value'],
+  ['Projects', 'Budget against actual cost and profit'],
+] as const
+
+const Mark = () => <span className="grid size-9 shrink-0 place-items-center rounded-card bg-accent-500 text-base font-bold text-white">B</span>
+
+/** The frame of every signed-out page: the form, and beside it on wide screens what the platform covers. */
 export function AuthCard({ title, subtitle, children, onSubmit }: { title: string; subtitle?: string; children: React.ReactNode; onSubmit: (e: FormEvent) => void }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-brand-900 p-4">
-      <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl sm:p-8">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-          {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+    <div className="grid min-h-screen bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <main className="flex flex-col px-5 py-6 sm:px-10">
+        <p className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight"><Mark /> Billing Platform</p>
+        <form onSubmit={onSubmit} className="m-auto w-full max-w-sm space-y-5 py-10">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+            {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
+          </div>
+          {children}
+        </form>
+      </main>
+      <aside className="hidden flex-col justify-center bg-sidebar-900 px-12 py-10 text-sidebar-text lg:flex xl:px-20">
+        <div className="max-w-md">
+          <p className="text-3xl leading-tight font-semibold tracking-tight text-balance text-white">Billing, stores, claims and project cost in one set of books.</p>
+          <dl className="mt-10 divide-y divide-white/10 border-y border-white/10">
+            {modules.map(([name, about]) => (
+              <div key={name} className="grid grid-cols-[10rem_1fr] gap-4 py-3.5 text-sm">
+                <dt className="font-medium text-white">{name}</dt>
+                <dd className="text-sidebar-muted">{about}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        {children}
-      </form>
+      </aside>
     </div>
   )
 }
@@ -75,7 +101,7 @@ export function LoginPage() {
           <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" inputMode="text" required autoFocus maxLength={12} />
         </Field>
         <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Checking…' : 'Verify'}</Button>
-        <button type="button" className="w-full text-sm text-slate-500 hover:underline" onClick={() => { setMfaToken(null); setCode(''); setError(null) }}>Back</button>
+        <Button type="button" variant="ghost" className="w-full" onClick={() => { setMfaToken(null); setCode(''); setError(null) }}>Back</Button>
       </AuthCard>
     )
   }
@@ -94,10 +120,10 @@ export function LoginPage() {
       </Field>
       <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
       <p className="text-center text-sm">
-        <Link to="/forgot-password" state={{ tenantCode: form.tenantCode, email: form.email }} className="text-brand-700 hover:underline">Forgot password?</Link>
+        <Link to="/forgot-password" state={{ tenantCode: form.tenantCode, email: form.email }} className="link">Forgot password?</Link>
       </p>
-      <p className="border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
-        New here? <Link to="/signup" className="font-medium text-brand-700 hover:underline">Start a free trial</Link>
+      <p className="border-t border-rule pt-4 text-center text-sm text-ink-2">
+        New here? <Link to="/signup" className="link">Start a free trial</Link>
       </p>
     </AuthCard>
   )

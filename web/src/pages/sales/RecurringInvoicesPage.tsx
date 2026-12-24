@@ -5,7 +5,7 @@ import { api, json } from '../../lib/api'
 import { date, money, today } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { DataTable } from '../../components/DataTable'
-import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { Alert, Badge, Button, Card, DialogFooter, Field, Input, Modal, PageHeader, Select, fieldErrors } from '../../components/ui'
 
 export type Recurring = {
   id: string; name: string; sourceInvoiceId: string; customerName: string; amount: number; frequency: number; startOn: string; nextRunOn: string
@@ -25,31 +25,25 @@ export function RecurringInvoicesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Recurring invoices</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          Each schedule creates a draft copy of an invoice on its date (same customer, lines and taxes) and e-mails its owner to review and submit it.
-          To add one, open an invoice and choose <strong>Make recurring</strong>. If a run fails, for example because the customer was deactivated, the schedule pauses and the owner is told why.
-        </p>
-      </div>
+      <PageHeader title="Recurring invoices" subtitle={<>Each schedule creates a draft copy of an invoice on its date (same customer, lines and taxes) and e-mails its owner to review and submit it. To add one, open an invoice and choose <strong>Make recurring</strong>. If a run fails, for example because the customer was deactivated, the schedule pauses and the owner is told why.</>} />
       {run.problem && <Alert>{run.problem.title}</Alert>}
       <Card title={list.data ? `${list.data.length} schedule${list.data.length === 1 ? '' : 's'}` : ''}>
         <DataTable
           rows={list.data}
-          loading={list.isLoading}
+          loading={list.isLoading} error={list.isError}
           empty="No recurring invoices yet."
           columns={[
-            { header: 'Name', cell: (r) => <span><span className="font-medium">{r.name}</span><span className="block text-xs text-slate-500">{r.customerName}</span></span> },
+            { header: 'Name', cell: (r) => <span><span className="font-medium">{r.name}</span><span className="block text-xs text-muted">{r.customerName}</span></span> },
             { header: 'How often', cell: (r) => frequencyLabel(r.frequency), className: 'hidden md:table-cell' },
             { header: 'Next', cell: (r) => (r.isActive ? date(r.nextRunOn) : '–'), className: 'whitespace-nowrap' },
             { header: 'Ends', cell: (r) => date(r.endOn), className: 'hidden lg:table-cell whitespace-nowrap' },
-            { header: 'Created', cell: (r) => r.lastInvoiceId ? <Link className="text-brand-700 hover:underline" to={`/sales/invoices/${r.lastInvoiceId}`}>{r.generatedCount} · latest</Link> : r.generatedCount, className: 'hidden md:table-cell' },
+            { header: 'Created', cell: (r) => r.lastInvoiceId ? <Link className="link" to={`/sales/invoices/${r.lastInvoiceId}`}>{r.generatedCount} · latest</Link> : r.generatedCount, className: 'hidden md:table-cell' },
             { header: 'Owner', cell: (r) => r.ownerName, className: 'hidden lg:table-cell' },
             { header: 'Amount', cell: (r) => money(r.amount), className: 'text-right' },
             {
               header: 'Status', cell: (r) => r.isActive
-                ? <span className="text-xs font-medium text-green-700">Active</span>
-                : <span className="text-xs font-medium text-amber-700" title={r.lastError ?? ''}>Paused{r.lastError ? ': ' + r.lastError : ''}</span>,
+                ? <Badge tone="good">Active</Badge>
+                : <Badge tone="warn">Paused{r.lastError ? ': ' + r.lastError : ''}</Badge>,
             },
             {
               header: '', cell: (r) => (
@@ -92,11 +86,11 @@ function EditRecurring({ schedule, onClose }: { schedule: Recurring; onClose: ()
           <Field label="Last date (optional)" error={err('endOn')}><Input type="date" value={form.endOn} onChange={(e) => setForm({ ...form, endOn: e.target.value })} /></Field>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active</label>
-        {!schedule.isActive && form.isActive && <p className="text-xs text-slate-500">Resuming makes you the owner: invoices will be created with your access.</p>}
-        <div className="flex justify-between">
+        {!schedule.isActive && form.isActive && <p className="text-xs text-muted">Resuming makes you the owner: invoices will be created with your access.</p>}
+        <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => remove.mutate(undefined)}>Delete schedule</Button>
           <Button type="submit" disabled={save.isPending}>Save</Button>
-        </div>
+        </DialogFooter>
       </form>
     </Modal>
   )
@@ -113,7 +107,7 @@ export function MakeRecurringDialog({ invoiceId, customerName, onClose }: { invo
     <Modal title="Make recurring" open onClose={onClose}>
       {/* Rendered inside the invoice form, so no nested <form> here. */}
       <div className="space-y-4">
-        <p className="text-sm text-slate-600">A draft copy of this invoice will be created on each date, with the same customer, lines, taxes and payment terms. You will get an e-mail to review and submit it.</p>
+        <p className="text-sm text-ink-2">A draft copy of this invoice will be created on each date, with the same customer, lines, taxes and payment terms. You will get an e-mail to review and submit it.</p>
         {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
         <Field label="Name" error={err('name')}><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -125,7 +119,7 @@ export function MakeRecurringDialog({ invoiceId, customerName, onClose }: { invo
           <Field label="First invoice date" error={err('startOn') ?? err('sourceInvoiceId')}><Input type="date" value={form.startOn} onChange={(e) => setForm({ ...form, startOn: e.target.value })} required /></Field>
           <Field label="Last date (optional)" error={err('endOn')}><Input type="date" value={form.endOn} onChange={(e) => setForm({ ...form, endOn: e.target.value })} /></Field>
         </div>
-        <div className="flex justify-end"><Button type="button" disabled={save.isPending} onClick={() => save.mutate(undefined)}>Create schedule</Button></div>
+        <DialogFooter><Button type="button" disabled={save.isPending} onClick={() => save.mutate(undefined)}>Create schedule</Button></DialogFooter>
       </div>
     </Modal>
   )

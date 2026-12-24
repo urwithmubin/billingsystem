@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api, json } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { useUrlFilters } from '../../components/ListFilters'
-import { Alert, Button, Card, Input } from '../../components/ui'
+import { Alert, Button, Card, Input, Notice, PageHeader, SearchInput, Tabs } from '../../components/ui'
 import { mappingTypes, type MappingRow, type MappingSummary } from './accountingTypes'
 
 /** Which ledger in the accounting package each customer, vendor, tax, bank/cash mode and so on posts to (PRD section 31). */
@@ -35,23 +35,12 @@ export function MappingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Ledger mapping</h1>
-        <p className="mt-1 text-sm text-slate-500">Type the ledger name exactly as it appears in your accounting package. Vouchers cannot be exported until every ledger they use is mapped.</p>
-      </div>
+      <PageHeader title="Ledger mapping" subtitle="Type the ledger name exactly as it appears in your accounting package. Vouchers cannot be exported until every ledger they use is mapped." />
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Ledger types">
-        {Object.entries(mappingTypes).map(([key, t]) => {
-          const s = summary.data?.find((x) => x.type === key)
-          const missing = s ? s.total - s.mapped : 0
-          return (
-            <Button key={key} role="tab" aria-selected={key === type} variant={key === type ? 'primary' : 'secondary'} onClick={() => pick(key)}>
-              {t.label}
-              {s && <span className={`ml-1.5 text-xs ${key === type ? 'text-white/80' : missing > 0 && key !== 'project' ? 'text-amber-700' : 'text-slate-500'}`}>{s.mapped}/{s.total}</span>}
-            </Button>
-          )
-        })}
-      </div>
+      <Tabs label="Ledger types" value={type} onChange={pick} items={Object.entries(mappingTypes).map(([key, t]) => {
+        const s = summary.data?.find((x) => x.type === key)
+        return [key as keyof typeof mappingTypes, s ? `${t.label} (${s.mapped} of ${s.total})` : t.label] as const
+      })} />
 
       <Card
         title={mappingTypes[type].label}
@@ -62,24 +51,24 @@ export function MappingsPage() {
           </div>
         }
       >
-        <p className="-mt-1 mb-4 text-sm text-slate-500">{mappingTypes[type].hint}</p>
+        <p className="-mt-1 mb-4 text-sm text-muted">{mappingTypes[type].hint}</p>
         {save.problem && <div className="mb-4"><Alert>{save.problem.errors ? Object.values(save.problem.errors).flat().join(' ') : save.problem.title}</Alert></div>}
-        {saved && <p role="status" className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Ledgers saved.</p>}
+        {saved && <div className="mb-4"><Notice tone="good">Ledgers saved.</Notice></div>}
         {(rows.data?.length ?? 0) > 10 && (
-          <div className="mb-4 max-w-xs"><Input type="search" placeholder="Search" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+          <div className="mb-4"><SearchInput placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         )}
-        <div className="-mx-5 overflow-x-auto">
+        <div className="relative -mx-5 overflow-x-auto first:-mt-5 last:-mb-5">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+            <thead className="table-head">
               <tr><th className="px-5 py-2.5 font-medium">Code</th><th className="px-5 py-2.5 font-medium">Name</th><th className="px-5 py-2.5 font-medium">Ledger</th></tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.isLoading && <tr><td colSpan={3} className="px-5 py-6 text-slate-500">Loading…</td></tr>}
-              {visible?.length === 0 && <tr><td colSpan={3} className="px-5 py-6 text-slate-500">Nothing to map here yet.</td></tr>}
+            <tbody className="divide-y divide-rule">
+              {rows.isLoading && <tr><td colSpan={3} className="px-5 py-6 text-muted">Loading…</td></tr>}
+              {visible?.length === 0 && <tr><td colSpan={3} className="px-5 py-6 text-muted">Nothing to map here yet.</td></tr>}
               {visible?.map((r) => (
-                <tr key={r.key} className={edits[r.key] !== undefined ? 'bg-amber-50/50' : ''}>
-                  <td className="px-5 py-2 whitespace-nowrap text-slate-600">{r.code}</td>
-                  <td className="px-5 py-2 text-slate-900">{r.name}</td>
+                <tr key={r.key} className={edits[r.key] !== undefined ? 'bg-warn-tint/50' : ''}>
+                  <td className="px-5 py-2 whitespace-nowrap text-ink-2">{r.code}</td>
+                  <td className="px-5 py-2 text-ink">{r.name}</td>
                   <td className="w-1/2 px-5 py-1.5">
                     <Input aria-label={`Ledger for ${r.name}`} maxLength={200} placeholder={type === 'project' ? `Cost centre (default ${r.code})` : 'Not mapped'}
                       value={value(r)} onChange={(e) => edit(r.key, e.target.value)} />

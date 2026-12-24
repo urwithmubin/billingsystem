@@ -4,7 +4,7 @@ import { api, json } from '../../lib/api'
 import { date } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { DataTable } from '../../components/DataTable'
-import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { Alert, Badge, Button, Card, DialogFooter, Field, Input, Modal, PageHeader, Select, fieldErrors } from '../../components/ui'
 
 type Schedule = {
   id: string; name: string; report: string; reportTitle: string; format: string; frequency: number; recipients: string[]; nextRunOn: string
@@ -25,32 +25,26 @@ export function ReportSchedulesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Scheduled reports</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-600">
-            E-mail a report as an Excel or CSV attachment every day, week or month. It runs with your access, so recipients see only what you can see.
-          </p>
-        </div>
+      <PageHeader title="Scheduled reports" subtitle="E-mail a report as an Excel or CSV attachment every day, week or month. It runs with your access, so recipients see only what you can see." actions={<>
         <Button onClick={() => setEditing('new')}>New schedule</Button>
-      </div>
+      </>} />
       {send.problem && <Alert>{send.problem.title}</Alert>}
-      {sent && <p className="text-sm text-green-700">{sent}</p>}
+      {sent && <p className="text-sm text-good">{sent}</p>}
       <Card>
         <DataTable
           rows={list.data}
-          loading={list.isLoading}
+          loading={list.isLoading} error={list.isError}
           empty="No scheduled reports yet."
           columns={[
-            { header: 'Name', cell: (s) => <span><span className="font-medium">{s.name}</span><span className="block text-xs text-slate-500">{s.reportTitle} · {s.format === 'csv' ? 'CSV' : 'Excel'}</span></span> },
+            { header: 'Name', cell: (s) => <span><span className="font-medium">{s.name}</span><span className="block text-xs text-muted">{s.reportTitle} · {s.format === 'csv' ? 'CSV' : 'Excel'}</span></span> },
             { header: 'How often', cell: (s) => frequencies.find(([v]) => v === s.frequency)?.[1], className: 'hidden md:table-cell' },
-            { header: 'Next', cell: (s) => s.isActive ? <span>{date(s.nextRunOn)}<span className="block text-xs text-slate-500">covers {s.nextPeriod}</span></span> : '–', className: 'whitespace-nowrap' },
+            { header: 'Next', cell: (s) => s.isActive ? <span>{date(s.nextRunOn)}<span className="block text-xs text-muted">covers {s.nextPeriod}</span></span> : '–', className: 'whitespace-nowrap' },
             { header: 'Recipients', cell: (s) => <span className="text-sm">{s.recipients.join(', ')}</span>, className: 'hidden lg:table-cell' },
             { header: 'Sent', cell: (s) => s.sentCount, className: 'hidden md:table-cell' },
             {
               header: 'Status', cell: (s) => s.isActive
-                ? <span className="text-xs font-medium text-green-700">Active</span>
-                : <span className="text-xs font-medium text-amber-700">Paused{s.lastError ? `: ${s.lastError}` : ''}</span>,
+                ? <Badge tone="good">Active</Badge>
+                : <Badge tone="warn">Paused{s.lastError ? `: ${s.lastError}` : ''}</Badge>,
             },
             {
               header: '', cell: (s) => (
@@ -106,10 +100,10 @@ function EditSchedule({ schedule, onClose }: { schedule: Schedule | null; onClos
           <Input value={form.recipients} onChange={(e) => setForm({ ...form, recipients: e.target.value })} placeholder="finance@example.com, ceo@example.com" required />
         </Field>
         {schedule && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active</label>}
-        <div className="flex justify-between">
+        <DialogFooter>
           {schedule ? <Button type="button" variant="ghost" onClick={() => remove.mutate(undefined)}>Delete</Button> : <span />}
           <Button type="submit" disabled={save.isPending}>Save</Button>
-        </div>
+        </DialogFooter>
       </form>
     </Modal>
   )
