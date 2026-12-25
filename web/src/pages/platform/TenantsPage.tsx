@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, json } from '../../lib/api'
-import { date } from '../../lib/format'
+import { count, date } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { DataTable } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
-import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { Alert, Button, Card, DialogFooter, Field, Input, Modal, Notice, PageHeader, Select, type Tone, fieldErrors } from '../../components/ui'
 import { subscriptionStates, type UpgradeRequest } from '../../lib/subscription'
 import type { Plan } from './PlansPage'
 
@@ -21,10 +21,10 @@ const addDays = (days: number) => {
   return d.toLocaleDateString('en-CA')
 }
 
-const tenantStatuses: Record<number, { label: string; tone: string }> = {
-  1: { label: 'Active', tone: 'bg-green-50 text-green-700 ring-green-200' },
-  2: { label: 'Suspended', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  3: { label: 'Closed', tone: 'bg-slate-100 text-slate-500 ring-slate-200' },
+const tenantStatuses: Record<number, { label: string; tone: Tone }> = {
+  1: { label: 'Active', tone: 'good' },
+  2: { label: 'Suspended', tone: 'warn' },
+  3: { label: 'Closed', tone: 'neutral' },
 }
 
 const blank = { code: '', name: '', adminEmail: '', adminName: '', adminPassword: '' }
@@ -67,29 +67,25 @@ export function TenantsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Tenants</h1>
-          <p className="mt-1 text-sm text-slate-500">Each tenant is a separate customer workspace with its own users, companies and data.</p>
-        </div>
+      <PageHeader title="Tenants" subtitle="Each tenant is a separate customer workspace with its own users, companies and data." actions={<>
         <Button onClick={() => { create.setProblem(null); setCreating(true) }}>New tenant</Button>
-      </div>
+      </>} />
 
       {created && (
-        <p className="rounded-md bg-green-50 px-4 py-2 text-sm text-green-800">
+        <Notice tone="good">
           {created.name} is ready. Its admin signs in with organization code <strong>{created.code}</strong> and {created.adminEmail}.
-        </p>
+        </Notice>
       )}
       {change.problem && <Alert>{change.problem.title}</Alert>}
       <PlanRequests />
 
-      <Card title={tenants.data ? `${tenants.data.length} tenants` : ''}>
+      <Card title={tenants.data ? count(tenants.data.length, 'tenant') : 'Tenants'}>
         <DataTable
           rows={tenants.data}
-          loading={tenants.isLoading}
+          loading={tenants.isLoading} error={tenants.isError}
           empty="No tenants yet."
           columns={[
-            { header: 'Code', cell: (t) => <span className="font-medium text-slate-900">{t.code}</span> },
+            { header: 'Code', cell: (t) => <span className="font-medium text-ink">{t.code}</span> },
             { header: 'Name', cell: (t) => t.name },
             { header: 'Admin', cell: (t) => t.adminEmail ?? '–', className: 'hidden md:table-cell' },
             { header: 'Users', cell: (t) => t.users, className: 'text-right' },
@@ -97,8 +93,8 @@ export function TenantsPage() {
               header: 'Plan',
               cell: (t) => (
                 <button type="button" className="text-left hover:underline" onClick={() => openPlan(t)} title="Change plan">
-                  <span className="text-slate-900">{t.planName ?? 'Unlimited'}</span>
-                  {t.subscription > 0 && <span className="block text-xs text-slate-500">
+                  <span className="text-ink">{t.planName ?? 'Unlimited'}</span>
+                  {t.subscription > 0 && <span className="block text-xs text-muted">
                     {subscriptionStates[t.subscription]?.label}{t.subscriptionEndsOn ? ` · ends ${date(t.subscriptionEndsOn)}` : ''}
                   </span>}
                 </button>
@@ -128,8 +124,8 @@ export function TenantsPage() {
             <Input required type="password" autoComplete="new-password" minLength={10} value={form.adminPassword} onChange={(e) => setForm({ ...form, adminPassword: e.target.value })} />
           </Field>
           {create.problem && !create.problem.errors && <div className="sm:col-span-2"><Alert>{create.problem.title}</Alert></div>}
-          <p className="text-xs text-slate-500 sm:col-span-2">Creates the standard roles, numbering rules and expense categories. The admin then adds companies, branches and users.</p>
-          <div className="flex justify-end sm:col-span-2"><Button type="submit" disabled={create.isPending}>Create tenant</Button></div>
+          <p className="text-xs text-muted sm:col-span-2">Creates the standard roles, numbering rules and expense categories. The admin then adds companies, branches and users.</p>
+          <DialogFooter className="sm:col-span-2"><Button type="submit" disabled={create.isPending}>Create tenant</Button></DialogFooter>
         </form>
       </Modal>
 
@@ -150,21 +146,21 @@ export function TenantsPage() {
             </Field>
           </>}
           {changePlan.problem && !changePlan.problem.errors && <div className="sm:col-span-3"><Alert>{changePlan.problem.title}</Alert></div>}
-          <p className="text-xs text-slate-500 sm:col-span-3">Takes effect for the tenant's users within a minute. Existing data above a lower limit is kept; only new records are blocked.</p>
-          <div className="flex justify-end sm:col-span-3">
+          <p className="text-xs text-muted sm:col-span-3">Takes effect for the tenant's users within a minute. Existing data above a lower limit is kept; only new records are blocked.</p>
+          <DialogFooter className="sm:col-span-3">
             <Button disabled={changePlan.isPending} onClick={() => changePlan.mutate(undefined)}>Save plan</Button>
-          </div>
+          </DialogFooter>
         </div>
       </Modal>
 
       <Modal title={`Suspend ${suspending?.code ?? ''}`} open={suspending !== null} onClose={() => setSuspending(null)}>
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">Its users are signed out and cannot sign in until you activate it again. No data is deleted.</p>
+          <p className="text-sm text-ink-2">Its users are signed out and cannot sign in until you activate it again. No data is deleted.</p>
           <Field label="Reason"><Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           {change.problem && <Alert>{change.problem.title}</Alert>}
-          <div className="flex justify-end">
+          <DialogFooter>
             <Button disabled={!reason.trim() || change.isPending} onClick={() => change.mutate({ tenant: suspending!, action: 'suspend' })}>Suspend tenant</Button>
-          </div>
+          </DialogFooter>
         </div>
       </Modal>
     </div>
@@ -183,12 +179,12 @@ function PlanRequests() {
   if (!requests.data?.length) return null
   return (
     <Card title={`${requests.data.length} plan request${requests.data.length === 1 ? '' : 's'} waiting`}>
-      <ul className="-my-2 divide-y divide-slate-100">
+      <ul className="-my-2 divide-y divide-rule">
         {requests.data.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
             <div>
-              <p className="text-slate-900"><strong>{r.tenantName}</strong> ({r.tenantCode}): {r.fromPlanName ?? 'Unlimited'} → <strong>{r.planName}</strong></p>
-              <p className="text-xs text-slate-500">{r.requestedByName} · {r.requestedByEmail} · {date(r.createdAt.slice(0, 10))}{r.note && <> · “{r.note}”</>}</p>
+              <p className="text-ink"><strong>{r.tenantName}</strong> ({r.tenantCode}): {r.fromPlanName ?? 'Unlimited'} to <strong>{r.planName}</strong></p>
+              <p className="text-xs text-muted">{r.requestedByName} · {r.requestedByEmail} · {date(r.createdAt.slice(0, 10))}{r.note && <> · “{r.note}”</>}</p>
             </div>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => { decide.setProblem(null); setNote(''); setEndsOn(''); setDeciding({ request: r, approve: false }) }}>Decline…</Button>
@@ -209,12 +205,12 @@ function PlanRequests() {
               <Input autoFocus maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
             {decide.problem && !decide.problem.errors && <Alert>{decide.problem.title}</Alert>}
-            <p className="text-xs text-slate-500">{deciding.request.requestedByEmail} gets an e-mail with the decision.</p>
-            <div className="flex justify-end">
+            <p className="text-xs text-muted">{deciding.request.requestedByEmail} gets an e-mail with the decision.</p>
+            <DialogFooter>
               <Button disabled={decide.isPending || (!deciding.approve && !note.trim())} onClick={() => decide.mutate(undefined)}>
                 {deciding.approve ? 'Approve and switch plan' : 'Decline request'}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Modal>

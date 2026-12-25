@@ -28,11 +28,11 @@ export function ForgotPasswordPage() {
   if (sent) {
     return (
       <AuthCard title="Check your e-mail" onSubmit={(e) => e.preventDefault()}>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-ink-2">
           If an account exists for <strong>{form.email}</strong> in <strong>{form.tenantCode.toUpperCase()}</strong>, we have sent a link to reset the password.
           It works once and expires in 30 minutes.
         </p>
-        <Link to="/login" className="block text-center text-sm text-brand-700 hover:underline">Back to sign in</Link>
+        <Link to="/login" className="block text-center text-sm link">Back to sign in</Link>
       </AuthCard>
     )
   }
@@ -47,7 +47,7 @@ export function ForgotPasswordPage() {
         <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required autoFocus={!!form.tenantCode} />
       </Field>
       <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Sending…' : 'Send reset link'}</Button>
-      <Link to="/login" className="block text-center text-sm text-slate-500 hover:underline">Back to sign in</Link>
+      <Link to="/login" className="block text-center text-sm text-muted hover:underline">Back to sign in</Link>
     </AuthCard>
   )
 }
@@ -79,8 +79,8 @@ export function ResetPasswordPage() {
   if (done) {
     return (
       <AuthCard title="Password changed" onSubmit={(e) => e.preventDefault()}>
-        <p className="text-sm text-slate-600">Your new password is set and you have been signed out everywhere else.</p>
-        <Link to="/login" className="block text-center text-sm font-medium text-brand-700 hover:underline">Sign in</Link>
+        <p className="text-sm text-ink-2">Your new password is set and you have been signed out everywhere else.</p>
+        <Link to="/login" className="block text-center text-sm link">Sign in</Link>
       </AuthCard>
     )
   }

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { ApiError, api, apiBlob } from '../lib/api'
-import { Alert, Button, Card } from './ui'
+import { Alert, Button, Card, IconButton } from './ui'
 
 type Attachment = { id: string; fileName: string; contentType: string; sizeBytes: number; uploadedAt: string }
 
@@ -55,25 +55,25 @@ export function Attachments({ entityType, entityId, canEdit }: { entityType: str
         <>
           <input ref={input} type="file" className="hidden" aria-label="Attach file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx,.csv,.txt"
             onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>Attach file</Button>
+          <Button type="button" variant="secondary" icon="upload" disabled={busy} onClick={() => input.current?.click()}>Attach file</Button>
         </>
       )}
     >
       {error && <div className="mb-3"><Alert>{error}</Alert></div>}
       {list.data?.length ? (
-        <ul className="divide-y divide-slate-100 text-sm">
+        <ul className="divide-y divide-rule text-sm">
           {list.data.map((a) => (
             <li key={a.id} className="flex items-center justify-between gap-3 py-2">
-              <button type="button" className="truncate text-left text-brand-700 hover:underline" onClick={() => open(a)}>{a.fileName}</button>
-              <span className="flex shrink-0 items-center gap-3 text-slate-500">
+              <button type="button" className="truncate text-left link" onClick={() => open(a)}>{a.fileName}</button>
+              <span className="flex shrink-0 items-center gap-3 text-muted">
                 {size(a.sizeBytes)}
-                {canEdit && <Button type="button" variant="ghost" aria-label={`Remove ${a.fileName}`} disabled={busy} onClick={() => run(() => api(`/attachments/${a.id}`, { method: 'DELETE' }))}>✕</Button>}
+                {canEdit && <IconButton icon="trash" label={`Remove ${a.fileName}`} disabled={busy} onClick={() => run(() => api(`/attachments/${a.id}`, { method: 'DELETE' }))} />}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-slate-500">{list.isLoading ? 'Loading…' : 'No files attached.'}</p>
+        <p className="text-sm text-muted">{list.isLoading ? 'Loading…' : 'No files attached.'}</p>
       )}
     </Card>
   )

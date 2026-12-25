@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../lib/auth'
 import { useAccess } from '../lib/access'
-import { Button } from './ui'
+import { IconButton } from './ui'
 import { NotificationBell } from './Notifications'
 import { useSubscription } from '../lib/subscription'
 import { date, today } from '../lib/format'
@@ -16,10 +16,10 @@ function SubscriptionBanner() {
   if (!data?.endsOn) return null
   const daysLeft = Math.round((Date.parse(data.endsOn) - Date.parse(today())) / 86_400_000)
   let text: string | null = null
-  let tone = 'border-amber-200 bg-amber-50 text-amber-900'
+  let tone = 'border-warn-rule bg-warn-tint text-warn'
   if (data.state === 4) {
     text = `Your subscription ended on ${date(data.endsOn)}. Everything is read-only until it is renewed: you can still view and export your data.`
-    tone = 'border-red-200 bg-red-50 text-red-800'
+    tone = 'border-bad-rule bg-bad-tint text-bad'
   } else if (data.state === 3) {
     text = `Your subscription ended on ${date(data.endsOn)}. Renew by ${date(data.graceEndsOn)} to keep making changes.`
   } else if (daysLeft <= 7) {
@@ -108,8 +108,8 @@ function Rail({ groups, current, active }: { groups: NavGroup[]; current?: NavGr
             </Link>
             {isOpen && (
               <div className="nav-flyout fixed left-[76px] z-40 pl-1.5" style={{ top: flyout.top }}>
-                <div className="w-56 rounded-lg border border-white/10 bg-sidebar-800 p-1.5 shadow-xl shadow-black/30">
-                  <p className="px-2.5 pt-1.5 pb-2 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">{group.label}</p>
+                <div className="w-56 rounded-card border border-white/10 bg-sidebar-800 p-1.5 shadow-xl shadow-black/30">
+                  <p className="px-2.5 pt-1.5 pb-2 text-xs font-medium text-sidebar-muted">{group.label}</p>
                   <SubItems group={group} active={lit ? active : undefined} onNavigate={() => setFlyout(null)} flyout />
                 </div>
               </div>
@@ -189,7 +189,7 @@ function PageFinder({ groups }: { groups: NavGroup[] }) {
   const go = (to: string) => { navigate(to); setTerm(''); setOpen(false); input.current?.blur() }
   return (
     <div ref={ref} className="relative hidden w-full max-w-xs md:block">
-      <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+      <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
       <input ref={input} value={term} placeholder="Search pages ( / )" aria-label="Search pages" role="combobox" aria-expanded={open && results.length > 0}
         onChange={(e) => { setTerm(e.target.value); setPick(0); setOpen(true) }} onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
@@ -197,17 +197,17 @@ function PageFinder({ groups }: { groups: NavGroup[] }) {
           if (e.key === 'ArrowUp') { e.preventDefault(); setPick((p) => Math.max(p - 1, 0)) }
           if (e.key === 'Enter' && results[pick]) go(results[pick].item.to)
         }}
-        className="w-full rounded-md border border-transparent bg-slate-100 py-1.5 pr-3 pl-9 text-sm transition placeholder:text-slate-400 hover:bg-slate-200/70 focus:border-accent-500 focus:bg-white focus:ring-2 focus:ring-accent-100 focus:outline-none" />
+        className="w-full control py-1.5 pr-3 pl-9" />
       {open && q && (
-        <ul role="listbox" className="absolute top-full right-0 left-0 z-40 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-          {results.length === 0 && <li className="px-3 py-2 text-sm text-slate-500">No pages match.</li>}
+        <ul role="listbox" className="absolute top-full right-0 left-0 z-40 mt-1 overflow-hidden rounded-card border border-rule bg-surface py-1 shadow-pop">
+          {results.length === 0 && <li className="px-3 py-2 text-sm text-muted">No pages match.</li>}
           {results.map(({ item, group }, i) => (
             <li key={item.to} role="option" aria-selected={i === pick}>
               <button type="button" onMouseEnter={() => setPick(i)} onClick={() => go(item.to)}
-                className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${i === pick ? 'bg-accent-50 text-accent-700' : 'text-slate-700'}`}>
-                <Icon name={group.icon} className="size-4 shrink-0 text-slate-400" />
+                className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${i === pick ? 'bg-accent-50 text-accent-700' : 'text-ink-2'}`}>
+                <Icon name={group.icon} className="size-4 shrink-0 text-muted" />
                 <span className="flex-1 truncate">{item.label}</span>
-                {!group.link && <span className="text-xs text-slate-400">{group.label}</span>}
+                {!group.link && <span className="text-xs text-muted">{group.label}</span>}
               </button>
             </li>
           ))}
@@ -224,12 +224,12 @@ function Popover({ label, button, children, buttonClass, align = 'right' }: { la
   return (
     <div ref={ref} className="relative">
       <button type="button" aria-label={label} title={label} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)} className={buttonClass}>{button}</button>
-      {open && <div className={`absolute top-full z-40 mt-2 min-w-52 rounded-lg border border-slate-200 bg-white py-1.5 shadow-lg ${align === 'right' ? 'right-0' : 'left-0'}`}>{children(close)}</div>}
+      {open && <div className={`absolute top-full z-40 mt-2 min-w-52 rounded-card border border-rule bg-surface py-1.5 shadow-pop ${align === 'right' ? 'right-0' : 'left-0'}`}>{children(close)}</div>}
     </div>
   )
 }
 
-const menuLink = 'flex items-center whitespace-nowrap gap-2.5 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-accent-700'
+const menuLink = 'flex items-center whitespace-nowrap gap-2.5 px-3.5 py-2 text-sm text-ink-2 hover:bg-sunken hover:text-accent-700'
 
 export function AppShell() {
   const { user, logout } = useAuth()
@@ -256,42 +256,42 @@ export function AppShell() {
     <div className={`min-h-screen lg:grid ${wide ? 'lg:grid-cols-[248px_1fr]' : 'lg:grid-cols-[76px_1fr]'} print:block`}>
       <aside className={`sidebar print:hidden fixed inset-y-0 left-0 z-30 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-none ${showWide ? 'w-62' : 'w-[76px]'} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <Link to="/" onClick={close} className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-white/5 ${showWide ? 'px-4' : 'justify-center'}`} title="Home">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-accent-400 to-accent-600 text-sm font-bold text-white shadow-md shadow-black/20">B</span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-card bg-accent-500 text-base font-bold text-white">B</span>
           {showWide && <span className="truncate text-[15px] font-semibold tracking-tight text-white">Billing Platform</span>}
         </Link>
         {showWide
           ? <Wide groups={groups} current={current} active={active} onNavigate={close} />
           : <Rail groups={groups} current={current} active={active} />}
         <button type="button" onClick={toggleWide} aria-label={wide ? 'Collapse menu' : 'Expand menu'} title={wide ? 'Collapse menu' : 'Expand menu'}
-          className={`hidden h-11 shrink-0 items-center gap-2.5 border-t border-white/5 text-xs text-slate-400 transition hover:bg-white/5 hover:text-white lg:flex ${wide ? 'px-5' : 'justify-center'}`}>
+          className={`hidden h-11 shrink-0 items-center gap-2.5 border-t border-white/5 text-xs text-sidebar-muted transition-colors hover:bg-white/5 hover:text-white lg:flex ${wide ? 'px-5' : 'justify-center'}`}>
           <Icon name={wide ? 'collapse' : 'expand'} className="size-4" />
           {wide && 'Collapse'}
         </button>
       </aside>
-      {open && <div className="fixed inset-0 z-20 bg-slate-900/40 backdrop-blur-[1px] lg:hidden" onClick={close} />}
+      {open && <div className="fixed inset-0 z-20 bg-ink/45 lg:hidden" onClick={close} />}
 
       <div className="flex min-w-0 flex-col">
-        <header className="print:hidden sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:px-5">
-          <Button variant="ghost" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">☰</Button>
+        <header className="print:hidden sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-rule bg-surface px-3 sm:px-6">
+          <IconButton icon="menu" label="Open navigation" className="lg:hidden" onClick={() => setOpen(true)} />
           <button type="button" onClick={() => queryClient.invalidateQueries()} aria-label="Refresh data" title="Refresh data" className="top-icon hidden sm:grid">
             <Icon name="refresh" className="size-[18px]" />
           </button>
           <PageFinder groups={groups} />
           <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm xl:flex">
-            {current && active && !current.link && <><span className="truncate text-slate-500">{current.label}</span><Icon name="chevron" className="size-3 shrink-0 text-slate-300" /></>}
-            {active && <span className="truncate font-medium text-slate-800">{active.label}</span>}
+            {current && active && !current.link && <><span className="truncate text-muted">{current.label}</span><Icon name="chevron" className="size-3 shrink-0 text-faint" /></>}
+            {active && <span className="truncate font-medium text-ink">{active.label}</span>}
           </nav>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <span className="mr-1 hidden max-w-48 truncate text-sm text-slate-600 lg:inline" title="Organisation">{user?.tenantName}</span>
+            <span className="mr-1 hidden max-w-48 truncate text-sm text-ink-2 lg:inline" title="Organisation">{user?.tenantName}</span>
             {creates.length > 0 && (
-              <Popover label="Quick create" buttonClass="grid size-8 place-items-center rounded-md bg-accent-500 text-white shadow-sm transition hover:bg-accent-600"
+              <Popover label="Quick create" buttonClass="grid size-8 place-items-center rounded-control bg-accent-600 text-white transition-colors hover:bg-accent-700"
                 button={<Icon name="plus" className="size-[18px]" />}>
                 {(done) => (
                   <>
-                    <p className="px-3.5 pt-1 pb-1.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Quick create</p>
+                    <p className="px-3.5 pt-1 pb-1.5 text-xs font-medium text-muted">Quick create</p>
                     {creates.map((c) => (
                       <Link key={c.to} to={c.to} onClick={done} className={menuLink}>
-                        <Icon name={c.group.icon} className="size-4 text-slate-400" /> New {(c.label ?? '').toLowerCase()}
+                        <Icon name={c.group.icon} className="size-4 text-muted" /> New {(c.label ?? '').toLowerCase()}
                       </Link>
                     ))}
                   </>
@@ -304,23 +304,23 @@ export function AppShell() {
                 <Icon name="gear" className="size-[18px]" />
               </Link>
             )}
-            <Popover label="Your profile" buttonClass="grid size-8 place-items-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 ring-2 ring-transparent transition hover:ring-accent-300"
+            <Popover label="Your profile" buttonClass="grid size-8 place-items-center rounded-full bg-accent-100 text-xs font-semibold text-accent-800 transition-colors hover:bg-accent-300"
               button={initials}>
               {(done) => (
                 <>
-                  <div className="border-b border-slate-100 px-3.5 pt-1 pb-2.5">
-                    <p className="truncate text-sm font-medium text-slate-900">{user?.displayName}</p>
-                    <p className="truncate text-xs text-slate-500">{user?.email}</p>
+                  <div className="border-b border-rule px-3.5 pt-1 pb-2.5">
+                    <p className="truncate text-sm font-medium text-ink">{user?.displayName}</p>
+                    <p className="truncate text-xs text-muted">{user?.email}</p>
                   </div>
-                  <Link to="/account" onClick={done} className={menuLink}><Icon name="user" className="size-4 text-slate-400" /> My account</Link>
-                  <button type="button" onClick={() => { done(); logout() }} className={`${menuLink} w-full text-left`}><Icon name="x" className="size-4 text-slate-400" /> Sign out</button>
+                  <Link to="/account" onClick={done} className={menuLink}><Icon name="user" className="size-4 text-muted" /> My account</Link>
+                  <button type="button" onClick={() => { done(); logout() }} className={`${menuLink} w-full text-left`}><Icon name="x" className="size-4 text-muted" /> Sign out</button>
                 </>
               )}
             </Popover>
           </div>
         </header>
         <SubscriptionBanner />
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 print:max-w-none print:p-0">
+        <main className="mx-auto w-full max-w-[90rem] flex-1 p-4 sm:p-6 print:max-w-none print:p-0">
           <Outlet />
         </main>
       </div>

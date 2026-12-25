@@ -4,7 +4,7 @@ import { api, json } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { planFeatures } from '../../lib/subscription'
 import { DataTable } from '../../components/DataTable'
-import { Alert, Button, Card, Field, Input, Modal, StatusBadge, fieldErrors } from '../../components/ui'
+import { Alert, Button, Card, DialogFooter, Field, Input, Modal, PageHeader, StatusBadge, fieldErrors } from '../../components/ui'
 
 export type Plan = {
   id: string; code: string; name: string; description: string | null; features: string[]; maxUsers: number | null; maxCompanies: number | null
@@ -32,17 +32,14 @@ export function PlansPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Plans</h1>
-        <p className="mt-1 text-sm text-slate-500">Modules and limits per subscription plan. Blank limits mean unlimited. Assign plans to tenants on the Tenants page.</p>
-      </div>
+      <PageHeader title="Plans" subtitle="Modules and limits per subscription plan. Blank limits mean unlimited. Assign plans to tenants on the Tenants page." />
       <Card>
         <DataTable
           rows={plans.data}
-          loading={plans.isLoading}
+          loading={plans.isLoading} error={plans.isError}
           onRowClick={(p) => { save.setProblem(null); setEditing(p) }}
           columns={[
-            { header: 'Plan', cell: (p) => <><span className="font-medium text-slate-900">{p.name}</span><span className="block text-xs text-slate-500">{p.code}</span></> },
+            { header: 'Plan', cell: (p) => <><span className="font-medium text-ink">{p.name}</span><span className="block text-xs text-muted">{p.code}</span></> },
             { header: 'Modules', cell: (p) => planFeatures.filter((f) => p.features.includes(f.code)).map((f) => f.name).join(', '), className: 'hidden md:table-cell' },
             { header: 'Users', cell: (p) => limit(p.maxUsers), className: 'text-right' },
             { header: 'Companies', cell: (p) => limit(p.maxCompanies), className: 'text-right hidden sm:table-cell' },
@@ -64,7 +61,7 @@ export function PlansPage() {
               <Input value={editing.description ?? ''} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
             </Field>
             <fieldset className="sm:col-span-2">
-              <legend className="mb-1.5 text-sm font-medium text-slate-700">Modules</legend>
+              <legend className="mb-1.5 text-sm font-medium text-ink-2">Modules</legend>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {planFeatures.map((f) => (
                   <label key={f.code} className="flex items-center gap-2 text-sm">
@@ -74,7 +71,7 @@ export function PlansPage() {
                   </label>
                 ))}
               </div>
-              {err('features') && <p className="mt-1 text-sm text-red-700">{err('features')}</p>}
+              {err('features') && <p className="mt-1 text-sm text-bad">{err('features')}</p>}
             </fieldset>
             {limits.map(([key, label]) => (
               <Field key={key} label={label} error={err(key)}>
@@ -86,7 +83,7 @@ export function PlansPage() {
               Offered to new tenants
             </label>
             {save.problem && !save.problem.errors && <div className="sm:col-span-2"><Alert>{save.problem.title}</Alert></div>}
-            <div className="flex justify-end sm:col-span-2"><Button type="submit" disabled={save.isPending}>Save plan</Button></div>
+            <DialogFooter className="sm:col-span-2"><Button type="submit" disabled={save.isPending}>Save plan</Button></DialogFooter>
           </form>
         )}
       </Modal>

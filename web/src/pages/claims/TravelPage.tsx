@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, json } from '../../lib/api'
 import { useAccess } from '../../lib/access'
 import { money, today } from '../../lib/format'
-import { Button, Card, Field, Input } from '../../components/ui'
+import { Button, Card, Field, Input, PageState } from '../../components/ui'
 import { claimKinds, type Travel } from './claimTypes'
 import { ClaimFooter, ClaimToolbar, useClaim } from './ClaimWorkflow'
 import { PartyFields, useParties } from './ClaimParties'
@@ -14,7 +14,7 @@ const kind = claimKinds.travel
 export function TravelPage() {
   const { id } = useParams()
   const travel = useQuery({ queryKey: [kind.api, id], queryFn: () => api<Travel>(`${kind.api}/${id}`), enabled: !!id })
-  if (id && !travel.data) return <p className="text-sm text-slate-500">{travel.isError ? 'This travel request could not be loaded.' : 'Loading…'}</p>
+  if (id && !travel.data) return <PageState error={travel.isError && 'This travel request could not be loaded.'} />
   return <Editor key={travel.data?.header.rowVersion ?? 'new'} travel={travel.data ?? null} />
 }
 
@@ -43,7 +43,7 @@ function Editor({ travel }: { travel: Travel | null }) {
   return (
     <form onSubmit={submit} className="space-y-6">
       <ClaimToolbar kind={kind} doc={travel} claim={claim} editable={editable}
-        subtitle={travel ? `${h?.employeeName} · ${travel.fromLocation} → ${travel.toLocation} · estimate ₹${money(travel.estimatedCost)}` : undefined}
+        subtitle={travel ? `${h?.employeeName}: ${travel.fromLocation} to ${travel.toLocation}, estimate ₹${money(travel.estimatedCost)}` : undefined}
         inlineFields={['companyId', 'employeeId', 'projectId', 'documentDate', 'purpose', 'fromLocation', 'toLocation', 'departOn', 'returnOn', 'estimatedCost']}
         extraButtons={<>
           {travel && (status === 3 || status === 7) && can('expenses.manage') && (
@@ -67,7 +67,7 @@ function Editor({ travel }: { travel: Travel | null }) {
           </Field>
           <Field label="Remarks"><Input value={form.remarks ?? ''} onChange={(e) => setForm({ ...form, remarks: e.target.value || null })} /></Field>
         </fieldset>
-        {travel && travel.advancedAmount > 0 && <p className="mt-4 text-sm text-slate-600">Advances raised against this trip: ₹{money(travel.advancedAmount)}</p>}
+        {travel && travel.advancedAmount > 0 && <p className="mt-4 text-sm text-ink-2">Advances raised against this trip: ₹{money(travel.advancedAmount)}</p>}
       </Card>
 
       <ClaimFooter kind={kind} doc={travel} />

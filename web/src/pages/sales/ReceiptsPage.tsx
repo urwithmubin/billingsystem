@@ -7,7 +7,7 @@ import { useAccess } from '../../lib/access'
 import { date, money } from '../../lib/format'
 import { DataTable, Pager } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
-import { Button, Card, Input } from '../../components/ui'
+import { Button, ListCard, PageHeader, SearchInput } from '../../components/ui'
 import { paymentModes, receiptStatuses } from './salesTypes'
 
 type Row = { id: string; receiptNo: string; receiptDate: string; customerCode: string; customerName: string; mode: number; instrumentNo: string | null; amount: number; unallocated: number; status: number }
@@ -26,26 +26,23 @@ export function ReceiptsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Receipts</h1>
+      <PageHeader title="Receipts" actions={<>
         {can('sales.receipts.manage') && <Button onClick={() => navigate('/sales/receipts/new')}>Record receipt</Button>}
-      </div>
-      <Card
-        title={rows.data ? `${rows.data.total} receipts` : ''}
-        actions={
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={unallocated} onChange={(e) => { setUnallocated(e.target.checked); setPage(1) }} /> With unallocated amount</label>
-            <Input placeholder="Number, cheque/UTR or customer" className="w-56" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
-          </div>
-        }
+      </>} />
+      <ListCard
+        search={<SearchInput placeholder="Number, cheque/UTR or customer" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />}
+        filters={<>
+          <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={unallocated} onChange={(e) => { setUnallocated(e.target.checked); setPage(1) }} /> With unallocated amount</label>
+        </>}
+        count={rows.data ? `${rows.data.total} receipts` : ''}
       >
         <DataTable
           rows={rows.data?.items}
-          loading={rows.isLoading}
+          loading={rows.isLoading} error={rows.isError}
           onRowClick={(r) => navigate(`/sales/receipts/${r.id}`)}
           empty="No receipts yet."
           columns={[
-            { header: 'Number', cell: (r) => <span className="font-medium text-brand-700">{r.receiptNo}</span> },
+            { header: 'Number', cell: (r) => <span className="font-medium text-accent-700">{r.receiptNo}</span> },
             { header: 'Date', cell: (r) => date(r.receiptDate), className: 'whitespace-nowrap' },
             { header: 'Customer', cell: (r) => r.customerName },
             { header: 'Mode', cell: (r) => [paymentModes[r.mode], r.instrumentNo].filter(Boolean).join(' · '), className: 'hidden md:table-cell' },
@@ -55,7 +52,7 @@ export function ReceiptsPage() {
           ]}
         />
         {rows.data && <Pager page={page} pageSize={rows.data.pageSize} total={rows.data.total} onPage={setPage} />}
-      </Card>
+      </ListCard>
     </div>
   )
 }

@@ -1,8 +1,19 @@
 import type { ReactNode } from 'react'
 
-export type IconName = 'user' | 'wallet' | 'receipt' | 'search' | 'refresh' | 'star' | 'folder' | 'calendar' | 'x' | 'expand' | 'home' | 'check' | 'tag' | 'box' | 'cart' | 'bag' | 'clock' | 'ledger' | 'chart' | 'gear' | 'building' | 'card' | 'chevron' | 'plus' | 'collapse'
+export type IconName = 'menu' | 'back' | 'trash' | 'warning' | 'info' | 'print' | 'download' | 'upload' | 'dots' | 'inbox' | 'tick' | 'user' | 'wallet' | 'receipt' | 'search' | 'refresh' | 'star' | 'folder' | 'calendar' | 'x' | 'expand' | 'home' | 'check' | 'tag' | 'box' | 'cart' | 'bag' | 'clock' | 'ledger' | 'chart' | 'gear' | 'building' | 'card' | 'chevron' | 'plus' | 'collapse'
 
 const paths: Record<IconName, ReactNode> = {
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  back: <path d="M19 12H5m6-6-6 6 6 6" />,
+  trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
+  warning: <><path d="M12 4 2.5 20h19z" /><path d="M12 10v4.5M12 17.3v.1" /></>,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.8v.1" /></>,
+  print: <><path d="M7 9V3h10v6" /><path d="M7 17H4v-8h16v8h-3" /><path d="M7 14h10v7H7z" /></>,
+  download: <><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5" /><path d="M5 20h14" /></>,
+  upload: <><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5" /><path d="M5 20h14" /></>,
+  dots: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />,
+  inbox: <><path d="M3 13 6 5h12l3 8v6H3z" /><path d="M3 13h5l1.5 3h5L16 13h5" /></>,
+  tick: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   wallet: <><path d="M3 7a2 2 0 0 1 2-2h13v4" /><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M16 13.5h2" /></>,
   receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,

@@ -3,9 +3,9 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api'
 import type { Paged } from '../../lib/types'
-import { date, money, qty } from '../../lib/format'
+import { count, date, money, qty } from '../../lib/format'
 import { DataTable, Pager } from '../../components/DataTable'
-import { Card, Field, Input, Select } from '../../components/ui'
+import { Card, Field, Input, PageHeader, Select } from '../../components/ui'
 import { movementTypes, type Movement } from './storeTypes'
 
 type Option = { id: string; code: string; name: string }
@@ -39,7 +39,7 @@ export function StockLedgerPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Stock ledger</h1>
+      <PageHeader title="Stock ledger" />
       <Card>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {select('materialId', 'Material', materials.data?.items)}
@@ -49,19 +49,19 @@ export function StockLedgerPage() {
           <Field label="To"><Input type="date" value={params.get('to') ?? ''} onChange={(e) => filter('to', e.target.value)} /></Field>
         </div>
       </Card>
-      <Card title={movements.data ? `${movements.data.total} entries` : ''}>
+      <Card title={movements.data ? count(movements.data.total, 'entry', 'entries') : 'Entries'}>
         <DataTable
           rows={movements.data?.items}
-          loading={movements.isLoading}
+          loading={movements.isLoading} error={movements.isError}
           empty="No stock movements match."
           columns={[
             { header: 'Date', cell: (m) => date(m.movementDate), className: 'whitespace-nowrap' },
-            { header: 'Document', cell: (m) => <Link className="text-brand-700 hover:underline" to={`/store/documents/${m.sourceDocumentId}`}>{m.sourceDocumentNo ?? m.sourceDocumentType}</Link> },
+            { header: 'Document', cell: (m) => <Link className="link" to={`/store/documents/${m.sourceDocumentId}`}>{m.sourceDocumentNo ?? m.sourceDocumentType}</Link> },
             { header: 'Type', cell: (m) => movementTypes[m.movementType] },
             { header: 'Material', cell: (m) => m.materialCode },
             { header: 'Store', cell: (m) => m.warehouseCode, className: 'hidden md:table-cell' },
             { header: 'Batch', cell: (m) => m.batchNo ?? '–', className: 'hidden lg:table-cell' },
-            { header: 'In / out', cell: (m) => <span className={m.quantity < 0 ? 'text-red-700' : 'text-green-700'}>{m.quantity > 0 ? '+' : ''}{qty(m.quantity)}</span>, className: 'text-right' },
+            { header: 'In / out', cell: (m) => <span className={m.quantity < 0 ? 'text-bad' : 'text-good'}>{m.quantity > 0 ? '+' : ''}{qty(m.quantity)}</span>, className: 'text-right' },
             { header: 'Unit cost', cell: (m) => money(m.unitCost), className: 'text-right hidden md:table-cell' },
             { header: 'Value', cell: (m) => money(m.value), className: 'text-right' },
             { header: 'Balance', cell: (m) => qty(m.balanceAfter), className: 'text-right' },

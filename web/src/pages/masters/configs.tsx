@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, json } from '../../lib/api'
-import { Button, Input, Select } from '../../components/ui'
+import { Button, IconButton, Input, Select } from '../../components/ui'
 import { useOptions, type Form, type MasterConfig, type Row } from './MasterPage'
 
 const masters = { view: ['masters.view', 'masters.manage'], manage: 'masters.manage' }
@@ -25,9 +25,9 @@ function MaterialExtras({ form, setForm, row }: { form: Form; setForm: (f: Form)
   const brandRows: { brandId: string; isPreferred: boolean }[] = form.brands ?? []
   const update = (rows: typeof brandRows) => setForm({ ...form, brands: rows })
   return (
-    <div className="space-y-4 border-t border-slate-200 pt-4">
+    <div className="space-y-4 border-t border-rule pt-4">
       <fieldset>
-        <legend className="mb-2 text-sm font-medium text-slate-700">Approved brands</legend>
+        <legend className="mb-2 text-sm font-medium text-ink-2">Approved brands</legend>
         <div className="space-y-2">
           {brandRows.map((b, i) => (
             <div key={i} className="flex items-center gap-2">
@@ -36,13 +36,13 @@ function MaterialExtras({ form, setForm, row }: { form: Form; setForm: (f: Form)
                 {brands.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
               <label className="flex shrink-0 items-center gap-1 text-sm"><input type="radio" name="preferred" checked={b.isPreferred} onChange={() => update(brandRows.map((x, j) => ({ ...x, isPreferred: j === i })))} /> Preferred</label>
-              <Button type="button" variant="ghost" onClick={() => update(brandRows.filter((_, j) => j !== i))} aria-label="Remove brand">✕</Button>
+              <IconButton icon="trash" onClick={() => update(brandRows.filter((_, j) => j !== i))} label="Remove brand" />
             </div>
           ))}
           <Button type="button" variant="secondary" onClick={() => update([...brandRows, { brandId: '', isPreferred: brandRows.length === 0 }])}>Add brand</Button>
         </div>
       </fieldset>
-      {row ? <Conversions materialId={row.id} baseUomId={row.baseUomId} baseUomCode={row.baseUomCode} /> : <p className="text-xs text-slate-500">Save the material to add unit conversions.</p>}
+      {row ? <Conversions materialId={row.id} baseUomId={row.baseUomId} baseUomCode={row.baseUomCode} /> : <p className="text-xs text-muted">Save the material to add unit conversions.</p>}
     </div>
   )
 }
@@ -66,12 +66,12 @@ function Conversions({ materialId, baseUomId, baseUomCode }: { materialId: strin
 
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium text-slate-700">Unit conversions to base unit ({baseUomCode})</legend>
+      <legend className="mb-2 text-sm font-medium text-ink-2">Unit conversions to base unit ({baseUomCode})</legend>
       <ul className="mb-2 space-y-1 text-sm">
         {list.data?.map((c) => (
-          <li key={c.id} className="flex items-center justify-between rounded bg-slate-50 px-3 py-1.5">
+          <li key={c.id} className="flex items-center justify-between rounded bg-sunken px-3 py-1.5">
             <span>1 {c.fromUomCode} = {c.factor} {c.toUomCode}</span>
-            <button type="button" className="text-xs text-red-600" onClick={async () => { await api(`/uom-conversions/${c.id}`, { method: 'DELETE' }); refresh() }}>Remove</button>
+            <button type="button" className="text-xs text-bad" onClick={async () => { await api(`/uom-conversions/${c.id}`, { method: 'DELETE' }); refresh() }}>Remove</button>
           </li>
         ))}
       </ul>
@@ -83,7 +83,7 @@ function Conversions({ materialId, baseUomId, baseUomCode }: { materialId: strin
         <span>{baseUomCode}</span>
         <Button type="button" variant="secondary" disabled={!fromUomId || !factor} onClick={add}>Add</Button>
       </div>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-bad">{error}</p>}
     </fieldset>
   )
 }
@@ -93,8 +93,8 @@ function TaxComponents({ form, setForm }: { form: Form; setForm: (f: Form) => vo
   const rows: { taxAdditionId: string; supplyType: number }[] = form.components ?? []
   const update = (next: typeof rows) => setForm({ ...form, components: next })
   return (
-    <fieldset className="border-t border-slate-200 pt-4">
-      <legend className="mb-2 text-sm font-medium text-slate-700">Taxes in this category</legend>
+    <fieldset className="border-t border-rule pt-4">
+      <legend className="mb-2 text-sm font-medium text-ink-2">Taxes in this category</legend>
       <div className="space-y-2">
         {rows.map((r, i) => (
           <div key={i} className="flex gap-2">
@@ -105,7 +105,7 @@ function TaxComponents({ form, setForm }: { form: Form; setForm: (f: Form) => vo
             <Select value={r.supplyType} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, supplyType: Number(e.target.value) } : x)))} className="w-44">
               <option value={0}>Always</option><option value={1}>Intra-state</option><option value={2}>Inter-state</option>
             </Select>
-            <Button type="button" variant="ghost" onClick={() => update(rows.filter((_, j) => j !== i))} aria-label="Remove tax">✕</Button>
+            <IconButton icon="trash" onClick={() => update(rows.filter((_, j) => j !== i))} label="Remove tax" />
           </div>
         ))}
         <Button type="button" variant="secondary" onClick={() => update([...rows, { taxAdditionId: '', supplyType: 0 }])}>Add tax</Button>
@@ -118,15 +118,15 @@ function VendorDocuments({ form, setForm }: { form: Form; setForm: (f: Form) => 
   const rows: { documentType: string; documentNo: string | null; expiryDate: string | null }[] = form.documents ?? []
   const update = (next: typeof rows) => setForm({ ...form, documents: next })
   return (
-    <fieldset className="border-t border-slate-200 pt-4">
-      <legend className="mb-2 text-sm font-medium text-slate-700">Documents (tracked for expiry)</legend>
+    <fieldset className="border-t border-rule pt-4">
+      <legend className="mb-2 text-sm font-medium text-ink-2">Documents (tracked for expiry)</legend>
       <div className="space-y-2">
         {rows.map((r, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_150px_auto] gap-2">
             <Input placeholder="Type, e.g. Insurance" value={r.documentType} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, documentType: e.target.value } : x)))} />
             <Input placeholder="Number" value={r.documentNo ?? ''} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, documentNo: e.target.value } : x)))} />
             <Input type="date" value={r.expiryDate ?? ''} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, expiryDate: e.target.value || null } : x)))} />
-            <Button type="button" variant="ghost" onClick={() => update(rows.filter((_, j) => j !== i))} aria-label="Remove document">✕</Button>
+            <IconButton icon="trash" onClick={() => update(rows.filter((_, j) => j !== i))} label="Remove document" />
           </div>
         ))}
         <Button type="button" variant="secondary" onClick={() => update([...rows, { documentType: '', documentNo: null, expiryDate: null }])}>Add document</Button>
@@ -139,14 +139,14 @@ function StoreLocations({ form, setForm }: { form: Form; setForm: (f: Form) => v
   const rows: { id?: string; code: string; name: string }[] = form.locations ?? []
   const update = (next: typeof rows) => setForm({ ...form, locations: next })
   return (
-    <fieldset className="border-t border-slate-200 pt-4">
-      <legend className="mb-2 text-sm font-medium text-slate-700">Locations (racks, bins, zones)</legend>
+    <fieldset className="border-t border-rule pt-4">
+      <legend className="mb-2 text-sm font-medium text-ink-2">Locations (racks, bins, zones)</legend>
       <div className="space-y-2">
         {rows.map((r, i) => (
           <div key={r.id ?? i} className="grid grid-cols-[120px_1fr_auto] gap-2">
             <Input placeholder="Code" value={r.code} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)))} />
             <Input placeholder="Name" value={r.name} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-            <Button type="button" variant="ghost" onClick={() => update(rows.filter((_, j) => j !== i))} aria-label="Remove location">✕</Button>
+            <IconButton icon="trash" onClick={() => update(rows.filter((_, j) => j !== i))} label="Remove location" />
           </div>
         ))}
         <Button type="button" variant="secondary" onClick={() => update([...rows, { code: '', name: '' }])}>Add location</Button>
@@ -159,18 +159,18 @@ function CostRates({ form, setForm }: { form: Form; setForm: (f: Form) => void }
   const rates: { effectiveFrom: string; hourlyCost: number | null; monthlyCost: number | null }[] = form.costRates ?? []
   const update = (rows: typeof rates) => setForm({ ...form, costRates: rows })
   return (
-    <fieldset className="border-t border-slate-200 pt-4">
-      <legend className="mb-1 text-sm font-medium text-slate-700">Cost rates</legend>
-      <p className="mb-2 text-xs text-slate-500">Each rate applies from its date until the next one, so past project costs keep the rate in force at the time.</p>
+    <fieldset className="border-t border-rule pt-4">
+      <legend className="mb-1 text-sm font-medium text-ink-2">Cost rates</legend>
+      <p className="mb-2 text-xs text-muted">Each rate applies from its date until the next one, so past project costs keep the rate in force at the time.</p>
       <div className="space-y-2">
         {rates.map((r, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
             <Input aria-label={`Rate ${i + 1} from`} type="date" className="w-40" value={r.effectiveFrom} onChange={(e) => update(rates.map((x, j) => (j === i ? { ...x, effectiveFrom: e.target.value } : x)))} />
             <Input aria-label={`Rate ${i + 1} hourly`} type="number" min="0" step="any" placeholder="Per hour" className="w-28" value={r.hourlyCost ?? ''} onChange={(e) => update(rates.map((x, j) => (j === i ? { ...x, hourlyCost: e.target.value === '' ? null : Number(e.target.value) } : x)))} />
-            <span className="text-slate-500">/ hour</span>
+            <span className="text-muted">/ hour</span>
             <Input aria-label={`Rate ${i + 1} monthly`} type="number" min="0" step="any" placeholder="Per month" className="w-32" value={r.monthlyCost ?? ''} onChange={(e) => update(rates.map((x, j) => (j === i ? { ...x, monthlyCost: e.target.value === '' ? null : Number(e.target.value) } : x)))} />
-            <span className="text-slate-500">/ month</span>
-            <Button type="button" variant="ghost" aria-label={`Remove rate ${i + 1}`} onClick={() => update(rates.filter((_, j) => j !== i))}>✕</Button>
+            <span className="text-muted">/ month</span>
+            <IconButton icon="trash" label={`Remove rate ${i + 1}`} onClick={() => update(rates.filter((_, j) => j !== i))} />
           </div>
         ))}
         <Button type="button" variant="secondary" onClick={() => update([...rates, { effectiveFrom: new Date().toISOString().slice(0, 10), hourlyCost: null, monthlyCost: null }])}>Add rate</Button>

@@ -4,10 +4,10 @@ import { api, json } from '../../lib/api'
 import { useAccess } from '../../lib/access'
 import { useList } from '../../lib/options'
 import { useSave } from '../../lib/useSave'
-import { date, today } from '../../lib/format'
+import { count, date, today } from '../../lib/format'
 import { DataTable } from '../../components/DataTable'
 import { useUrlFilters } from '../../components/ListFilters'
-import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { Alert, Button, Card, DialogFooter, Field, Input, Modal, PageHeader, Select, fieldErrors } from '../../components/ui'
 
 type Allocation = {
   id: string; employeeId: string; employeeCode: string; employeeName: string; projectId: string; projectCode: string; projectName: string
@@ -32,12 +32,11 @@ export function AllocationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Project allocations</h1>
+      <PageHeader title="Project allocations" actions={<>
         {manage && <Button onClick={() => { save.setProblem(null); setForm({ employeeId: '', projectId: filters.get('projectId'), role: null, allocationPercent: 100, fromDate: today(), toDate: null }) }}>New allocation</Button>}
-      </div>
+      </>} />
       <Card
-        title={rows.data ? `${rows.data.length} allocations` : ''}
+        title={rows.data ? count(rows.data.length, 'allocation') : 'Allocations'}
         actions={
           <div className="flex flex-wrap gap-2">
             <Select aria-label="Project" className="w-44" value={filters.get('projectId')} onChange={(e) => filters.set('projectId', e.target.value)}>
@@ -53,15 +52,15 @@ export function AllocationsPage() {
       >
         <DataTable
           rows={rows.data}
-          loading={rows.isLoading}
+          loading={rows.isLoading} error={rows.isError}
           empty="No allocations yet."
           onRowClick={manage ? (r) => { save.setProblem(null); setForm({ ...r }) } : undefined}
           columns={[
-            { header: 'Project', cell: (r) => <span><span className="font-medium">{r.projectCode}</span> <span className="text-slate-500">{r.projectName}</span></span> },
+            { header: 'Project', cell: (r) => <span><span className="font-medium">{r.projectCode}</span> <span className="text-muted">{r.projectName}</span></span> },
             { header: 'Employee', cell: (r) => `${r.employeeCode} · ${r.employeeName}` },
             { header: 'Role', cell: (r) => r.role ?? '–', className: 'hidden md:table-cell' },
             { header: 'Share', cell: (r) => `${r.allocationPercent}%`, className: 'text-right' },
-            { header: 'Period', cell: (r) => `${date(r.fromDate)} – ${r.toDate ? date(r.toDate) : 'open'}`, className: 'hidden md:table-cell whitespace-nowrap' },
+            { header: 'Period', cell: (r) => `${date(r.fromDate)} to ${r.toDate ? date(r.toDate) : 'open'}`, className: 'hidden md:table-cell whitespace-nowrap' },
           ]}
         />
       </Card>
@@ -88,10 +87,10 @@ export function AllocationsPage() {
             <Field label="From" error={err('fromDate')}><Input type="date" required value={form.fromDate} onChange={(e) => setForm({ ...form, fromDate: e.target.value })} /></Field>
             <Field label="To" error={err('toDate')} hint="Blank while ongoing"><Input type="date" value={form.toDate ?? ''} onChange={(e) => setForm({ ...form, toDate: e.target.value || null })} /></Field>
             {save.problem && !save.problem.errors && <div className="sm:col-span-2"><Alert>{save.problem.title}</Alert></div>}
-            <div className="flex justify-between sm:col-span-2">
+            <DialogFooter className="sm:col-span-2">
               {form.id ? <Button type="button" variant="ghost" onClick={() => remove.mutate(form.id!)}>Remove</Button> : <span />}
               <Button type="submit" disabled={save.isPending}>Save</Button>
-            </div>
+            </DialogFooter>
           </form>
         )}
       </Modal>

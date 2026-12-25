@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, json } from '../../lib/api'
 import { useList } from '../../lib/options'
 import { useAccess } from '../../lib/access'
@@ -9,7 +9,7 @@ import { date, money, qty, today } from '../../lib/format'
 import { DataTable } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { Attachments } from '../../components/Attachments'
-import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { ActionMenu, Alert, Button, Card, DialogFooter, Field, IconButton, Input, Modal, Notice, PageHeader, PageState, Select, fieldErrors } from '../../components/ui'
 import { documentTypes, movementTypes, needsApproval, type StockDocument, type StockLine } from './storeTypes'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,7 +22,7 @@ export function StockDocumentPage() {
   const [params] = useSearchParams()
   const isNew = !id
   const doc = useQuery({ queryKey: ['/stock-documents', id], queryFn: () => api<StockDocument>(`/stock-documents/${id}`), enabled: !isNew })
-  if (!isNew && !doc.data) return <p className="text-sm text-slate-500">{doc.isError ? 'This transaction could not be loaded.' : 'Loading…'}</p>
+  if (!isNew && !doc.data) return <PageState error={doc.isError && 'This transaction could not be loaded.'} />
   return <Editor key={doc.data?.rowVersion ?? 'new'} doc={doc.data ?? null} newType={Number(params.get('type') ?? 2)} />
 }
 
@@ -93,33 +93,22 @@ function Editor({ doc, newType }: { doc: StockDocument | null; newType: number }
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link to="/store/documents" className="text-sm text-brand-700 hover:underline">← Store transactions</Link>
-          <h1 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-semibold text-slate-900">
-            {typeInfo.label} {doc?.documentNo && <span className="text-slate-500">{doc.documentNo}</span>}
-            <DocumentStatus status={status} />
-          </h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {editable && <Button type="submit" variant="secondary" disabled={save.isPending}>Save draft</Button>}
-          {editable && !needsApproval(type) && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('post')}>Save and post</Button>}
-          {editable && needsApproval(type) && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('submit')}>Submit for approval</Button>}
-          {status === 2 && approver && <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => setCancelOpen(true)}>Return…</Button>}
-          {status === 2 && approver && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('approve')}>Approve</Button>}
-          {status === 3 && can('store.manage') && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('post')}>Post</Button>}
-          {doc && status !== 5 && can('store.manage') && !(status === 1 && !doc.documentNo) && (
-            <Button type="button" variant="ghost" onClick={() => { setReason(''); setCancelOpen(true) }}>Cancel…</Button>
-          )}
-          {doc && status === 1 && !doc.documentNo && can('store.manage') && (
-            <Button type="button" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(undefined)}>Delete draft</Button>
-          )}
-        </div>
-      </div>
+      <PageHeader sticky back={{ to: '/store/documents', label: 'Store transactions' }} title={<>{typeInfo.label} {doc?.documentNo && <span className="text-muted">{doc.documentNo}</span>}</>} status={<><DocumentStatus status={status} /></>} actions={<>
+        {editable && <Button type="submit" variant="secondary" disabled={save.isPending}>Save draft</Button>}
+        {editable && !needsApproval(type) && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('post')}>Save and post</Button>}
+        {editable && needsApproval(type) && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('submit')}>Submit for approval</Button>}
+        {status === 2 && approver && <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => setCancelOpen(true)}>Return…</Button>}
+        {status === 2 && approver && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('approve')}>Approve</Button>}
+        {status === 3 && can('store.manage') && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('post')}>Post</Button>}
+        <ActionMenu items={[
+          doc && status !== 5 && can('store.manage') && !(status === 1 && !doc.documentNo) && { label: 'Cancel transaction…', danger: true, onSelect: () => { setReason(''); setCancelOpen(true) } },
+          doc && status === 1 && !doc.documentNo && can('store.manage') && { label: 'Delete draft', danger: true, disabled: remove.isPending, onSelect: () => remove.mutate(undefined) },
+        ]} />
+      </>} />
 
       {(save.problem && !save.problem.errors) && <Alert>{save.problem.title}</Alert>}
       {remove.problem && <Alert>{remove.problem.title}</Alert>}
-      {status === 4 && <p className="text-sm text-slate-600">Posted {date(doc!.postedAt)}. Posted transactions cannot be edited; cancel to reverse the stock.</p>}
+      {status === 4 && <Notice>Posted {date(doc!.postedAt)}. Posted transactions cannot be edited; cancel to reverse the stock.</Notice>}
 
       <Card title="Details">
         <fieldset disabled={!editable} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -167,9 +156,9 @@ function Editor({ doc, newType }: { doc: StockDocument | null; newType: number }
 
       <Card title="Lines">
         {lineErrors.length > 0 && <div className="mb-4"><Alert>{lineErrors.map(([k, v]) => `${k.replace(/^lines\[(\d+)\]\.?/i, (_, n) => `Line ${Number(n) + 1} `)}: ${v.join(' ')}`).join(' · ')}</Alert></div>}
-        <fieldset disabled={!editable} className="-mx-5 min-w-0 overflow-x-auto">
+        <fieldset disabled={!editable} className="relative -mx-5 min-w-0 overflow-x-auto first:-mt-5 last:-mb-5">
           <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+            <thead className="table-head">
               <tr>
                 <th className="px-3 py-2 pl-5 font-medium">Material</th>
                 <th className="px-3 py-2 font-medium">Unit</th>
@@ -182,7 +171,7 @@ function Editor({ doc, newType }: { doc: StockDocument | null; newType: number }
                 <th className="px-3 py-2 pr-5" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-rule">
               {lines.map((l, i) => {
                 const material = materials.find((m) => m.id === l.materialId)
                 const allowedBrands = material?.brands?.length ? brands.filter((b) => material.brands.some((mb: any) => mb.brandId === b.id)) : brands
@@ -205,7 +194,7 @@ function Editor({ doc, newType }: { doc: StockDocument | null; newType: number }
                     </td>
                     <td className="px-3 py-2">
                       <Input aria-label={`Line ${i + 1} quantity`} className="w-28" type="number" step="any" value={l.quantity ?? ''} onChange={(e) => setLine(i, { quantity: e.target.value === '' ? null : Number(e.target.value) })} />
-                      {l.baseQuantity != null && l.uomId !== material?.baseUomId && <div className="mt-1 text-xs text-slate-500">= {qty(l.baseQuantity)} {material?.baseUomCode}</div>}
+                      {l.baseQuantity != null && l.uomId !== material?.baseUomId && <div className="mt-1 text-xs text-muted">= {qty(l.baseQuantity)} {material?.baseUomCode}</div>}
                     </td>
                     {showCost && (
                       <td className="px-3 py-2">
@@ -236,7 +225,7 @@ function Editor({ doc, newType }: { doc: StockDocument | null; newType: number }
                       <Input aria-label={`Line ${i + 1} batch`} className="w-28" value={l.batchNo ?? ''} onChange={(e) => setLine(i, { batchNo: e.target.value || null })} />
                     </td>
                     <td className="px-3 py-2 pr-5 text-right">
-                      {editable && lines.length > 1 && <Button type="button" variant="ghost" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</Button>}
+                      {editable && lines.length > 1 && <IconButton icon="trash" label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))} />}
                     </td>
                   </tr>
                 )
@@ -269,15 +258,15 @@ function Editor({ doc, newType }: { doc: StockDocument | null; newType: number }
 
       <Modal title={status === 2 ? 'Return or cancel' : 'Cancel transaction'} open={cancelOpen} onClose={() => setCancelOpen(false)}>
         <div className="space-y-4">
-          {status === 4 && <p className="text-sm text-slate-600">Cancelling a posted transaction writes reversing entries dated today. The original entries stay in the ledger.</p>}
+          {status === 4 && <p className="text-sm text-ink-2">Cancelling a posted transaction writes reversing entries dated today. The original entries stay in the ledger.</p>}
           <Field label="Reason" error={err('remarks')}>
             <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
           {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             {status === 2 && approver && <Button type="button" variant="secondary" disabled={!reason.trim() || save.isPending} onClick={() => save.mutate('reject')}>Return to draft</Button>}
-            <Button type="button" disabled={!reason.trim() || save.isPending} onClick={() => save.mutate('cancel')}>Cancel transaction</Button>
-          </div>
+            <Button type="button" variant="danger" disabled={!reason.trim() || save.isPending} onClick={() => save.mutate('cancel')}>Cancel transaction</Button>
+          </DialogFooter>
         </div>
       </Modal>
     </form>

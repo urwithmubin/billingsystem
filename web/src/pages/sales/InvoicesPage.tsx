@@ -9,7 +9,7 @@ import { useList } from '../../lib/options'
 import { DataTable, Pager } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { useUrlFilters } from '../../components/ListFilters'
-import { Button, Card, Input, Select } from '../../components/ui'
+import { Button, ListCard, PageHeader, SearchInput, Select, StatusTabs } from '../../components/ui'
 import { invoiceStatuses } from './salesTypes'
 
 type Row = {
@@ -32,37 +32,29 @@ export function InvoicesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Invoices</h1>
-        <div className="flex gap-2">
-          <Link to="/sales/receivables" className="self-center text-sm font-medium text-brand-700 hover:underline">Receivables →</Link>
-          {can('sales.invoices.manage') && <Button onClick={() => navigate('/sales/invoices/new')}>New invoice</Button>}
-        </div>
-      </div>
-      <Card
-        title={rows.data ? `${rows.data.total} invoices${totals ? ` · this page ₹${money(totals.net)} billed, ₹${money(totals.due)} due` : ''}` : ''}
-        actions={
-          <div className="flex flex-wrap justify-end gap-2">
-            <Select aria-label="Customer" className="w-44" value={filters.get('customerId')} onChange={(e) => filters.set('customerId', e.target.value)}>
+      <PageHeader title="Invoices" actions={<>
+        <Link to="/sales/receivables" className="self-center text-sm link">Receivables</Link>
+        {can('sales.invoices.manage') && <Button onClick={() => navigate('/sales/invoices/new')}>New invoice</Button>}
+      </>} />
+      <ListCard
+        tabs={<StatusTabs labels={invoiceStatuses} value={filters.get('status')} onChange={(v) => filters.set('status', v)} />}
+        search={<SearchInput placeholder="Number or customer" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />}
+        filters={<>
+          <Select aria-label="Customer" className="w-44" value={filters.get('customerId')} onChange={(e) => filters.set('customerId', e.target.value)}>
               <option value="">All customers</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.legalName}</option>)}
             </Select>
-            <Select aria-label="Status" className="w-40" value={filters.get('status')} onChange={(e) => filters.set('status', e.target.value)}>
-              <option value="">All statuses</option>
-              {Object.entries(invoiceStatuses).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </Select>
             <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={filters.get('overdue') === 'true'} onChange={(e) => filters.set('overdue', e.target.checked ? 'true' : '')} /> Overdue</label>
-            <Input placeholder="Number or customer" className="w-44" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
-          </div>
-        }
+        </>}
+        count={rows.data ? `${rows.data.total} invoices${totals ? ` · this page ₹${money(totals.net)} billed, ₹${money(totals.due)} due` : ''}` : ''}
       >
         <DataTable
           rows={rows.data?.items}
-          loading={rows.isLoading}
+          loading={rows.isLoading} error={rows.isError}
           onRowClick={(r) => navigate(`/sales/invoices/${r.id}`)}
           empty="No invoices yet."
           columns={[
-            { header: 'Number', cell: (r) => <span className="font-medium text-brand-700">{r.invoiceNo ?? 'Draft'}</span> },
+            { header: 'Number', cell: (r) => <span className="font-medium text-accent-700">{r.invoiceNo ?? 'Draft'}</span> },
             { header: 'Date', cell: (r) => date(r.invoiceDate), className: 'whitespace-nowrap' },
             { header: 'Customer', cell: (r) => r.customerName },
             { header: 'PO / project', cell: (r) => [r.customerOrderNo, r.projectCode].filter(Boolean).join(' · ') || '–', className: 'hidden lg:table-cell' },
@@ -73,7 +65,7 @@ export function InvoicesPage() {
           ]}
         />
         {rows.data && <Pager page={page} pageSize={rows.data.pageSize} total={rows.data.total} onPage={setPage} />}
-      </Card>
+      </ListCard>
     </div>
   )
 }

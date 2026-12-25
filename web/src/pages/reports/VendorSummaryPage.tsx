@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { useList } from '../../lib/options'
-import { money } from '../../lib/format'
+import { count, money } from '../../lib/format'
 import { useUrlFilters } from '../../components/ListFilters'
 import { DataTable } from '../../components/DataTable'
 import { Card, Field, Input, Select } from '../../components/ui'
@@ -19,7 +19,7 @@ export function VendorSummaryPage() {
   return (
     <div className="space-y-6">
       <ReportHeader title="Vendor summary" path={`/reports/vendor-summary?${query}`} fileName="vendor-summary" />
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="filter-bar">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={filters.get('to')} onChange={(e) => filters.set('to', e.target.value)} /></Field>
         <Field label="Project">
@@ -29,13 +29,13 @@ export function VendorSummaryPage() {
           </Select>
         </Field>
       </div>
-      <Card title={rows.data ? `${rows.data.length} vendors` : 'Loading…'}>
+      <Card title={rows.data ? count(rows.data.length, 'vendor') : 'Vendors'}>
         <DataTable
           rows={rows.data?.map((r) => ({ ...r, id: r.vendorId }))}
-          loading={rows.isLoading}
+          loading={rows.isLoading} error={rows.isError}
           empty="No vendor bills or material receipts in this period."
           columns={[
-            { header: 'Vendor', cell: (r) => <span><span className="font-medium">{r.vendorCode}</span> <span className="text-slate-500">{r.vendorName}</span></span> },
+            { header: 'Vendor', cell: (r) => <span><span className="font-medium">{r.vendorCode}</span> <span className="text-muted">{r.vendorName}</span></span> },
             { header: 'Bills', cell: (r) => r.bills, className: 'text-right' },
             { header: 'Before tax', cell: (r) => money(r.taxable), className: 'text-right' },
             { header: 'GST', cell: (r) => money(r.tax), className: 'text-right hidden md:table-cell' },

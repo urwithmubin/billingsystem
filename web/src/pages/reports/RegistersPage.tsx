@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { useList } from '../../lib/options'
-import { date, money } from '../../lib/format'
+import { count, date, money } from '../../lib/format'
 import { useUrlFilters } from '../../components/ListFilters'
 import { DataTable } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
-import { Button, Card, Field, Input, Select } from '../../components/ui'
+import { Card, Field, Input, Select, Tabs } from '../../components/ui'
 import { invoiceStatuses, paymentModes, receiptStatuses } from '../sales/salesTypes'
 import { claimStatuses } from '../claims/claimTypes'
 import { ReportHeader, Totals } from './ReportHeader'
@@ -41,10 +41,8 @@ export function RegistersPage() {
   return (
     <div className="space-y-6">
       <ReportHeader title={tabs.find((t) => t[0] === tab)![1]} subtitle="Every numbered document in the period, with taxes and what is still due." path={path} fileName={`${tab}-register`} />
-      <div className="flex flex-wrap gap-2 print:hidden">
-        {tabs.map(([k, label]) => <Button key={k} variant={k === tab ? 'primary' : 'secondary'} onClick={() => filters.set('tab', k === 'invoices' ? '' : k)}>{label}</Button>)}
-      </div>
-      <div className="flex flex-wrap items-end gap-3 print:hidden">
+      <Tabs label="Register" items={tabs} value={tab} onChange={(k) => filters.set('tab', k === 'invoices' ? '' : k)} />
+      <div className="filter-bar">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={filters.get('to')} onChange={(e) => filters.set('to', e.target.value)} /></Field>
         {tab !== 'expenses' ? (
@@ -72,19 +70,19 @@ export function RegistersPage() {
         )}
       </div>
 
-      <Card title={rows.data ? `${rows.data.length} documents` : 'Loading…'}>
+      <Card title={rows.data ? count(rows.data.length, 'document') : 'Documents'}>
         {tab === 'invoices' && (() => {
           const data = rows.data as InvoiceRow[] | undefined
           return (
             <>
               <DataTable
                 rows={data?.map((r) => ({ ...r, id: r.invoiceNo }))}
-                loading={rows.isLoading}
+                loading={rows.isLoading} error={rows.isError}
                 empty="No invoices in this period."
                 columns={[
                   { header: 'Number', cell: (r) => <span className="font-medium whitespace-nowrap">{r.invoiceNo}</span> },
                   { header: 'Date', cell: (r) => date(r.invoiceDate), className: 'whitespace-nowrap' },
-                  { header: 'Customer', cell: (r) => <span className="block min-w-40">{r.customerName}{r.customerGstin && <span className="block text-xs text-slate-500">{r.customerGstin}</span>}</span> },
+                  { header: 'Customer', cell: (r) => <span className="block min-w-40">{r.customerName}{r.customerGstin && <span className="block text-xs text-muted">{r.customerGstin}</span>}</span> },
                   { header: 'Taxable', cell: (r) => money(r.taxable), className: 'text-right' },
                   { header: 'GST', cell: (r) => money(r.cgst + r.sgst + r.igst), className: 'text-right hidden lg:table-cell 2xl:hidden' },
                   { header: 'CGST', cell: (r) => money(r.cgst), className: 'text-right hidden 2xl:table-cell' },
@@ -96,9 +94,9 @@ export function RegistersPage() {
                   { header: 'Status', cell: (r) => <DocumentStatus status={r.status} labels={invoiceStatuses} /> },
                 ]}
               />
+              <p className="mt-4 text-xs text-muted">Totals leave out cancelled invoices.</p>
               <Totals cells={[['Taxable', sum(data, (r) => r.status === 7 ? 0 : r.taxable)], ['GST', sum(data, (r) => r.status === 7 ? 0 : r.cgst + r.sgst + r.igst + r.otherTax)],
                 ['TDS', sum(data, (r) => r.status === 7 ? 0 : r.tds)], ['Net', sum(data, (r) => r.status === 7 ? 0 : r.net)], ['Credited', sum(data, (r) => r.credited)], ['Still due', sum(data, (r) => r.outstanding)]]} />
-              <p className="mt-2 text-xs text-slate-500">Totals leave out cancelled invoices.</p>
             </>
           )
         })()}
@@ -108,7 +106,7 @@ export function RegistersPage() {
             <>
               <DataTable
                 rows={data?.map((r) => ({ ...r, id: r.receiptNo }))}
-                loading={rows.isLoading}
+                loading={rows.isLoading} error={rows.isError}
                 empty="No receipts in this period."
                 columns={[
                   { header: 'Number', cell: (r) => <span className="font-medium whitespace-nowrap">{r.receiptNo}</span> },
@@ -121,6 +119,7 @@ export function RegistersPage() {
                   { header: 'Status', cell: (r) => <DocumentStatus status={r.status} labels={receiptStatuses} /> },
                 ]}
               />
+              <p className="mt-4 text-xs text-muted">Totals leave out rejected and cancelled expenses.</p>
               <Totals cells={[['Received', sum(data, (r) => r.status === 2 ? 0 : r.amount)], ['Unallocated', sum(data, (r) => r.unallocated)]]} />
             </>
           )
@@ -132,12 +131,12 @@ export function RegistersPage() {
             <>
               <DataTable
                 rows={data?.map((r) => ({ ...r, id: r.documentNo }))}
-                loading={rows.isLoading}
+                loading={rows.isLoading} error={rows.isError}
                 empty="No expenses in this period."
                 columns={[
                   { header: 'Number', cell: (r) => <span className="font-medium whitespace-nowrap">{r.documentNo}</span> },
                   { header: 'Date', cell: (r) => date(r.documentDate), className: 'whitespace-nowrap' },
-                  { header: 'Payee', cell: (r) => <span>{r.payee}<span className="block text-xs text-slate-500">{r.description}{r.billNo ? ` · bill ${r.billNo}` : ''}</span></span> },
+                  { header: 'Payee', cell: (r) => <span>{r.payee}<span className="block text-xs text-muted">{r.description}{r.billNo ? ` · bill ${r.billNo}` : ''}</span></span> },
                   { header: 'Project', cell: (r) => r.projectCode ?? '–', className: 'hidden md:table-cell' },
                   { header: 'Before tax', cell: (r) => money(r.taxable), className: 'text-right' },
                   { header: 'GST', cell: (r) => money(r.tax), className: 'text-right hidden lg:table-cell' },
@@ -149,7 +148,6 @@ export function RegistersPage() {
               />
               <Totals cells={[['Before tax', sum(data, (r) => live(r) ? r.taxable : 0)], ['GST', sum(data, (r) => live(r) ? r.tax : 0)], ['TDS', sum(data, (r) => live(r) ? r.deductions : 0)],
                 ['Net', sum(data, (r) => live(r) ? r.net : 0)], ['Paid', sum(data, (r) => r.paid)], ['To pay', sum(data, (r) => r.balance)]]} />
-              <p className="mt-2 text-xs text-slate-500">Totals leave out rejected and cancelled expenses.</p>
             </>
           )
         })()}

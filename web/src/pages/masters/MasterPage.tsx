@@ -6,7 +6,7 @@ import { useSave } from '../../lib/useSave'
 import { useAccess } from '../../lib/access'
 import { DataTable, Pager, type Column } from '../../components/DataTable'
 import { ImportDialog } from '../../components/ImportDialog'
-import { Alert, Button, Card, Field, Input, Modal, Select, StatusBadge, fieldErrors } from '../../components/ui'
+import { Alert, Button, DialogFooter, Field, Input, ListCard, Modal, PageHeader, SearchInput, Select, StatusBadge, Textarea, fieldErrors } from '../../components/ui'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Row = { id: string; code: string; status: 1 | 2; rowVersion: number; [key: string]: any }
@@ -80,7 +80,7 @@ function FieldInput({ field, form, setForm, error }: { field: FieldDef; form: Fo
       </Select>
     )
   } else if (field.type === 'textarea') {
-    control = <textarea className="min-h-20 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={value ?? ''} onChange={(e) => update(e.target.value)} />
+    control = <Textarea value={value ?? ''} onChange={(e) => update(e.target.value)} />
   } else {
     control = (
       <Input
@@ -111,31 +111,30 @@ export function MasterPage({ config }: { config: MasterConfig }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">{config.title}</h1>
+      <PageHeader title={config.title} actions={<>
         {manage && (
-          <div className="flex gap-2">
-            {config.importable && <Button variant="secondary" onClick={() => setImporting(true)}>Import</Button>}
-            <Button onClick={() => setEditing('new')}>New {config.singular.toLowerCase()}</Button>
-          </div>
+          <>
+            {config.importable && <Button variant="secondary" icon="upload" onClick={() => setImporting(true)}>Import</Button>}
+            <Button icon="plus" onClick={() => setEditing('new')}>New {config.singular.toLowerCase()}</Button>
+          </>
         )}
-      </div>
-      <Card
-        title={rows.data ? `${rows.data.total} ${rows.data.total === 1 ? config.singular.toLowerCase() : config.title.toLowerCase()}` : ''}
-        actions={<Input placeholder="Search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} className="w-48 sm:w-64" />}
+      </>} />
+      <ListCard
+        search={<SearchInput placeholder="Search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />}
+        count={rows.data ? `${rows.data.total} ${rows.data.total === 1 ? config.singular.toLowerCase() : config.title.toLowerCase()}` : ''}
       >
         <DataTable
           rows={rows.data?.items}
-          loading={rows.isLoading}
+          loading={rows.isLoading} error={rows.isError}
           onRowClick={manage ? setEditing : undefined}
           columns={[
-            { header: 'Code', cell: (r) => <span className="font-medium text-brand-700">{r.code}</span> },
+            { header: 'Code', cell: (r) => <span className="font-medium text-accent-700">{r.code}</span> },
             ...config.columns,
             { header: 'Status', cell: (r) => <StatusBadge active={r.status === 1} /> },
           ]}
         />
         {rows.data && <Pager page={page} pageSize={rows.data.pageSize} total={rows.data.total} onPage={setPage} />}
-      </Card>
+      </ListCard>
       {importing && <ImportDialog path={config.path} title={config.title} onClose={() => setImporting(false)} />}
       {editing && <Editor config={config} row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>
@@ -158,7 +157,7 @@ function Editor({ config, row, onClose }: { config: MasterConfig; row: Row | nul
   const fields: FieldDef[] = [{ name: 'code', label: 'Code', required: true }, ...config.fields]
 
   return (
-    <Modal title={row ? `Edit ${row.code}` : `New ${config.singular.toLowerCase()}`} open onClose={onClose}>
+    <Modal title={row ? `Edit ${row.code}` : `New ${config.singular.toLowerCase()}`} open sheet onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -169,7 +168,7 @@ function Editor({ config, row, onClose }: { config: MasterConfig; row: Row | nul
         {save.problem?.errors && Object.keys(save.problem.errors).some((k) => !fields.some((f) => f.name.split('.').pop()!.toLowerCase() === k.toLowerCase())) && (
           <Alert>{Object.entries(save.problem.errors).filter(([k]) => !fields.some((f) => f.name.split('.').pop()!.toLowerCase() === k.toLowerCase())).map(([, v]) => v.join(' ')).join(' ')}</Alert>
         )}
-        <div className="flex justify-end"><Button type="submit" disabled={save.isPending}>Save</Button></div>
+        <DialogFooter><Button type="submit" disabled={save.isPending}>Save</Button></DialogFooter>
       </form>
     </Modal>
   )

@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, json } from '../../lib/api'
 import { useAccess } from '../../lib/access'
 import { useSave } from '../../lib/useSave'
 import { date, money, today } from '../../lib/format'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { Attachments } from '../../components/Attachments'
-import { Alert, Button, Card, Field, Input, Modal } from '../../components/ui'
+import { ActionMenu, Alert, Button, Card, DialogFooter, Field, Input, Modal, PageHeader, PageState } from '../../components/ui'
+import { MoneyRow } from '../../components/MoneyRow'
 import { creditNoteStatuses, type CreditNote, type Invoice } from './salesTypes'
 
 export function CreditNotePage() {
@@ -17,7 +18,7 @@ export function CreditNotePage() {
   const invoiceId = note.data?.invoiceId ?? params.get('invoiceId')
   const invoice = useQuery({ queryKey: ['/invoices', invoiceId], queryFn: () => api<Invoice>(`/invoices/${invoiceId}`), enabled: !!invoiceId })
   if (!invoiceId && !id) return <Alert>Open a posted invoice and choose Credit note.</Alert>
-  if ((id && !note.data) || !invoice.data) return <p className="text-sm text-slate-500">{note.isError || invoice.isError ? 'This credit note could not be loaded.' : 'Loading…'}</p>
+  if ((id && !note.data) || !invoice.data) return <PageState error={(note.isError || invoice.isError) && 'This credit note could not be loaded.'} />
   return <Editor key={note.data?.rowVersion ?? 'new'} note={note.data ?? null} invoice={invoice.data} />
 }
 
@@ -61,42 +62,47 @@ function Editor({ note, invoice }: { note: CreditNote | null; invoice: Invoice }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link to={`/sales/invoices/${invoice.id}`} className="text-sm text-brand-700 hover:underline">← Invoice {invoice.invoiceNo}</Link>
-          <h1 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-semibold text-slate-900">
-            {note?.creditNoteNo ?? (note ? 'Draft credit note' : 'New credit note')}
-            {note && <DocumentStatus status={status} labels={creditNoteStatuses} />}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">{invoice.customerName} · invoice dated {date(invoice.invoiceDate)} · ₹{money(invoice.outstanding)} outstanding</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {editable && <Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate(null)}>Save draft</Button>}
-          {editable && note && can('sales.invoices.approve') && <Button disabled={save.isPending} onClick={() => save.mutate('post')}>Post credit note</Button>}
-          {note && status !== 3 && !(status === 1 && !note.creditNoteNo) && (can('sales.invoices.manage') || can('sales.invoices.cancel')) && (
-            <Button variant="ghost" onClick={() => { setCancelReason(''); setDialog(true) }}>Cancel…</Button>
-          )}
-          {note && status === 1 && editable && <Button variant="ghost" onClick={() => remove.mutate(undefined)}>Delete draft</Button>}
-        </div>
-      </div>
+      <PageHeader sticky back={{ to: `/sales/invoices/${invoice.id}`, label: `Invoice ${invoice.invoiceNo}` }} title={note?.creditNoteNo ?? (note ? 'Draft credit note' : 'New credit note')} status={<>{note && <DocumentStatus status={status} labels={creditNoteStatuses} />}</>} subtitle={<>{invoice.customerName}. Invoice dated {date(invoice.invoiceDate)}, ₹{money(invoice.outstanding)} outstanding.</>} actions={<>
+        {editable && <Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate(null)}>Save draft</Button>}
+        {editable && note && can('sales.invoices.approve') && <Button disabled={save.isPending} onClick={() => save.mutate('post')}>Post credit note</Button>}
+        <ActionMenu items={[
+          note && status !== 3 && !(status === 1 && !note.creditNoteNo) && (can('sales.invoices.manage') || can('sales.invoices.cancel')) && { label: 'Cancel credit note…', danger: true, onSelect: () => { setCancelReason(''); setDialog(true) } },
+          note && status === 1 && editable && { label: 'Delete draft', danger: true, disabled: remove.isPending, onSelect: () => remove.mutate(undefined) },
+        ]} />
+      </>} />
 
       {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
       {errors.length > 0 && <Alert>{errors.map(([, v]) => v.join(' ')).join(' ')}</Alert>}
       {status === 3 && <Alert>Cancelled: {note?.cancelReason}</Alert>}
-      {editable && note && !can('sales.invoices.approve') && <p className="text-sm text-slate-500">Someone with invoice approval rights posts this credit note.</p>}
+      {editable && note && !can('sales.invoices.approve') && <p className="text-sm text-muted">Someone with invoice approval rights posts this credit note.</p>}
 
-      <Card title="Details">
-        <fieldset disabled={!editable} className="grid gap-4 sm:grid-cols-[200px_1fr]">
-          <Field label="Date"><Input type="date" required value={creditNoteDate} onChange={(e) => setDate(e.target.value)} /></Field>
-          <Field label="Reason (printed on the credit note)"><Input required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. 2 units returned damaged" /></Field>
-        </fieldset>
-      </Card>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+        <Card title="Details">
+          <fieldset disabled={!editable} className="grid gap-4 sm:grid-cols-[200px_1fr]">
+            <Field label="Date"><Input type="date" required value={creditNoteDate} onChange={(e) => setDate(e.target.value)} /></Field>
+            <Field label="Reason (printed on the credit note)"><Input required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. 2 units returned damaged" /></Field>
+          </fieldset>
+        </Card>
+        <Card title="Totals">
+          {shown ? (
+            <dl className="space-y-1.5 text-sm">
+              <MoneyRow label="Taxable value" value={shown.taxableTotal} strong />
+              {Object.entries(Object.groupBy(shown.taxLines.filter((t) => t.kind === 1), (t) => t.code)).map(([code, rows]) => (
+                <MoneyRow key={code} label={`${code} @ ${rows![0].rate}%`} value={rows!.reduce((s, r) => s + r.amount, 0)} />
+              ))}
+              <MoneyRow label="Credit note total" value={shown.grossTotal} strong />
+              {shown.taxLines.filter((t) => t.kind === 2).map((t) => <MoneyRow key={t.code} label={`Less ${t.code} @ ${t.rate}%`} value={-t.amount} />)}
+              <MoneyRow label="Reduces outstanding by" value={shown.netTotal} strong />
+            </dl>
+          ) : <p className="text-sm text-muted">Totals and taxes are calculated when you save.</p>}
+        </Card>
+      </div>
 
       <Card title="Lines to credit">
-        <p className="mb-3 text-sm text-slate-500">Enter a quantity to credit part of a line at the invoiced rate, or an amount (before tax) for a price correction. GST is reversed at the rates on the invoice.</p>
-        <div className="-mx-5 overflow-x-auto">
+        <p className="mb-3 text-sm text-muted">Enter a quantity to credit part of a line at the invoiced rate, or an amount (before tax) for a price correction. GST is reversed at the rates on the invoice.</p>
+        <fieldset disabled={!editable} className="relative -mx-5 min-w-0 overflow-x-auto first:-mt-5 last:-mb-5">
           <table className="min-w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+            <thead className="table-head">
               <tr>
                 <th className="px-5 py-2">Invoice line</th>
                 <th className="px-3 py-2 text-right">Qty invoiced</th>
@@ -106,63 +112,39 @@ function Editor({ note, invoice }: { note: CreditNote | null; invoice: Invoice }
                 <th className="px-3 py-2 pr-5 text-right">Credited</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-rule">
               {invoice.lines.map((l) => {
                 const credited = shown?.lines.find((x) => x.invoiceLineNo === l.lineNo)
                 const input = inputs[l.lineNo!]
                 const set = (patch: Partial<LineInput>) => setInputs({ ...inputs, [l.lineNo!]: { ...input, ...patch } })
                 return (
                   <tr key={l.lineNo}>
-                    <td className="px-5 py-2">{l.lineNo}. {l.description}{l.hsnSac && <span className="text-xs text-slate-500"> · {l.hsnSac}</span>}</td>
+                    <td className="px-5 py-2">{l.lineNo}. {l.description}{l.hsnSac && <span className="text-xs text-muted"> · {l.hsnSac}</span>}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{l.quantity}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{money(l.taxableAmount ?? 0)}</td>
-                    <td className="px-3 py-2"><Input aria-label={`Line ${l.lineNo} quantity to credit`} className="w-24" type="number" step="any" min="0" max={l.quantity ?? undefined} disabled={!editable} value={input?.quantity ?? ''} onChange={(e) => set({ quantity: e.target.value })} /></td>
-                    <td className="px-3 py-2"><Input aria-label={`Line ${l.lineNo} amount to credit`} className="w-28" type="number" step="any" min="0" disabled={!editable} value={input?.amount ?? ''} onChange={(e) => set({ amount: e.target.value })} /></td>
+                    <td className="px-3 py-2"><Input aria-label={`Line ${l.lineNo} quantity to credit`} className="w-24" type="number" step="any" min="0" max={l.quantity ?? undefined} value={input?.quantity ?? ''} onChange={(e) => set({ quantity: e.target.value })} /></td>
+                    <td className="px-3 py-2"><Input aria-label={`Line ${l.lineNo} amount to credit`} className="w-28" type="number" step="any" min="0" value={input?.amount ?? ''} onChange={(e) => set({ amount: e.target.value })} /></td>
                     <td className="px-3 py-2 pr-5 text-right tabular-nums">{credited ? money(credited.lineTotal) : '–'}</td>
                   </tr>
                 )
               })}
             </tbody>
           </table>
-        </div>
+        </fieldset>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-        {note ? <Attachments entityType="CreditNote" entityId={note.id} canEdit={can('sales.invoices.manage') && status !== 3} /> : <div />}
-        <Card title="Totals">
-          {shown ? (
-            <dl className="space-y-1.5 text-sm">
-              <Row label="Taxable value" value={shown.taxableTotal} strong />
-              {Object.entries(Object.groupBy(shown.taxLines.filter((t) => t.kind === 1), (t) => t.code)).map(([code, rows]) => (
-                <Row key={code} label={`${code} @ ${rows![0].rate}%`} value={rows!.reduce((s, r) => s + r.amount, 0)} />
-              ))}
-              <Row label="Credit note total" value={shown.grossTotal} strong />
-              {shown.taxLines.filter((t) => t.kind === 2).map((t) => <Row key={t.code} label={`Less ${t.code} @ ${t.rate}%`} value={-t.amount} />)}
-              <Row label="Reduces outstanding by" value={shown.netTotal} strong />
-            </dl>
-          ) : <p className="text-sm text-slate-500">Totals and taxes are calculated when you save.</p>}
-        </Card>
-      </div>
+      {note && <Attachments entityType="CreditNote" entityId={note.id} canEdit={can('sales.invoices.manage') && status !== 3} />}
 
       <Modal title="Cancel credit note" open={dialog} onClose={() => setDialog(false)}>
         <div className="space-y-4">
-          {status === 2 && <p className="text-sm text-slate-600">The invoice's outstanding amount goes back up by ₹{money(note!.netTotal)}. The number stays used.</p>}
+          {status === 2 && <p className="text-sm text-ink-2">The invoice's outstanding amount goes back up by ₹{money(note!.netTotal)}. The number stays used.</p>}
           <Field label="Reason"><Input autoFocus value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} /></Field>
           {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
-          <div className="flex justify-end">
-            <Button disabled={!cancelReason.trim() || save.isPending} onClick={() => save.mutate('cancel')}>Cancel credit note</Button>
-          </div>
+          <DialogFooter>
+            <Button variant="danger" disabled={!cancelReason.trim() || save.isPending} onClick={() => save.mutate('cancel')}>Cancel credit note</Button>
+          </DialogFooter>
         </div>
       </Modal>
-    </div>
-  )
-}
-
-function Row({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
-  return (
-    <div className={`flex justify-between gap-4 ${strong ? 'border-t border-slate-100 pt-1.5 font-semibold text-slate-900' : 'text-slate-600'}`}>
-      <dt>{label}</dt>
-      <dd className="tabular-nums">{value < 0 ? `− ${money(-value)}` : money(value)}</dd>
     </div>
   )
 }

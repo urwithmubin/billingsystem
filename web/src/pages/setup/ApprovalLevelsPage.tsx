@@ -4,7 +4,7 @@ import { api, json } from '../../lib/api'
 import type { Paged } from '../../lib/types'
 import { useSave } from '../../lib/useSave'
 import { useList } from '../../lib/options'
-import { Alert, Button, Card, Input, Select } from '../../components/ui'
+import { Alert, Button, Card, IconButton, Input, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 
 type Level = {
   level: number; name: string; minAmount: number; roleId: string | null; userId: string | null; department: string | null; projectId: string | null
@@ -17,18 +17,18 @@ export function ApprovalLevelsPage() {
   const levels = useQuery({ queryKey: ['approval-levels', kind], queryFn: () => api<Level[]>(`/approval-levels/${kind}`) })
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Approval levels</h1>
-      <p className="max-w-3xl text-sm text-slate-600">
-        Each document goes through every level whose minimum amount it reaches, in order. Pick who approves at each level by role or by user.
-        A rule can be limited to one department or project: at each level the most specific matching rule is used (project, then department, then the general rule),
-        so keep a general rule as the fallback. Expenses and claims use the employee's department; invoices use their project's department.
-        With no rules set, or none that match, one approval by anyone holding the approve permission is needed. People cannot approve what they submitted (tenant admins excepted).
-        If a rule has an escalation, a document still waiting after that many hours is escalated: the chosen user or role can approve it too and is e-mailed
-        (with nobody chosen, the approvers get a reminder). Approvers who are away can hand over their approvals from My account.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {kinds.map(([k, label]) => <Button key={k} variant={k === kind ? 'primary' : 'secondary'} onClick={() => setKind(k)}>{label}</Button>)}
-      </div>
+      <PageHeader title="Approval levels" subtitle="Each document goes through every level whose minimum amount it reaches, in order. Pick who approves at each level by role or by user." />
+      <details className="max-w-3xl text-sm text-ink-2">
+        <summary className="link w-fit">How rules are applied</summary>
+        <ul className="mt-3 list-disc space-y-2 pl-5">
+          <li>A rule can be limited to one department or project. At each level the most specific matching rule is used (project, then department, then the general rule), so keep a general rule as the fallback.</li>
+          <li>Expenses and claims use the employee's department; invoices use their project's department.</li>
+          <li>With no rules set, or none that match, one approval by anyone holding the approve permission is needed. People cannot approve what they submitted (tenant admins excepted).</li>
+          <li>If a rule has an escalation, a document still waiting after that many hours is escalated: the chosen user or role can approve it too and is e-mailed (with nobody chosen, the approvers get a reminder).</li>
+          <li>Approvers who are away can hand over their approvals from My account.</li>
+        </ul>
+      </details>
+      <Tabs label="Document type" items={kinds} value={kind} onChange={setKind} />
       {levels.data && <LevelsEditor key={kind} kind={kind} initial={levels.data} />}
     </div>
   )
@@ -48,17 +48,17 @@ function LevelsEditor({ kind, initial }: { kind: string; initial: Level[] }) {
   return (
     <Card title="Rules" actions={<Button disabled={save.isPending} onClick={() => save.mutate(undefined)}>Save rules</Button>}>
       {save.problem && <div className="mb-3"><Alert>{save.problem.errors ? Object.values(save.problem.errors).flat().join(' ') : save.problem.title}</Alert></div>}
-      {save.isSuccess && <p className="mb-3 text-sm text-green-700">Saved.</p>}
+      {save.isSuccess && <div className="mb-3"><Notice tone="good">Rules saved.</Notice></div>}
       <datalist id="departments">{departments.map((d) => <option key={d} value={d} />)}</datalist>
       <div className="space-y-2">
-        {rows.length === 0 && <p className="text-sm text-slate-500">No rules: one approval by a holder of the approve permission.</p>}
+        {rows.length === 0 && <p className="text-sm text-muted">No rules: one approval by a holder of the approve permission.</p>}
         {rows.length > 0 && (
-          <div className="hidden gap-2 text-xs font-medium uppercase tracking-wide text-slate-500 lg:grid lg:grid-cols-[60px_1fr_150px_170px_130px_1fr_auto]">
+          <div className="hidden gap-2 text-xs font-medium text-muted lg:grid lg:grid-cols-[60px_1fr_150px_170px_130px_1fr_auto]">
             <span>Level</span><span>Name</span><span>Department</span><span>Project</span><span>From amount</span><span>Approver</span><span />
           </div>
         )}
         {rows.map((r, i) => (
-          <div key={i} className="space-y-2 border-b border-slate-100 pb-3">
+          <div key={i} className="space-y-2 border-b border-rule pb-3">
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[60px_1fr_150px_170px_130px_1fr_auto]">
             <Input aria-label={`Rule ${i + 1} level`} type="number" min="1" max="5" value={r.level} onChange={(e) => update(i, { level: Number(e.target.value) })} />
             <Input aria-label={`Rule ${i + 1} name`} placeholder="Name, e.g. Finance head" value={r.name} onChange={(e) => update(i, { name: e.target.value })} />
@@ -74,9 +74,9 @@ function LevelsEditor({ kind, initial }: { kind: string; initial: Level[] }) {
               <optgroup label="Role">{roleList.map((x) => <option key={x.id} value={`r:${x.id}`}>{x.name}</option>)}</optgroup>
               <optgroup label="User">{users.map((u) => <option key={u.id} value={`u:${u.id}`}>{u.displayName}</option>)}</optgroup>
             </Select>
-            <Button variant="ghost" aria-label={`Remove rule ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>✕</Button>
+            <IconButton icon="trash" label={`Remove rule ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))} />
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 lg:pl-[68px]">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-2 lg:pl-[68px]">
             <span>Escalate if still waiting after</span>
             <Input aria-label={`Rule ${i + 1} escalate after hours`} className="w-24" type="number" min="1" max="720" placeholder="hours"
               value={r.escalateAfterHours ?? ''} onChange={(e) => update(i, { escalateAfterHours: e.target.value ? Number(e.target.value) : null })} />

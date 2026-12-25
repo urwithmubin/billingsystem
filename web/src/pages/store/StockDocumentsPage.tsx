@@ -7,7 +7,7 @@ import { useAccess } from '../../lib/access'
 import { date } from '../../lib/format'
 import { DataTable, Pager } from '../../components/DataTable'
 import { DocumentStatus, documentStatuses } from '../../components/DocumentStatus'
-import { Button, Card, Input, Select } from '../../components/ui'
+import { Button, ListCard, PageHeader, SearchInput, Select, StatusTabs } from '../../components/ui'
 import { ImportDialog } from '../../components/ImportDialog'
 import { documentTypes, typeLabel, type StockDocumentSummary } from './storeTypes'
 
@@ -36,8 +36,7 @@ export function StockDocumentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Store transactions</h1>
+      <PageHeader title="Store transactions" actions={<>
         {can('store.manage') && (
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setImporting(true)}>Import opening stock</Button>
@@ -47,40 +46,35 @@ export function StockDocumentsPage() {
             </Select>
           </div>
         )}
-      </div>
-      <Card
-        title={rows.data ? `${rows.data.total} transactions` : ''}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Select aria-label="Type" className="w-40" value={type} onChange={(e) => filter('type', e.target.value)}>
+      </>} />
+      <ListCard
+        tabs={<StatusTabs labels={documentStatuses} value={status} onChange={(v) => filter('status', v)} />}
+        search={<SearchInput placeholder="Number or reference" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />}
+        filters={<>
+          <Select aria-label="Type" className="w-40" value={type} onChange={(e) => filter('type', e.target.value)}>
               <option value="">All types</option>
               {documentTypes.map((t) => <option key={t.value} value={t.key}>{t.short}</option>)}
             </Select>
-            <Select aria-label="Status" className="w-36" value={status} onChange={(e) => filter('status', e.target.value)}>
-              <option value="">All statuses</option>
-              {Object.entries(documentStatuses).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </Select>
-            <Input placeholder="Number or reference" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} className="w-48" />
-          </div>
-        }
+        </>}
+        count={rows.data ? `${rows.data.total} transactions` : ''}
       >
         <DataTable
           rows={rows.data?.items}
-          loading={rows.isLoading}
+          loading={rows.isLoading} error={rows.isError}
           onRowClick={(r) => navigate(`/store/documents/${r.id}`)}
           empty="No store transactions yet."
           columns={[
-            { header: 'Number', cell: (r) => <span className="font-medium text-brand-700">{r.documentNo ?? 'Draft'}</span> },
+            { header: 'Number', cell: (r) => <span className="font-medium text-accent-700">{r.documentNo ?? 'Draft'}</span> },
             { header: 'Date', cell: (r) => date(r.documentDate), className: 'whitespace-nowrap' },
             { header: 'Type', cell: (r) => typeLabel(r.documentType) },
-            { header: 'Store', cell: (r) => (r.toWarehouseCode ? `${r.warehouseCode} → ${r.toWarehouseCode}` : r.warehouseCode) },
+            { header: 'Store', cell: (r) => (r.toWarehouseCode ? `${r.warehouseCode} to ${r.toWarehouseCode}` : r.warehouseCode) },
             { header: 'Project / vendor', cell: (r) => r.projectCode ?? r.vendorCode ?? '–', className: 'hidden md:table-cell' },
             { header: 'Lines', cell: (r) => r.lineCount, className: 'hidden md:table-cell text-right' },
             { header: 'Status', cell: (r) => <DocumentStatus status={r.status} /> },
           ]}
         />
         {rows.data && <Pager page={page} pageSize={rows.data.pageSize} total={rows.data.total} onPage={setPage} />}
-      </Card>
+      </ListCard>
       {importing && <ImportDialog path="/stock-documents" endpoint="/stock-documents/opening-import" title="Opening stock"
         help="Fill one row per material, store, location and batch. Each store and date becomes one draft opening document; nothing reaches stock until you post it."
         onClose={() => setImporting(false)} />}

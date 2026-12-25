@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useDeferredValue, useState, type FormEvent } from 'react'
 import { api, json } from '../../lib/api'
+import { count } from '../../lib/format'
 import type { Company, Paged } from '../../lib/types'
 import { useSave } from '../../lib/useSave'
 import { useAccess } from '../../lib/access'
 import { DataTable, Pager } from '../../components/DataTable'
-import { Alert, Button, Card, Field, Input, Modal, StatusBadge, fieldErrors } from '../../components/ui'
+import { Alert, Badge, Button, DialogFooter, Field, Input, ListCard, Modal, PageHeader, SearchInput, StatusBadge, fieldErrors } from '../../components/ui'
 
 type User = {
   id: string; email: string; displayName: string; status: 1 | 2; isTenantAdmin: boolean; allCompanies: boolean
@@ -23,26 +24,28 @@ export function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Users</h1>
+      <PageHeader title="Users" actions={<>
         {can('setup.users.manage') && <Button onClick={() => setEditing('new')}>New user</Button>}
-      </div>
-      <Card title={`${users.data?.total ?? ''} users`} actions={<Input placeholder="Search name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} className="w-48 sm:w-64" />}>
+      </>} />
+      <ListCard
+        search={<SearchInput placeholder="Search name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />}
+        count={users.data && count(users.data.total, 'user')}
+      >
         <DataTable
           rows={users.data?.items}
-          loading={users.isLoading}
+          loading={users.isLoading} error={users.isError}
           onRowClick={can('setup.users.manage') ? setEditing : undefined}
           columns={[
             { header: 'Name', cell: (u) => <span className="font-medium">{u.displayName}</span> },
             { header: 'Email', cell: (u) => u.email },
             { header: 'Roles', cell: (u) => (u.isTenantAdmin ? 'Tenant admin' : u.roleNames.join(', ') || '–') },
-            { header: 'Two-step', cell: (u) => (u.mfaEnabled ? <span className="text-xs font-medium text-green-700">On</span> : <span className="text-xs text-slate-400">Off</span>), className: 'hidden lg:table-cell' },
+            { header: 'Two-step', cell: (u) => (u.mfaEnabled ? <Badge tone="good">On</Badge> : <span className="text-xs text-muted">Off</span>), className: 'hidden lg:table-cell' },
             { header: 'Last sign-in', cell: (u) => (u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'), className: 'hidden md:table-cell' },
-            { header: 'Status', cell: (u) => (u.isLocked ? <span className="text-xs font-medium text-amber-700">Locked</span> : <StatusBadge active={u.status === 1} />) },
+            { header: 'Status', cell: (u) => (u.isLocked ? <Badge tone="warn">Locked</Badge> : <StatusBadge active={u.status === 1} />) },
           ]}
         />
         {users.data && <Pager page={page} pageSize={users.data.pageSize} total={users.data.total} onPage={setPage} />}
-      </Card>
+      </ListCard>
       {editing && <UserEditor user={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   )
@@ -75,7 +78,7 @@ function UserEditor({ user, onClose }: { user: User | null; onClose: () => void 
   }
 
   return (
-    <Modal title={user ? `Edit ${user.displayName}` : 'New user'} open onClose={onClose}>
+    <Modal title={user ? `Edit ${user.displayName}` : 'New user'} open sheet onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -89,7 +92,7 @@ function UserEditor({ user, onClose }: { user: User | null; onClose: () => void 
         </div>
         {err('isTenantAdmin') && <Alert>{err('isTenantAdmin')!.join(' ')}</Alert>}
         <fieldset disabled={form.isTenantAdmin} className="disabled:opacity-50">
-          <legend className="mb-2 text-sm font-medium text-slate-700">Roles</legend>
+          <legend className="mb-2 text-sm font-medium text-ink-2">Roles</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {roles.data?.map((r) => (
               <label key={r.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.roleIds.includes(r.id)} onChange={() => toggle('roleIds', r.id)} /> {r.name}</label>
@@ -97,7 +100,7 @@ function UserEditor({ user, onClose }: { user: User | null; onClose: () => void 
           </div>
         </fieldset>
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-slate-700">Company access</legend>
+          <legend className="mb-2 text-sm font-medium text-ink-2">Company access</legend>
           <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={form.allCompanies} onChange={(e) => setForm({ ...form, allCompanies: e.target.checked })} /> All companies</label>
           {!form.allCompanies && (
             <div className="grid gap-2 sm:grid-cols-2">
@@ -106,12 +109,12 @@ function UserEditor({ user, onClose }: { user: User | null; onClose: () => void 
               ))}
             </div>
           )}
-          {err('companyIds') && <p className="mt-1 text-xs text-red-600">{err('companyIds')!.join(' ')}</p>}
+          {err('companyIds') && <p className="mt-1 text-xs text-bad">{err('companyIds')!.join(' ')}</p>}
         </fieldset>
-        <div className="flex justify-end"><Button type="submit" disabled={save.isPending}>Save user</Button></div>
+        <DialogFooter><Button type="submit" disabled={save.isPending}>Save user</Button></DialogFooter>
       </form>
       {user && (
-        <form onSubmit={(e) => { e.preventDefault(); reset.mutate(undefined) }} className="mt-6 flex items-end gap-2 border-t border-slate-200 pt-4">
+        <form onSubmit={(e) => { e.preventDefault(); reset.mutate(undefined) }} className="mt-6 flex items-end gap-2 border-t border-rule pt-4">
           <Field label="Set a new password" error={fieldErrors(reset.problem?.errors, 'newPassword')} className="flex-1">
             <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
           </Field>
@@ -119,8 +122,8 @@ function UserEditor({ user, onClose }: { user: User | null; onClose: () => void 
         </form>
       )}
       {user?.mfaEnabled && (
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-4 text-sm">
-          <span className="text-slate-600">Two-step sign-in is on. Lost phone and recovery codes? Switch it off so they can sign in with the password and set it up again.</span>
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-rule pt-4 text-sm">
+          <span className="text-ink-2">Two-step sign-in is on. Lost phone and recovery codes? Switch it off so they can sign in with the password and set it up again.</span>
           <Button variant="secondary" disabled={resetMfa.isPending || resetMfa.isSuccess} onClick={() => resetMfa.mutate(undefined)}>{resetMfa.isSuccess ? 'Switched off' : 'Switch off'}</Button>
         </div>
       )}
