@@ -90,6 +90,7 @@ export type Invoice = {
   rowVersion: number
   creditedAmount: number
   creditNotes: { id: string; creditNoteNo: string | null; creditNoteDate: string; netTotal: number; status: number }[] | null
+  bankAccounts: { id: string; bankName: string; branchName: string | null; accountName: string; accountNo: string; ifsc: string | null }[] | null
 }
 
 export type CustomerOrder = {

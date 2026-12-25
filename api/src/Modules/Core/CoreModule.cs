@@ -31,6 +31,8 @@ public sealed class CoreModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         CoreEndpoints.Map(api);
+        BankAccountEndpoints.Map(api);
+        CompanyLogoEndpoints.Map(api);
         PlatformEndpoints.Map(api);
         Attachments.AttachmentEndpoints.Map(api);
         Subscriptions.SubscriptionEndpoints.Map(api);

@@ -286,6 +286,18 @@ a bill with payments cannot be cancelled. The vendor summary, dashboard and noti
 Each module registers which record types accept files and the permissions to view and add them
 (`AddAttachmentRule`). Allowed: PDF, images, Office, CSV and text up to 10 MB; a SHA-256 is kept per file.
 
+## Company bank accounts and logo
+
+A company has any number of bank accounts (`core.company_bank_accounts`), each ticked for receipts, payments or both.
+`InvoiceDto.BankAccounts` returns the active receipt accounts as they are now, not a copy kept with the invoice, and the
+printed invoice lists them (not on a cancelled invoice). The payment tick is recorded only; nothing reads it yet.
+Accounts are made inactive rather than deleted. Viewing and editing use the company permissions.
+
+The logo (`/companies/{id}/logo`, PNG or JPG by content, up to 2 MB) is an attachment of type `CompanyLogo`. That type has
+no `AttachmentRule`, so the general attachment endpoints cannot reach it. Anyone with access to the company can read it,
+because everyone who prints needs it. Invoices print their company's logo; printed reports (`Letterhead`) name every
+active company the user can see, because that is what a report covers.
+
 ## Subscriptions and plans
 
 Plans (`core.plans`, seeded with TRIAL, BASIC, PROFESSIONAL and ENTERPRISE) list the modules they include (`store`,

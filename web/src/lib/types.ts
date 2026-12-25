@@ -44,4 +44,19 @@ export type Branch = {
   rowVersion: number
 }
 
+/** One company can have several. Accounts used for receipts are printed on its invoices. */
+export type BankAccount = {
+  id: string
+  companyId: string
+  bankName: string
+  branchName: string | null
+  accountName: string
+  accountNo: string
+  ifsc: string | null
+  useForReceipts: boolean
+  useForPayments: boolean
+  status: RecordStatus
+  rowVersion: number
+}
+
 export type FinancialYear = { id: string; companyId: string; code: string; startDate: string; endDate: string; isClosed: boolean }

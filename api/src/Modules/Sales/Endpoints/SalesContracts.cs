@@ -50,7 +50,10 @@ public sealed record InvoiceDto(
     decimal ReceivedAmount, decimal Outstanding, string? Remarks, string? Terms, InvoiceStatus Status, int? PendingApprovalLevel,
     DateTimeOffset? ApprovedAt, DateTimeOffset? PostedAt, string? CancelReason,
     List<InvoiceLineDto> Lines, List<InvoiceTaxLineDto> TaxLines, List<InvoiceAllocationDto> Allocations, uint RowVersion,
-    decimal CreditedAmount = 0, List<InvoiceCreditNoteDto>? CreditNotes = null);
+    decimal CreditedAmount = 0, List<InvoiceCreditNoteDto>? CreditNotes = null, List<InvoiceBankAccountDto>? BankAccounts = null);
+
+/// <summary>An account of the company the customer can pay into, as it is now (not a copy kept with the invoice).</summary>
+public sealed record InvoiceBankAccountDto(Guid Id, string BankName, string? BranchName, string AccountName, string AccountNo, string? Ifsc);
 
 public sealed record InvoiceCreditNoteDto(Guid Id, string? CreditNoteNo, DateOnly CreditNoteDate, decimal NetTotal, CreditNoteStatus Status);
 
