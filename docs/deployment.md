@@ -154,7 +154,7 @@ Use a test tenant (for example code `UAT`) and delete or suspend it afterwards f
       2026-27.
 - [ ] **Numbering**: change the invoice pattern (for example `INV/{FY}/{SEQ:5}`) and check the next invoice uses it.
 - [ ] **Approval levels**: invoices over ₹1,00,000 need approval by a role. Check that it triggers.
-- [ ] **E-mail log**: every e-mail from these tests shows as *Sent* (not *Failed*).
+- [ ] **Message log**: every e-mail from these tests shows as *Sent* (not *Failed*).
 - [ ] **Subscription & usage**: the plan, limits and usage counts look right.
 
 ### C. Masters

@@ -105,7 +105,7 @@ internal static class OnboardingEndpoints
             $"Hello {pending.AdminName},\n\nThanks for signing up {pending.CompanyName}. Open this link within 24 hours to create your workspace:\n\n" +
             $"{AppUrl(configuration)}/signup/verify?token={Uri.EscapeDataString(token)}\n\n" +
             $"Your organization code will be {code}; you and your team type it when signing in.\n\nIf you did not sign up, ignore this e-mail.\n",
-            "onboarding.verify");
+            MessageCategories.SignupVerify);
         await db.SaveChangesAsync(ct);
         return Results.Accepted(value: new SignupStarted(mail, pending.ExpiresAt));
     }
