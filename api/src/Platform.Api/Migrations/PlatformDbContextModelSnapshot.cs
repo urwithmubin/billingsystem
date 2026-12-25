@@ -956,6 +956,99 @@ namespace Platform.Api.Migrations
                     b.ToTable("companies", "core");
                 });
 
+            modelBuilder.Entity("Platform.Modules.Core.Domain.CompanyBankAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("account_name");
+
+                    b.Property<string>("AccountNo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("account_no");
+
+                    b.Property<string>("BankName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank_name");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("branch_name");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Ifsc")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ifsc");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<bool>("UseForPayments")
+                        .HasColumnType("boolean")
+                        .HasColumnName("use_for_payments");
+
+                    b.Property<bool>("UseForReceipts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("use_for_receipts");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_bank_accounts");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_company_bank_accounts_company_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_company_bank_accounts_tenant_id");
+
+                    b.HasIndex("TenantId", "CompanyId", "AccountNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_bank_accounts_tenant_id_company_id_account_no");
+
+                    b.ToTable("company_bank_accounts", "core");
+                });
+
             modelBuilder.Entity("Platform.Modules.Core.Domain.Currency", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7378,6 +7471,18 @@ namespace Platform.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("BaseCurrency");
+                });
+
+            modelBuilder.Entity("Platform.Modules.Core.Domain.CompanyBankAccount", b =>
+                {
+                    b.HasOne("Platform.Modules.Core.Domain.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_bank_accounts_company_company_id");
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("Platform.Modules.Core.Domain.FinancialYear", b =>

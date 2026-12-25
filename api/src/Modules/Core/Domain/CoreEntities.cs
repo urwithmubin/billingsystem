@@ -76,6 +76,25 @@ public sealed class Branch : TenantEntity
     public RecordStatus Status { get; set; } = RecordStatus.Active;
 }
 
+/// <summary>A bank account of the company. One company can have several, each ticked for receipts, payments or both.</summary>
+public sealed class CompanyBankAccount : TenantEntity
+{
+    public Guid CompanyId { get; set; }
+    public Company? Company { get; set; }
+    public required string BankName { get; set; }
+    public string? BranchName { get; set; }
+    public required string AccountName { get; set; }
+    public required string AccountNo { get; set; }
+    public string? Ifsc { get; set; }
+
+    /// <summary>Customers pay into this account: it is printed on the company's invoices.</summary>
+    public bool UseForReceipts { get; set; }
+
+    /// <summary>The company pays vendors and employees from this account.</summary>
+    public bool UseForPayments { get; set; }
+    public RecordStatus Status { get; set; } = RecordStatus.Active;
+}
+
 public sealed class FinancialYear : TenantEntity
 {
     public Guid CompanyId { get; set; }

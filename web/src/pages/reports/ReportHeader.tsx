@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button, PageHeader } from '../../components/ui'
+import { Letterhead } from '../../components/Letterhead'
 import { SavedViews } from '../../components/SavedViews'
 import { download } from './download'
 
@@ -7,17 +8,20 @@ import { download } from './download'
 export function ReportHeader({ title, subtitle, path, fileName, children }: { title: string; subtitle?: ReactNode; path?: string; fileName?: string; children?: ReactNode }) {
   const sep = path?.includes('?') ? '&' : '?'
   return (
-    <PageHeader title={title} subtitle={subtitle} actions={<>
-      {children}
-      <SavedViews />
-      {path && fileName && (
-        <>
-          <Button variant="secondary" icon="download" onClick={() => download(`${path}${sep}format=xlsx`, `${fileName}.xlsx`)}>Excel</Button>
-          <Button variant="secondary" icon="download" onClick={() => download(`${path}${sep}format=csv`, `${fileName}.csv`)}>CSV</Button>
-        </>
-      )}
-      <Button variant="secondary" icon="print" onClick={() => window.print()}>Print / PDF</Button>
-    </>} />
+    <div>
+      <Letterhead />
+      <PageHeader title={title} subtitle={subtitle} actions={<>
+        {children}
+        <SavedViews />
+        {path && fileName && (
+          <>
+            <Button variant="secondary" icon="download" onClick={() => download(`${path}${sep}format=xlsx`, `${fileName}.xlsx`)}>Excel</Button>
+            <Button variant="secondary" icon="download" onClick={() => download(`${path}${sep}format=csv`, `${fileName}.csv`)}>CSV</Button>
+          </>
+        )}
+        <Button variant="secondary" icon="print" onClick={() => window.print()}>Print / PDF</Button>
+      </>} />
+    </div>
   )
 }
 

@@ -80,6 +80,21 @@ internal sealed class BranchConfiguration : IEntityTypeConfiguration<Branch>
     }
 }
 
+internal sealed class CompanyBankAccountConfiguration : IEntityTypeConfiguration<CompanyBankAccount>
+{
+    public void Configure(EntityTypeBuilder<CompanyBankAccount> b)
+    {
+        b.ToTable("company_bank_accounts", CoreSchema.Name);
+        b.Property(x => x.BankName).HasMaxLength(100);
+        b.Property(x => x.BranchName).HasMaxLength(100);
+        b.Property(x => x.AccountName).HasMaxLength(200);
+        b.Property(x => x.AccountNo).HasMaxLength(40);
+        b.Property(x => x.Ifsc).HasMaxLength(20);
+        b.HasOne(x => x.Company).WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.TenantId, x.CompanyId, x.AccountNo }).IsUnique();
+    }
+}
+
 internal sealed class FinancialYearConfiguration : IEntityTypeConfiguration<FinancialYear>
 {
     public void Configure(EntityTypeBuilder<FinancialYear> b)

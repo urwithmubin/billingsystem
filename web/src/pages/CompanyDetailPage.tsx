@@ -4,10 +4,14 @@ import { useParams } from 'react-router-dom'
 import { ApiError, api, json, type Problem } from '../lib/api'
 import type { Branch, Company, FinancialYear } from '../lib/types'
 import { Button, Card, Field, Input, PageHeader, PageState, StatusBadge, fieldErrors } from '../components/ui'
+import { useAccess } from '../lib/access'
+import { BankAccounts } from './CompanyBankAccounts'
 import { CompanyForm } from './CompanyForm'
+import { CompanyLogoCard } from './CompanyLogoCard'
 
 export function CompanyDetailPage() {
   const { id = '' } = useParams()
+  const canEdit = useAccess().can('setup.companies.manage')
   const company = useQuery({ queryKey: ['companies', 'detail', id], queryFn: () => api<Company>(`/companies/${id}`) })
 
   if (!company.data) return <PageState error={company.isError && 'Company not found.'} />
@@ -18,6 +22,8 @@ export function CompanyDetailPage() {
       <Card title="Company details">
         <CompanyForm key={company.data.rowVersion} company={company.data} onSaved={() => company.refetch()} />
       </Card>
+      <CompanyLogoCard companyId={id} companyName={company.data.legalName} canEdit={canEdit} />
+      <BankAccounts companyId={id} companyName={company.data.legalName} canEdit={canEdit} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Branches companyId={id} />
         <FinancialYears companyId={id} />

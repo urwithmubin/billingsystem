@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { date, money, qty } from '../../lib/format'
 import { rupeesInWords } from '../../lib/words'
+import { useCompanyLogo } from '../../lib/companyLogo'
 import { Button, PageHeader, PageState } from '../../components/ui'
 import type { Invoice } from './salesTypes'
 
@@ -10,7 +11,9 @@ import type { Invoice } from './salesTypes'
 export function InvoicePrintPage() {
   const { id } = useParams()
   const invoice = useQuery({ queryKey: ['/invoices', id], queryFn: () => api<Invoice>(`/invoices/${id}`) }).data
+  const logo = useCompanyLogo(invoice?.companyId)
   if (!invoice) return <PageState />
+  const accounts = invoice.status === 7 ? [] : invoice.bankAccounts ?? []
   const additions = invoice.taxLines.filter((t) => t.kind === 1)
   const taxCodes = [...new Set(additions.map((t) => t.code))]
   const a = invoice.billingAddress
@@ -18,11 +21,12 @@ export function InvoicePrintPage() {
   return (
     <div className="space-y-6">
       <div className="print:hidden">
-        <PageHeader sticky back={{ to: `/sales/invoices/${invoice.id}`, label: 'Back to invoice' }} title="Print preview" actions={<Button icon="print" onClick={() => window.print()}>Print or save as PDF</Button>} />
+        <PageHeader sticky back={{ to: `/sales/invoices/${invoice.id}`, label: 'Back to invoice' }} title="Print preview" actions={<Button icon="print" disabled={logo.isLoading} onClick={() => window.print()}>Print or save as PDF</Button>} />
       </div>
       <article className="mx-auto max-w-4xl overflow-x-auto [&>*]:min-w-[40rem] print:[&>*]:min-w-0 rounded-card border border-rule bg-surface p-6 text-sm text-ink shadow-card sm:p-10 print:max-w-none print:p-0 print:shadow-none print:overflow-visible print:rounded-none print:border-0">
         <header className="flex justify-between gap-6 border-b border-rule-strong pb-4">
           <div>
+            {logo.data && <img src={logo.data} alt="" className="mb-3 max-h-16 max-w-56 object-contain object-left" />}
             <h1 className="text-2xl font-semibold tracking-tight">{invoice.companyName}</h1>
             {invoice.companyTaxNo && <p>GSTIN: {invoice.companyTaxNo}</p>}
           </div>
@@ -89,6 +93,21 @@ export function InvoicePrintPage() {
             {invoice.deductionTotal > 0 && <div className="flex justify-between font-semibold"><dt>Net payable</dt><dd>₹{money(invoice.netTotal)}</dd></div>}
           </dl>
         </section>
+        {accounts.length > 0 && (
+          <section className="mt-6 break-inside-avoid border-t border-rule-strong pt-4">
+            <h3 className="font-semibold">{accounts.length === 1 ? 'Bank details for payment' : 'Bank details for payment (use any one account)'}</h3>
+            <div className="mt-2 grid grid-cols-2 gap-x-8 gap-y-4">
+              {accounts.map((b) => (
+                <dl key={b.id} className="grid break-inside-avoid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 gap-y-0.5 [&_dd]:break-words [&_dt]:text-muted">
+                  <dt>Bank</dt><dd>{[b.bankName, b.branchName].filter(Boolean).join(', ')}</dd>
+                  <dt>Account name</dt><dd>{b.accountName}</dd>
+                  <dt>Account number</dt><dd className="font-medium tabular-nums">{b.accountNo}</dd>
+                  {b.ifsc && <><dt>IFSC</dt><dd>{b.ifsc}</dd></>}
+                </dl>
+              ))}
+            </div>
+          </section>
+        )}
         <footer className="mt-12 flex justify-end">
           <div className="text-center"><div className="h-12" /><p className="border-t border-ink-2 px-8 pt-1">Authorised signatory</p></div>
         </footer>

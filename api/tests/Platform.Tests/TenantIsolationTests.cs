@@ -38,6 +38,8 @@ public sealed class TenantIsolationTests(PlatformFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/v1/companies/{company.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/v1/companies/{company.Id}/branches")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/v1/companies/{company.Id}/financial-years")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/v1/companies/{company.Id}/bank-accounts")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/v1/companies/{company.Id}/logo")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await b.PutAsJsonAsync($"/api/v1/branches/{branch.Id}",
             new BranchRequest("HACK", "Hacked", null, null, null, null))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await b.PostAsJsonAsync($"/api/v1/companies/{company.Id}/branches",

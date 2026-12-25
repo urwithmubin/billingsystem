@@ -209,7 +209,7 @@ internal static class SalesEndpoints
                 l.TaxAmount, l.LineTotal)).ToList(),
             i.TaxLines.OrderBy(t => t.Kind).ThenBy(t => t.LineNo).ThenBy(t => t.Code)
                 .Select(t => new InvoiceTaxLineDto(t.LineNo, t.Kind, t.TaxId, t.Code, t.Name, t.Rate, t.BaseAmount, t.Amount)).ToList(),
-            new List<InvoiceAllocationDto>(), i.RowVersion, i.CreditedAmount, null)).SingleOrDefaultAsync(ct);
+            new List<InvoiceAllocationDto>(), i.RowVersion, i.CreditedAmount, null, null)).SingleOrDefaultAsync(ct);
         if (dto is null) return null;
 
         var allocations = await (from a in db.Set<ReceiptAllocation>().AsNoTracking()
@@ -219,7 +219,10 @@ internal static class SalesEndpoints
                                  select new InvoiceAllocationDto(r.Id, r.ReceiptNo, a.AllocatedOn, a.Amount, a.IsReversed)).ToListAsync(ct);
         var creditNotes = await db.Set<CreditNote>().AsNoTracking().Where(n => n.InvoiceId == id).OrderBy(n => n.CreatedAt)
             .Select(n => new InvoiceCreditNoteDto(n.Id, n.CreditNoteNo, n.CreditNoteDate, n.NetTotal, n.Status)).ToListAsync(ct);
-        return dto with { Allocations = allocations, CreditNotes = creditNotes };
+        var bankAccounts = await db.Set<CompanyBankAccount>().AsNoTracking()
+            .Where(b => b.CompanyId == dto.CompanyId && b.UseForReceipts && b.Status == RecordStatus.Active).OrderBy(b => b.CreatedAt)
+            .Select(b => new InvoiceBankAccountDto(b.Id, b.BankName, b.BranchName, b.AccountName, b.AccountNo, b.Ifsc)).ToListAsync(ct);
+        return dto with { Allocations = allocations, CreditNotes = creditNotes, BankAccounts = bankAccounts };
     }
 
     private static void MapInvoices(IEndpointRouteBuilder api)
