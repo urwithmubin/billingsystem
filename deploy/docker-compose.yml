@@ -20,7 +20,11 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
+      # Crash recovery after a power cut can take a while; failures in this window do not count.
+      start_period: 120s
       retries: 10
+    # Without this the database stays down after a server or Docker restart while everything else comes back.
+    restart: unless-stopped
 
   api:
     build: ../api
@@ -44,16 +48,18 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health/ready > /dev/null || exit 1"]
       interval: 30s
-      timeout: 5s
-      start_period: 60s
+      timeout: 15s
+      # A small server needs minutes for a cold start plus migrations. The API is healthy as soon as a check passes.
+      start_period: 300s
       retries: 3
     restart: unless-stopped
 
+  # Does not wait for a healthy API: nginx finds the API when it is up (web/nginx.conf), and waiting made
+  # "up" fail whenever the API was still starting or recovering. deploy/update.sh waits for the API and reports.
   web:
     build: ../web
     depends_on:
-      api:
-        condition: service_healthy
+      - api
     restart: unless-stopped
     ports:
       - "8080:80"
