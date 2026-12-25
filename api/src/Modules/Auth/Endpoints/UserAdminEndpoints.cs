@@ -329,11 +329,23 @@ internal static class UserAdminEndpoints
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["newPassword"] = errors });
         }
 
-        user.PasswordHash = passwords.Hash(user, request.NewPassword);
+        await ReplacePasswordAsync(user, request.NewPassword, db, passwords, clock, ct);
+        await db.SaveChangesAsync(ct);
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// An administrator sets someone else's password: unlocks the user, ends their sessions and cancels any unused
+    /// "forgot password" link. Call it in the user's tenant scope, then save.
+    /// </summary>
+    internal static async Task ReplacePasswordAsync(User user, string newPassword, PlatformDbContext db, PasswordService passwords, TimeProvider clock, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        user.PasswordHash = passwords.Hash(user, newPassword);
         user.LockedUntil = null;
         user.FailedLoginCount = 0;
         await RevokeSessions(db, user.Id, clock, ct);
-        await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
+        await db.Set<PasswordResetToken>().Where(t => t.UserId == user.Id && t.UsedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), ct);
     }
 }

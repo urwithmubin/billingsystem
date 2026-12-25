@@ -30,6 +30,8 @@ public sealed record CreateTenantRequest(string Code, string Name, string AdminE
 
 public sealed record TenantStatusRequest(string? Reason);
 
+public sealed record TenantAdminDto(Guid Id, string Email, string DisplayName, bool IsLocked, bool MfaEnabled);
+
 /// <summary>Super-admin onboarding (PRD: SaaS tenant management): list, create, suspend and re-activate tenants.</summary>
 internal static class PlatformAdminEndpoints
 {
@@ -118,6 +120,45 @@ internal static class PlatformAdminEndpoints
             return Results.Ok(await ToDtoAsync(db, tenant, ct));
         });
 
+        group.MapGet("/{id:guid}/admins", async (Guid id, PlatformDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (!await db.Set<Tenant>().AnyAsync(t => t.Id == id && t.Code != PlatformAdmin.TenantCode, ct)) return Results.NotFound();
+            using var scope = TenantScope.Begin(id);
+            var now = clock.GetUtcNow();
+            return Results.Ok(await ActiveAdmins(db).AsNoTracking().OrderBy(u => u.CreatedAt)
+                .Select(u => new TenantAdminDto(u.Id, u.Email, u.DisplayName, u.LockedUntil > now, u.MfaEnabled)).ToListAsync(ct));
+        });
+
+        // For an admin who is locked out and cannot use "Forgot password". Only tenant admins: they manage their own users.
+        group.MapPost("/{id:guid}/admins/{userId:guid}/password", async (Guid id, Guid userId, SetPasswordRequest r, PlatformDbContext db,
+            PasswordService passwords, IAuditLog audit, TimeProvider clock, CancellationToken ct) =>
+        {
+            var tenant = await db.Set<Tenant>().AsNoTracking().SingleOrDefaultAsync(t => t.Id == id && t.Code != PlatformAdmin.TenantCode, ct);
+            if (tenant is null) return Results.NotFound();
+            if (tenant.Status != TenantStatus.Active) throw new BusinessRuleException("Activate the tenant first. Its users cannot sign in now.");
+
+            // One transaction, so the password never changes without a record in both audit trails.
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            string email;
+            using (TenantScope.Begin(id))
+            {
+                var user = await ActiveAdmins(db).SingleOrDefaultAsync(u => u.Id == userId, ct);
+                if (user is null) return Results.NotFound();
+                var errors = PasswordService.Validate(r.NewPassword).ToArray();
+                if (errors.Length > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["newPassword"] = errors });
+
+                email = user.Email;
+                await UserAdminEndpoints.ReplacePasswordAsync(user, r.NewPassword, db, passwords, clock, ct);
+                audit.Record("User", user.Id, "PASSWORD_RESET", $"{email}, by the platform administrator");
+                await db.SaveChangesAsync(ct);
+            }
+
+            audit.Record("Tenant", tenant.Id, "PASSWORD_RESET", $"{tenant.Code}: {email}");
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        });
+
         var plans = api.MapGroup("/platform/plans").WithTags("Platform").RequirePlatformAdmin();
 
         plans.MapGet("/", async (PlatformDbContext db, CancellationToken ct) =>
@@ -150,6 +191,10 @@ internal static class PlatformAdminEndpoints
 
     private static PlanDto ToDto(Plan p, int tenants) => new(p.Id, p.Code, p.Name, p.Description, p.Features, p.MaxUsers, p.MaxCompanies, p.MaxProjects,
         p.MaxStorageMb, p.MaxInvoicesPerMonth, p.DefaultDays, p.IsActive, tenants);
+
+    /// <summary>The tenant admins who can sign in. Use inside the tenant's scope.</summary>
+    private static IQueryable<User> ActiveAdmins(PlatformDbContext db) =>
+        db.Set<User>().Where(u => u.IsTenantAdmin && u.Status == UserStatus.Active);
 
     /// <summary>User counts live behind row-level security, so read them inside the tenant's scope.</summary>
     private static async Task<TenantDto> ToDtoAsync(PlatformDbContext db, Tenant t, CancellationToken ct)

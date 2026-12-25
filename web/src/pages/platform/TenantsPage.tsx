@@ -5,7 +5,7 @@ import { count, date } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { DataTable } from '../../components/DataTable'
 import { DocumentStatus } from '../../components/DocumentStatus'
-import { Alert, Button, Card, DialogFooter, Field, Input, Modal, Notice, PageHeader, Select, type Tone, fieldErrors } from '../../components/ui'
+import { Alert, Button, Card, DialogFooter, Field, Input, Modal, Notice, PageHeader, PageState, Select, type Tone, fieldErrors } from '../../components/ui'
 import { subscriptionStates, type UpgradeRequest } from '../../lib/subscription'
 import type { Plan } from './PlansPage'
 
@@ -13,6 +13,7 @@ type Tenant = {
   id: string; code: string; name: string; status: number; createdAt: string; users: number; adminEmail: string | null
   planId: string | null; planName: string | null; subscription: number; subscriptionEndsOn: string | null; graceDays: number
 }
+type TenantAdmin = { id: string; email: string; displayName: string; isLocked: boolean; mfaEnabled: boolean }
 type PlanForm = { planId: string; endsOn: string; graceDays: string }
 
 const addDays = (days: number) => {
@@ -37,6 +38,8 @@ export function TenantsPage() {
   const [suspending, setSuspending] = useState<Tenant | null>(null)
   const [reason, setReason] = useState('')
   const [created, setCreated] = useState<Tenant | null>(null)
+  const [resetting, setResetting] = useState<Tenant | null>(null)
+  const [reset, setReset] = useState<{ tenant: Tenant; admin: TenantAdmin } | null>(null)
   const plans = useQuery({ queryKey: ['/platform/plans'], queryFn: () => api<Plan[]>('/platform/plans') })
   const [planning, setPlanning] = useState<Tenant | null>(null)
   const [planForm, setPlanForm] = useState<PlanForm>({ planId: '', endsOn: '', graceDays: '15' })
@@ -76,6 +79,11 @@ export function TenantsPage() {
           {created.name} is ready. Its admin signs in with organization code <strong>{created.code}</strong> and {created.adminEmail}.
         </Notice>
       )}
+      {reset && (
+        <Notice tone="good">
+          Password changed. {reset.admin.displayName} signs in with organization code <strong>{reset.tenant.code}</strong>, {reset.admin.email} and the new password.
+        </Notice>
+      )}
       {change.problem && <Alert>{change.problem.title}</Alert>}
       <PlanRequests />
 
@@ -105,7 +113,10 @@ export function TenantsPage() {
             {
               header: '', className: 'text-right',
               cell: (t) => t.status === 1
-                ? <Button variant="ghost" onClick={() => { setReason(''); change.setProblem(null); setSuspending(t) }}>Suspend…</Button>
+                ? <span className="inline-flex gap-1">
+                    <Button variant="ghost" onClick={() => { setCreated(null); setReset(null); setResetting(t) }}>Reset password…</Button>
+                    <Button variant="ghost" onClick={() => { setReason(''); change.setProblem(null); setSuspending(t) }}>Suspend…</Button>
+                  </span>
                 : t.status === 2 ? <Button variant="secondary" disabled={change.isPending} onClick={() => change.mutate({ tenant: t, action: 'activate' })}>Activate</Button> : null,
             },
           ]}
@@ -163,7 +174,51 @@ export function TenantsPage() {
           </DialogFooter>
         </div>
       </Modal>
+
+      {resetting && <ResetPassword tenant={resetting} onClose={() => setResetting(null)}
+        onDone={(admin) => { setReset({ tenant: resetting, admin }); setResetting(null) }} />}
     </div>
+  )
+}
+
+/** Sets a new password for one of the tenant's admins. It needs no e-mail, so it also works before SMTP is set up. */
+function ResetPassword({ tenant, onClose, onDone }: { tenant: Tenant; onClose: () => void; onDone: (admin: TenantAdmin) => void }) {
+  const path = `/platform/tenants/${tenant.id}/admins`
+  const admins = useQuery({ queryKey: [path], queryFn: () => api<TenantAdmin[]>(path) })
+  const [adminId, setAdminId] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [visible, setVisible] = useState(false)
+  const admin = admins.data?.find((a) => a.id === adminId) ?? admins.data?.[0]
+  const save = useSave(() => api(`${path}/${admin!.id}/password`, json({ newPassword })), [[path]], () => onDone(admin!))
+
+  return (
+    <Modal title={`Reset password for ${tenant.code}`} open onClose={onClose}>
+      {!admins.data ? <PageState error={admins.isError && 'The admins of this tenant could not be loaded. Close this and try again.'} />
+        : !admin ? <Notice tone="warn">This tenant has no active admin, so there is no password to reset.</Notice>
+        : (
+          <form onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }} className="space-y-4">
+            {admins.data.length > 1
+              ? <Field label="Admin">
+                  <Select value={admin.id} onChange={(e) => setAdminId(e.target.value)}>
+                    {admins.data.map((a) => <option key={a.id} value={a.id}>{a.displayName} ({a.email})</option>)}
+                  </Select>
+                </Field>
+              : <p className="text-sm text-ink-2">For <strong className="font-medium text-ink">{admin.displayName}</strong> ({admin.email}), the admin of {tenant.name}.</p>}
+            <div className="space-y-2">
+              <Field label="New password" hint="At least 10 characters with letters and digits. Share it securely." error={fieldErrors(save.problem?.errors, 'newPassword')}>
+                <Input required autoFocus type={visible ? 'text' : 'password'} autoComplete="new-password" minLength={10} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+              </Field>
+              <label className="flex min-h-10 w-fit items-center gap-2 text-sm sm:min-h-0"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Show password</label>
+            </div>
+            {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
+            {admin.mfaEnabled && <Notice>Two-step sign-in is on, so they still need a code from their authenticator app or a recovery code.</Notice>}
+            <p className="text-xs text-muted">
+              {admin.isLocked ? 'This also unlocks the account. ' : ''}The old password stops working now, and sessions that are already open end within 15 minutes. The reset is recorded in the audit trail.
+            </p>
+            <DialogFooter><Button type="submit" disabled={save.isPending}>Reset password</Button></DialogFooter>
+          </form>
+        )}
+    </Modal>
   )
 }
 

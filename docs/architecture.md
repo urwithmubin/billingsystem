@@ -274,6 +274,11 @@ create tenants through the same `TenantProvisioner` (standard roles, numbering, 
 and suspend or re-activate them. Suspending blocks sign-in and token refresh and revokes the tenant's refresh tokens;
 no data is touched. The platform tenant cannot be suspended and holds no business data.
 
+A tenant admin who is locked out and cannot use "Forgot password" (for example, no SMTP server is set) gets a new
+password from Platform → Tenants. `POST /platform/tenants/{id}/admins/{userId}/password` accepts only an active tenant
+admin of an active tenant, unlocks them and revokes their refresh tokens. It writes `PASSWORD_RESET` to the audit trail
+of both the tenant and the platform in one transaction.
+
 ## Expense payments
 
 Vendor bills can be paid in instalments: each payment is a `vendor_payments` row (`VP/{FY}/{SEQ}`) and

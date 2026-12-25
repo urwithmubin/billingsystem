@@ -154,4 +154,54 @@ public sealed class GapsTests(PlatformFactory factory)
         Assert.Equal(HttpStatusCode.OK,
             (await factory.CreateClient().PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(code, "owner@new.local", "LongEnough@123"))).StatusCode);
     }
+
+    [Fact]
+    public async Task Platform_admin_resets_a_tenant_admins_password()
+    {
+        var root = await factory.CreateSignedInClientAsync("PLATFORM", "root@platform.local");
+        var code = $"R{Unique()}";
+        var email = $"owner-{code.ToLowerInvariant()}@example.com";
+        var tenant = await Read<TenantDto>(await root.PostAsJsonAsync("/api/v1/platform/tenants",
+            new CreateTenantRequest(code, "Locked Out Co", email, "Owner", PlatformFactory.AdminPassword)));
+        var session = await factory.LoginAsync(code, email);
+        var owner = await factory.CreateSignedInClientAsync(code, email);
+        var clerkResponse = await owner.PostAsJsonAsync("/api/v1/users", new CreateUserRequest($"clerk@{code}.local", "Clerk", PlatformFactory.AdminPassword, false, true, [], []));
+        var clerk = await Read<UserListItem>(clerkResponse);
+        var anonymous = factory.CreateClient();
+        Task<HttpResponseMessage> Login(string password) => anonymous.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(code, email, password));
+
+        // Too many wrong passwords lock the admin out, even with the right one.
+        for (var i = 0; i < 10; i++) await Login("Wrong@123456");
+        Assert.NotEqual(HttpStatusCode.OK, (await Login(PlatformFactory.AdminPassword)).StatusCode);
+
+        var url = $"/api/v1/platform/tenants/{tenant.Id}/admins";
+        var admin = Assert.Single((await root.GetFromJsonAsync<List<TenantAdminDto>>(url))!);
+        Assert.Equal(email, admin.Email);
+        Assert.True(admin.IsLocked);
+
+        var reset = new SetPasswordRequest("Fresh@123456");
+        // Only platform admins, and only for a tenant admin of that tenant.
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync($"{url}/{admin.Id}/password", reset)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync($"{url}/{admin.Id}/password", reset)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await root.PostAsJsonAsync($"{url}/{clerk.Id}/password", reset)).StatusCode);
+        var demo = (await root.GetFromJsonAsync<List<TenantDto>>("/api/v1/platform/tenants"))!.Single(t => t.Code == "DEMO");
+        Assert.Equal(HttpStatusCode.NotFound, (await root.PostAsJsonAsync($"/api/v1/platform/tenants/{demo.Id}/admins/{admin.Id}/password", reset)).StatusCode);
+        var rootUser = (await root.GetFromJsonAsync<UserDto>("/api/v1/auth/me"))!;
+        Assert.Equal(HttpStatusCode.NotFound, (await root.GetAsync($"/api/v1/platform/tenants/{rootUser.TenantId}/admins")).StatusCode);
+        Assert.Contains("newPassword", await Problem(await root.PostAsJsonAsync($"{url}/{admin.Id}/password", new SetPasswordRequest("short")), HttpStatusCode.BadRequest));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await root.PostAsJsonAsync($"{url}/{admin.Id}/password", reset)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(PlatformFactory.AdminPassword)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshRequest(session.RefreshToken))).StatusCode);
+        var again = await factory.CreateSignedInClientAsync(code, email, "Fresh@123456");
+
+        // Recorded in the tenant's own audit trail, without the password.
+        var events = (await again.GetFromJsonAsync<PagedResult<AuditEventDto>>("/api/v1/audit-events?action=PASSWORD_RESET"))!;
+        Assert.Equal(admin.Id, Assert.Single(events.Items).EntityId);
+        Assert.DoesNotContain("Fresh@123456", events.Items[0].Remarks);
+
+        await Read<TenantDto>(await root.PostAsJsonAsync($"/api/v1/platform/tenants/{tenant.Id}/suspend", new TenantStatusRequest("Unpaid")));
+        await Problem(await root.PostAsJsonAsync($"{url}/{admin.Id}/password", reset), HttpStatusCode.UnprocessableEntity);
+    }
 }
