@@ -4,10 +4,11 @@ import type { IconName } from './Icon'
  * Main menu, laid out as an icon rail: home and customers first, then catalogue, stock, money in, money out,
  * project time, approvals, reports, the accountant's tools and settings.
  * `feature` is the subscription module an item belongs to; items outside the tenant's plan are hidden.
+ * `adminOnly` items are for tenant admins, whatever the permissions of others.
  * `create` adds a quick "+" button on hover that opens the new-record form; the same entries feed the header's "+" menu.
  * `also` lists other pages that should light this entry up (the report pages under the Reports Center).
  */
-export type NavItem = { label: string; to: string; permissions?: string[]; feature?: string; create?: { to: string; permissions: string[]; label?: string }; also?: string[] }
+export type NavItem = { label: string; to: string; permissions?: string[]; adminOnly?: boolean; feature?: string; create?: { to: string; permissions: string[]; label?: string }; also?: string[] }
 /** `link` groups are a single top-level entry rather than a section with a submenu. `short` is the label under the rail icon. */
 export type NavGroup = { key: string; label: string; short?: string; icon: IconName; items: NavItem[]; link?: boolean }
 
@@ -133,8 +134,9 @@ export const navigation: NavGroup[] = [
       { label: 'Numbering', to: '/setup/numbering', permissions: ['setup.numbering.manage'] },
       { label: 'Approval levels', to: '/setup/approvals', permissions: ['setup.workflow.manage'] },
       { label: 'Subscription & usage', to: '/setup/subscription', permissions: ['setup.users.manage'] },
+      { label: 'E-mail & WhatsApp', to: '/setup/messaging', adminOnly: true },
       { label: 'Audit trail', to: '/setup/audit', permissions: ['audit.view'] },
-      { label: 'E-mail log', to: '/setup/emails', permissions: ['audit.view'] },
+      { label: 'Message log', to: '/setup/emails', permissions: ['audit.view'] },
     ],
   },
 ]

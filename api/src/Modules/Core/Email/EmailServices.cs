@@ -1,11 +1,10 @@
 using Platform.SharedKernel.Jobs;
-using System.Net;
-using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Platform.Modules.Core.Messaging;
 using Platform.SharedKernel.Notifications;
 using Platform.SharedKernel.Persistence;
 using Platform.SharedKernel.Tenancy;
@@ -29,11 +28,17 @@ public sealed class EmailOptions
     public int MaxAttempts { get; set; } = 5;
     public int PollSeconds { get; set; } = 15;
     public SmtpOptions Smtp { get; set; } = new();
+
+    /// <summary>
+    /// Lets tenants use a mail server on a private network, on any port and without encryption. Only for tests and for
+    /// installations where every tenant is trusted.
+    /// </summary>
+    public bool AllowPrivateHosts { get; set; }
 }
 
 public sealed class SmtpOptions
 {
-    /// <summary>Empty means "log e-mails instead of sending them".</summary>
+    /// <summary>Empty means the platform has no account: only tenants with their own can send, the rest is written to the application log.</summary>
     public string? Host { get; set; }
     public int Port { get; set; } = 587;
     public string? Username { get; set; }
@@ -57,6 +62,17 @@ internal sealed class EmailOutbox(PlatformDbContext db, ITenantContext tenant, T
         Add(to, subject, body, category, attachment);
     }
 
+    public void EnqueueWhatsApp(string to, string subject, string text, string templateName, Dictionary<string, string> values, string category)
+    {
+        if (!options.Value.Enabled) return;
+        var now = clock.GetUtcNow();
+        db.Add(new EmailMessage
+        {
+            TenantId = tenant.TenantId, Channel = MessageChannel.WhatsApp, To = to, Subject = subject, Body = text, Category = category,
+            TemplateName = templateName, TemplateValues = values, TriggeredBy = tenant.UserName, CreatedAt = now, NextAttemptAt = now,
+        });
+    }
+
     private void Add(string to, string subject, string body, string? category, EmailAttachment? attachment)
     {
         if (!options.Value.Enabled || string.IsNullOrWhiteSpace(to)) return;
@@ -64,41 +80,14 @@ internal sealed class EmailOutbox(PlatformDbContext db, ITenantContext tenant, T
         db.Add(new EmailMessage
         {
             TenantId = tenant.TenantId, To = to.Trim(), Subject = subject.Length > 300 ? subject[..300] : subject, Body = body, Category = category,
-            CreatedAt = now, NextAttemptAt = now,
+            TriggeredBy = tenant.UserName, CreatedAt = now, NextAttemptAt = now,
             AttachmentName = attachment?.FileName, AttachmentContentType = attachment?.ContentType, AttachmentContent = attachment?.Content,
         });
     }
 }
 
-internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSender
-{
-    public async Task SendAsync(EmailMessage message, CancellationToken ct)
-    {
-        var o = options.Value;
-        using var client = new SmtpClient(o.Smtp.Host, o.Smtp.Port) { EnableSsl = o.Smtp.EnableSsl };
-        if (!string.IsNullOrEmpty(o.Smtp.Username)) client.Credentials = new NetworkCredential(o.Smtp.Username, o.Smtp.Password);
-        using var mail = new MailMessage(new MailAddress(o.From, o.FromName), new MailAddress(message.To)) { Subject = message.Subject, Body = message.Body };
-        if (message.AttachmentContent is { } content && message.AttachmentName is { } name)
-        {
-            mail.Attachments.Add(new Attachment(new MemoryStream(content), name, message.AttachmentContentType ?? "application/octet-stream"));
-        }
-
-        await client.SendMailAsync(mail, ct);
-    }
-}
-
-internal sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
-{
-    public Task SendAsync(EmailMessage message, CancellationToken ct)
-    {
-        logger.LogInformation("E-mail to {To}: {Subject}{Attachment}\n{Body}", message.To, message.Subject,
-            message.AttachmentName is null ? "" : $" [attachment {message.AttachmentName}, {message.AttachmentContent?.Length ?? 0} bytes]", message.Body);
-        return Task.CompletedTask;
-    }
-}
-
 /// <summary>
-/// Sends queued e-mail. Each pass claims a batch with FOR UPDATE SKIP LOCKED (so several API instances can run it),
+/// Sends queued e-mail and WhatsApp messages from the tenant's own account, or the platform's. Each pass claims a batch with FOR UPDATE SKIP LOCKED (so several API instances can run it),
 /// pushing the claimed rows' next attempt into the future as a lease; failures back off exponentially until
 /// <see cref="EmailOptions.MaxAttempts"/>, then the message is marked failed.
 /// </summary>
@@ -122,35 +111,66 @@ public sealed class EmailDispatcher(IServiceScopeFactory scopes, IOptions<EmailO
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
-        var sender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        var messaging = scope.ServiceProvider.GetRequiredService<MessagingService>();
+        // The lease outlasts the slowest batch: 20 messages of at most 45 seconds each.
         var ids = await db.Database.SqlQuery<Guid>($"""
-            UPDATE core.email_outbox SET next_attempt_at = now() + interval '5 minutes'
+            UPDATE core.email_outbox SET next_attempt_at = now() + interval '16 minutes'
             WHERE id IN (SELECT id FROM core.email_outbox WHERE status = 1 AND next_attempt_at <= now()
                          ORDER BY created_at LIMIT 20 FOR UPDATE SKIP LOCKED)
             RETURNING id AS "Value"
             """).ToListAsync(ct);
         if (ids.Count == 0) return 0;
 
-        foreach (var message in await db.Set<EmailMessage>().Where(m => ids.Contains(m.Id)).ToListAsync(ct))
+        // Accounts that did not answer in this batch. Their other messages wait instead of holding up everybody else's.
+        var unreachable = new HashSet<(Guid?, MessageChannel)>();
+        foreach (var message in await db.Set<EmailMessage>().Where(m => ids.Contains(m.Id)).OrderBy(m => m.CreatedAt).ToListAsync(ct))
         {
-            message.Attempts++;
-            try
+            // Settings are tenant data, so read them as the message's tenant.
+            using var tenant = message.TenantId is { } id ? TenantScope.Begin(id) : null;
+            if (unreachable.Contains((message.TenantId, message.Channel)))
             {
-                await sender.SendAsync(message, ct);
+                message.NextAttemptAt = clock.GetUtcNow().AddMinutes(2);
+            }
+            else
+            {
+                await AttemptAsync(message, messaging, unreachable, ct);
+            }
+
+            // One at a time: a message that went out is on record before the next one starts.
+            await db.SaveChangesAsync(ct);
+        }
+
+        return ids.Count;
+    }
+
+    private async Task AttemptAsync(EmailMessage message, MessagingService messaging, HashSet<(Guid?, MessageChannel)> unreachable, CancellationToken ct)
+    {
+        message.Attempts++;
+        try
+        {
+            if (await messaging.DeliverAsync(message, ct))
+            {
                 message.Status = EmailStatus.Sent;
                 message.SentAt = clock.GetUtcNow();
                 message.LastError = null;
+                return;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                message.LastError = ex.Message.Length > 1000 ? ex.Message[..1000] : ex.Message;
-                if (message.Attempts >= options.Value.MaxAttempts) message.Status = EmailStatus.Failed;
-                else message.NextAttemptAt = clock.GetUtcNow().AddMinutes(Math.Pow(2, message.Attempts));
-                logger.LogWarning("E-mail {Id} to {To} failed (attempt {Attempt}): {Error}", message.Id, message.To, message.Attempts, message.LastError);
-            }
-        }
 
-        await db.SaveChangesAsync(ct);
-        return ids.Count;
+            message.Status = EmailStatus.NotSent;
+            message.LastError = message.Channel == MessageChannel.WhatsApp ? MessagingService.NoWhatsAppAccount : MessagingService.NoEmailAccount;
+            logger.LogInformation("No account to send {Channel} message {Id} to {To}: {Subject}\n{Body}", message.Channel, message.Id, message.To, message.Subject, message.Body);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var delivery = ex as DeliveryException;
+            message.LastError = Shorten(delivery?.Message ?? "Something went wrong while sending.");
+            if (delivery?.AccountUnreachable == true) unreachable.Add((message.TenantId, message.Channel));
+            if (delivery?.Permanent == true || message.Attempts >= options.Value.MaxAttempts) message.Status = EmailStatus.Failed;
+            else message.NextAttemptAt = clock.GetUtcNow().AddMinutes(Math.Pow(2, message.Attempts));
+            logger.LogWarning(delivery is null ? ex : null, "{Channel} message {Id} to {To} failed (attempt {Attempt}): {Error}",
+                message.Channel, message.Id, message.To, message.Attempts, message.LastError);
+        }
     }
+
+    internal static string Shorten(string error) => error.Length > 1000 ? error[..1000] : error;
 }

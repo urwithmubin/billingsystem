@@ -19,11 +19,12 @@ public sealed class CoreModule : IModule
         services.AddScoped<Subscriptions.SubscriptionService>();
         services.AddSingleton<Attachments.IFileStore, Attachments.LocalFileStore>();
 
-        var email = configuration.GetSection(Email.EmailOptions.Section);
-        services.Configure<Email.EmailOptions>(email);
+        services.Configure<Email.EmailOptions>(configuration.GetSection(Email.EmailOptions.Section));
         services.AddScoped<IEmailOutbox, Email.EmailOutbox>();
-        if (string.IsNullOrWhiteSpace(email["Smtp:Host"])) services.AddScoped<IEmailSender, Email.LoggingEmailSender>();
-        else services.AddScoped<IEmailSender, Email.SmtpEmailSender>();
+        services.AddSingleton<Messaging.SecretProtector>();
+        services.AddSingleton<Messaging.SmtpTransport>();
+        services.AddScoped<Messaging.MessagingService>();
+        services.AddHttpClient<Messaging.IWhatsAppClient, Messaging.MetaWhatsAppClient>(http => http.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton<Email.EmailDispatcher>();
         services.AddHostedService(sp => sp.GetRequiredService<Email.EmailDispatcher>());
     }
@@ -31,7 +32,10 @@ public sealed class CoreModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         CoreEndpoints.Map(api);
+        BankAccountEndpoints.Map(api);
+        CompanyLogoEndpoints.Map(api);
         PlatformEndpoints.Map(api);
+        Messaging.MessagingEndpoints.Map(api);
         Attachments.AttachmentEndpoints.Map(api);
         Subscriptions.SubscriptionEndpoints.Map(api);
     }

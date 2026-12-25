@@ -5,7 +5,8 @@
 }
 
 # HTTPS in front of the web container (which proxies /api to the API). Caddy gets and renews the certificate.
-{$DOMAIN} {
+# EXTRA_SITE_ADDRESSES (optional, in deploy/.env) adds more addresses, for example a LAN IP: "192.168.1.103".
+{$DOMAIN} {$EXTRA_SITE_ADDRESSES} {
 	encode gzip
 	request_body {
 		max_size 20MB

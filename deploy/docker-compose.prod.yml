@@ -32,6 +32,7 @@ services:
       - web
     environment:
       DOMAIN: ${DOMAIN}
+      EXTRA_SITE_ADDRESSES: ${EXTRA_SITE_ADDRESSES:-}
     ports:
       - "80:80"
       - "443:443"

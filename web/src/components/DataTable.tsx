@@ -32,7 +32,11 @@ export function DataTable<T extends { id: string }>({ rows, columns, loading, er
           {rows?.map((row) => (
             <tr key={row.id} className={onRowClick ? 'group row-link' : ''} tabIndex={onRowClick ? 0 : undefined}
               onClick={onRowClick && ((e) => { if (!ownControl(e)) onRowClick(row) })}
-              onKeyDown={onRowClick && ((e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onRowClick(row) })}>
+              onKeyDown={onRowClick && ((e) => {
+                if (e.key !== 'Enter' || e.target !== e.currentTarget) return
+                e.preventDefault() // or the same key press would go on to click the button a dialog focuses as it opens
+                onRowClick(row)
+              })}>
               {columns.map((c, i) => <td key={i} className={`px-3 py-2.5 ${i === 0 ? 'max-sm:bg-surface' : ''} ${look(c, i)}`}>{c.cell(row)}</td>)}
             </tr>
           ))}

@@ -140,6 +140,24 @@ advances and reimbursements.
   `escalate_at` are marked escalated, logged as `Escalated` by "System", and the escalation user/role can then approve
   too and is e-mailed. With no target the level's approvers get a reminder.
 
+## Messages (e-mail and WhatsApp)
+
+`core.email_outbox` is the queue and the log for both channels (`channel`). Code queues through `IEmailOutbox` in the same
+transaction as the change that caused the message; `EmailDispatcher` sends with retries.
+
+- A tenant admin connects the tenant's own SMTP account (`core.email_settings`) and WhatsApp Business account
+  (`core.whatsapp_settings`) under Settings, E-mail & WhatsApp. Both are checked with the provider before they are saved.
+- E-mail goes out from the tenant's account, else the platform's (`Email:Smtp`), else it is marked `NotSent`. `onboarding.*`
+  always uses the platform's. Invoices to customers need the tenant's own account.
+- WhatsApp uses Meta's Cloud API behind `IWhatsAppClient`. The tenant gives an account id and a token; the platform finds the
+  number, registers it when needed and submits the `billing_invoice_notice` template. WhatsApp must approve it before use.
+  *Sent* means the provider accepted the message; delivery receipts are not collected.
+- Passwords and tokens are encrypted (AES-GCM, key from `Security:DataKey`), masked in the audit trail and never returned.
+- Tenants choose the mail host and anyone can sign up, so `SmtpTransport` accepts only mail ports on public addresses and
+  connects to the address it checked.
+- The settings are for tenant admins only: whoever controls the mail server can read password reset links. The log never
+  shows the text of messages that carry a sign-in link.
+
 ## Sales
 
 The `Sales` module (`sales` schema) follows PRD sections 17 to 19.
@@ -274,6 +292,11 @@ create tenants through the same `TenantProvisioner` (standard roles, numbering, 
 and suspend or re-activate them. Suspending blocks sign-in and token refresh and revokes the tenant's refresh tokens;
 no data is touched. The platform tenant cannot be suspended and holds no business data.
 
+A tenant admin who is locked out and cannot use "Forgot password" (for example, no SMTP server is set) gets a new
+password from Platform → Tenants. `POST /platform/tenants/{id}/admins/{userId}/password` accepts only an active tenant
+admin of an active tenant, unlocks them and revokes their refresh tokens. It writes `PASSWORD_RESET` to the audit trail
+of both the tenant and the platform in one transaction.
+
 ## Expense payments
 
 Vendor bills can be paid in instalments: each payment is a `vendor_payments` row (`VP/{FY}/{SEQ}`) and
@@ -285,6 +308,18 @@ a bill with payments cannot be cancelled. The vendor summary, dashboard and noti
 `/attachments` stores files through `IFileStore` (local folder, `Storage:Path`; a Docker volume in compose).
 Each module registers which record types accept files and the permissions to view and add them
 (`AddAttachmentRule`). Allowed: PDF, images, Office, CSV and text up to 10 MB; a SHA-256 is kept per file.
+
+## Company bank accounts and logo
+
+A company has any number of bank accounts (`core.company_bank_accounts`), each ticked for receipts, payments or both.
+`InvoiceDto.BankAccounts` returns the active receipt accounts as they are now, not a copy kept with the invoice, and the
+printed invoice lists them (not on a cancelled invoice). The payment tick is recorded only; nothing reads it yet.
+Accounts are made inactive rather than deleted. Viewing and editing use the company permissions.
+
+The logo (`/companies/{id}/logo`, PNG or JPG by content, up to 2 MB) is an attachment of type `CompanyLogo`. That type has
+no `AttachmentRule`, so the general attachment endpoints cannot reach it. Anyone with access to the company can read it,
+because everyone who prints needs it. Invoices print their company's logo; printed reports (`Letterhead`) name every
+active company the user can see, because that is what a report covers.
 
 ## Subscriptions and plans
 

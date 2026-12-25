@@ -14,5 +14,5 @@ export function useAccess() {
     staleTime: 60_000,
   })
   const can = (...codes: string[]) => !!query.data && (query.data.isTenantAdmin || codes.some((c) => query.data!.permissions.includes(c)))
-  return { can, ready: query.isSuccess }
+  return { can, isAdmin: query.data?.isTenantAdmin === true, ready: query.isSuccess }
 }

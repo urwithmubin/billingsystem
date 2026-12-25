@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
+using Platform.Modules.Core.Endpoints;
 using Platform.Modules.Masters.Domain;
 using Platform.Modules.Masters.Endpoints;
 using Platform.Modules.Sales.Domain;
 using Platform.Modules.Sales.Endpoints;
 using Platform.Modules.Workflow.Domain;
 using Platform.Modules.Workflow.Endpoints;
+using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Http;
 using Platform.SharedKernel.Security;
 using static Platform.Tests.TestHelpers;
@@ -78,6 +80,23 @@ public sealed class SalesTests(PlatformFactory factory)
         Assert.StartsWith("INV/2026-27/", posted.InvoiceNo);
         Assert.Equal(InvoiceStatus.Posted, posted.Status);
         Assert.Equal(2088m, posted.Outstanding);
+    }
+
+    [Fact]
+    public async Task Invoice_lists_the_companys_active_receipt_accounts()
+    {
+        var x = await ArrangeAsync();
+        async Task Add(string number, bool receipts, bool payments, RecordStatus status = RecordStatus.Active) =>
+            await Read<BankAccountDto>(await x.Admin.PostAsJsonAsync($"/api/v1/companies/{x.CompanyId}/bank-accounts",
+                new BankAccountRequest("HDFC Bank", "MG Road", "Acme Pvt Ltd", number, "HDFC0001234", receipts, payments, status, null)));
+        await Add("1001", true, false);
+        await Add("1002", false, true);
+        await Add("1003", true, true);
+        await Add("1004", true, false, RecordStatus.Inactive);
+
+        var invoice = await CreatePosted(x.Admin, Invoice(x, x.LocalCustomer));
+
+        Assert.Equal(["1001", "1003"], invoice.BankAccounts!.Select(b => b.AccountNo));
     }
 
     [Fact]

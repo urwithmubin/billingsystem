@@ -12,6 +12,7 @@ import { Attachments } from '../../components/Attachments'
 import { ApprovalHistory } from '../../components/ApprovalHistory'
 import { ActionMenu, Alert, Button, Card, DialogFooter, Field, IconButton, Input, Modal, PageHeader, PageState, Select, SettlementStrip, Textarea, fieldErrors } from '../../components/ui'
 import { MoneyRow } from '../../components/MoneyRow'
+import { SendInvoiceDialog } from './SendInvoiceDialog'
 import { MakeRecurringDialog } from './RecurringInvoicesPage'
 import { creditNoteStatuses, invoiceStatuses, type CustomerOrder, type Invoice, type InvoiceLine } from './salesTypes'
 
@@ -51,6 +52,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
   const [deductionIds, setDeductionIds] = useState<string[] | null>(() => invoice ? invoice.taxLines.filter((t) => t.kind === 2).map((t) => t.taxId) : null)
   const [dialog, setDialog] = useState<'cancel' | 'return' | null>(null)
   const [recurring, setRecurring] = useState(false)
+  const [sending, setSending] = useState(false)
   const [reason, setReason] = useState('')
 
   const companyId = header.companyId || (companies.length === 1 ? companies[0].id : '')
@@ -111,6 +113,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
         )}
         {status === 3 && can('sales.invoices.approve') && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('post')}>Post invoice</Button>}
         {invoice && status >= 3 && status !== 7 && <Button type="button" variant="secondary" icon="print" onClick={() => navigate(`/sales/invoices/${invoice.id}/print`)}>Print / PDF</Button>}
+        {invoice && (status === 4 || status === 5) && can('sales.invoices.manage') && <Button type="button" onClick={() => setSending(true)}>Send to customer</Button>}
         {invoice && (status === 4 || status === 5) && can('sales.receipts.manage') && (
           <Button type="button" variant="secondary" onClick={() => navigate(`/sales/receipts/new?customerId=${invoice.customerId}&companyId=${invoice.companyId}&invoiceId=${invoice.id}`)}>Record receipt</Button>
         )}
@@ -326,6 +329,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
       {invoice && <ApprovalHistory kind="Invoice" documentId={invoice.id} version={invoice.rowVersion} />}
       {invoice && <Attachments entityType="Invoice" entityId={invoice.id} canEdit={can('sales.invoices.manage') && status !== 7} />}
 
+      {sending && invoice && <SendInvoiceDialog invoiceId={invoice.id} invoiceNo={invoice.invoiceNo ?? ''} onClose={() => setSending(false)} />}
       {recurring && invoice && <MakeRecurringDialog invoiceId={invoice.id} customerName={invoice.customerName} onClose={() => setRecurring(false)} />}
       <Modal title={dialog === 'return' ? 'Return for correction' : 'Cancel invoice'} open={dialog !== null} onClose={() => setDialog(null)}>
         <div className="space-y-4">
