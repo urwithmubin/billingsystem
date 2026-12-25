@@ -14,7 +14,7 @@ namespace Platform.Modules.Auth.Services;
 /// </summary>
 public sealed class MfaService(IOptions<JwtOptions> jwt, Microsoft.Extensions.Configuration.IConfiguration configuration, TimeProvider clock)
 {
-    public const string Issuer = "Billing Platform";
+    public const string Issuer = "Profit";
     private const int StepSeconds = 30;
     private static readonly TimeSpan ChallengeLifetime = TimeSpan.FromMinutes(5);
     private readonly PasswordHasher<User> recoveryHasher = new();

@@ -63,6 +63,7 @@ Fill in every value:
 | `EXTRA_SITE_ADDRESSES` | Optional. Other addresses to serve, space-separated, for example a LAN IP `192.168.1.103` |
 | `POSTGRES_PASSWORD`, `JWT_SIGNING_KEY`, `DATA_KEY` | Three different random strings from `openssl`. **Store them in your password manager.** Never change `DATA_KEY` after users turn on two-step sign-in. |
 | `PLATFORM_ADMIN_EMAIL`, `PLATFORM_ADMIN_PASSWORD` | Your super-admin login (organization code `PLATFORM`). Use a strong password. |
+| `EMAIL_FROM_NAME` | The sender name on e-mails from the app: `Profit`. A server set up earlier may still say `Billing Platform` here; change it there. |
 | `EMAIL_FROM`, `SMTP_*` | From your mail provider. The From address must be allowed by the provider (verified domain or sender). |
 | `SIGNUP_ENABLED` | `false` if only you create tenants; `true` to let companies start a free trial themselves. |
 

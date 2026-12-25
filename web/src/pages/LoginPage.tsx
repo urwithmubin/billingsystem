@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { APP_NAME, Mark, TAGLINE } from '../components/Brand'
 import { Alert, Button, Field, Input } from '../components/ui'
 
 const modules = [
@@ -11,14 +12,18 @@ const modules = [
   ['Projects', 'Budget against actual cost and profit'],
 ] as const
 
-const Mark = () => <span className="grid size-9 shrink-0 place-items-center rounded-card bg-accent-500 text-base font-bold text-white">B</span>
-
 /** The frame of every signed-out page: the form, and beside it on wide screens what the platform covers. */
 export function AuthCard({ title, subtitle, children, onSubmit }: { title: string; subtitle?: string; children: React.ReactNode; onSubmit: (e: FormEvent) => void }) {
   return (
     <div className="grid min-h-screen bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <main className="flex flex-col px-5 py-6 sm:px-10">
-        <p className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight"><Mark /> Billing Platform</p>
+        <div className="flex items-center gap-2.5">
+          <Mark />
+          <div className="min-w-0">
+            <p className="text-[15px] leading-5 font-semibold tracking-tight text-ink">{APP_NAME}</p>
+            <p className="text-sm text-muted">{TAGLINE}</p>
+          </div>
+        </div>
         <form onSubmit={onSubmit} className="m-auto w-full max-w-sm space-y-5 py-10">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>

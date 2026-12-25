@@ -21,7 +21,7 @@ public sealed class EmailOptions
     /// <summary>Runs the background sender in this process.</summary>
     public bool DispatchEnabled { get; set; } = true;
     public string From { get; set; } = "no-reply@billing.local";
-    public string FromName { get; set; } = "Billing Platform";
+    public string FromName { get; set; } = "Profit";
 
     /// <summary>Base URL of the web app, used for links in e-mails.</summary>
     public string AppUrl { get; set; } = "http://localhost:5173";
