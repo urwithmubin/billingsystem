@@ -19,7 +19,7 @@ internal static class AuditCapture
         "LastLoginAt", "FailedLoginCount", "LockedUntil", "MfaLastStep",
     ];
 
-    private static readonly HashSet<string> Secret = ["PasswordHash", "TokenHash", "MfaSecret", "MfaRecoveryCodes"];
+    private static readonly HashSet<string> Secret = ["PasswordHash", "TokenHash", "MfaSecret", "MfaRecoveryCodes", "PasswordEncrypted", "AccessTokenEncrypted"];
 
     public static List<AuditEvent> Collect(ChangeTracker tracker, Guid tenantId, Guid? userId, string? ip, DateTimeOffset now)
     {

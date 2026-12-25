@@ -38,7 +38,9 @@ Settings are ASP.NET configuration keys; in containers write `:` as `__` (for ex
 | `Database:MigrateOnStartup` | | `true` applies pending migrations at startup. With several instances, let one instance (or a release step) migrate. |
 | `Database:SeedDemoData` | | `true` creates the `DEMO` tenant. **Set to `false` in production.** |
 | `Storage:Path` | | Attachment folder (a persistent volume). Default `data/files` next to the app. |
-| `Email:Smtp:*`, `Email:From`, `Email:FromName` | For real e-mail | Without an SMTP host, e-mail is only logged (development). |
+| `Email:Smtp:*`, `Email:From`, `Email:FromName` | For sign-up and for tenants without their own account | The platform's mail account. Without an SMTP host, only tenants that connected their own account can send; the rest is marked *Not sent*. |
+| `Email:AllowPrivateHosts` | | `true` lets tenants use a mail server on a private network, on any port and without encryption. Keep it `false` when tenants can sign up themselves. |
+| `WhatsApp:ApiUrl` | | Base URL of Meta's Graph API with its version (default `https://graph.facebook.com/v26.0`). |
 | `Email:AppUrl` | For e-mail links | Public URL of the web app, used in password-reset and approval links. |
 | `Signup:Enabled` | | `false` closes self-service trial sign-up (default open). |
 | `Database:ConnectionPerRequest` | | `true` (default) keeps one database connection per API request. Set `false` only if the connection pool runs short at very high concurrency. |
@@ -179,6 +181,6 @@ connections to 30 commands on one, and throughput from 283 to 343 requests/s. At
 | When | Check |
 | --- | --- |
 | Daily | `/health/ready` is Healthy; a new dump appeared in `deploy/backups/` and was copied off the server. |
-| Weekly | Failed e-mails in each tenant's E-mail log; paused recurring invoices and scheduled reports. |
+| Weekly | Failed and unsent messages in each tenant's Message log; paused recurring invoices and scheduled reports. |
 | Monthly | Disk space for the database, files and backups; tenants near their plan limits (Platform → Tenants). |
 | Quarterly | Restore drill; rotate the database password and `Jwt:SigningKey` if your policy requires it. |

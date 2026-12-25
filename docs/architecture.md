@@ -140,6 +140,24 @@ advances and reimbursements.
   `escalate_at` are marked escalated, logged as `Escalated` by "System", and the escalation user/role can then approve
   too and is e-mailed. With no target the level's approvers get a reminder.
 
+## Messages (e-mail and WhatsApp)
+
+`core.email_outbox` is the queue and the log for both channels (`channel`). Code queues through `IEmailOutbox` in the same
+transaction as the change that caused the message; `EmailDispatcher` sends with retries.
+
+- A tenant admin connects the tenant's own SMTP account (`core.email_settings`) and WhatsApp Business account
+  (`core.whatsapp_settings`) under Settings, E-mail & WhatsApp. Both are checked with the provider before they are saved.
+- E-mail goes out from the tenant's account, else the platform's (`Email:Smtp`), else it is marked `NotSent`. `onboarding.*`
+  always uses the platform's. Invoices to customers need the tenant's own account.
+- WhatsApp uses Meta's Cloud API behind `IWhatsAppClient`. The tenant gives an account id and a token; the platform finds the
+  number, registers it when needed and submits the `billing_invoice_notice` template. WhatsApp must approve it before use.
+  *Sent* means the provider accepted the message; delivery receipts are not collected.
+- Passwords and tokens are encrypted (AES-GCM, key from `Security:DataKey`), masked in the audit trail and never returned.
+- Tenants choose the mail host and anyone can sign up, so `SmtpTransport` accepts only mail ports on public addresses and
+  connects to the address it checked.
+- The settings are for tenant admins only: whoever controls the mail server can read password reset links. The log never
+  shows the text of messages that carry a sign-in link.
+
 ## Sales
 
 The `Sales` module (`sales` schema) follows PRD sections 17 to 19.

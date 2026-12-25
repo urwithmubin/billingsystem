@@ -96,7 +96,7 @@ public sealed class GapsTests(PlatformFactory factory)
 
             // E-mails: the telecom head was asked to approve, and the clerk heard it was approved.
             var mail = await admin.GetFromJsonAsync<PagedResult<EmailMessageDto>>($"/api/v1/email-outbox?search={Uri.EscapeDataString(submitted.InvoiceNo!)}&pageSize=50");
-            Assert.Contains(mail!.Items, m => m.To == telecomEmail && m.Category == "approval.pending" && m.Body.Contains($"/sales/invoices/{telecomInvoice.Id}"));
+            Assert.Contains(mail!.Items, m => m.To == telecomEmail && m.Category == "approval.pending" && m.Body!.Contains($"/sales/invoices/{telecomInvoice.Id}"));
             Assert.Contains(mail.Items, m => m.To == clerkEmail && m.Category == "approval.approved");
             Assert.DoesNotContain(mail.Items, m => m.To == clerkEmail && m.Category == "approval.pending");
 

@@ -166,7 +166,7 @@ internal static class AccountEndpoints
             $"Hello {user.DisplayName},\n\nSomeone asked to reset the password for your account in {tenant.Name}. " +
             $"If it was you, open this link within {ResetLifetime.TotalMinutes:0} minutes:\n\n{link}\n\n" +
             "If you did not ask for this, ignore this e-mail; your password stays the same.\n",
-            "auth.password_reset");
+            MessageCategories.PasswordReset);
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }

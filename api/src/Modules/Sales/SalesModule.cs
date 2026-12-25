@@ -28,6 +28,7 @@ public sealed class SalesModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         SalesEndpoints.Map(api);
+        InvoiceSendEndpoints.Map(api);
         RecurringEndpoints.Map(api);
     }
 }

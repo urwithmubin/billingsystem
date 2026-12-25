@@ -54,7 +54,8 @@ import { RegistersPage } from './pages/reports/RegistersPage'
 import { StatementPage } from './pages/reports/StatementPage'
 import { TaxSummaryPage } from './pages/reports/TaxSummaryPage'
 import { EmployeeClaimsPage } from './pages/reports/EmployeeClaimsPage'
-import { EmailLogPage } from './pages/setup/EmailLogPage'
+import { MessageLogPage } from './pages/setup/MessageLogPage'
+import { MessagingPage } from './pages/setup/MessagingPage'
 import { CreditNotePage } from './pages/sales/CreditNotePage'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
@@ -91,7 +92,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="setup/subscription" element={<SubscriptionPage />} />
               <Route path="accounting/mappings" element={<MappingsPage />} />
               <Route path="accounting/exports" element={<ExportsPage />} />
-              <Route path="setup/emails" element={<EmailLogPage />} />
+              <Route path="setup/emails" element={<MessageLogPage />} />
+              <Route path="setup/messaging" element={<MessagingPage />} />
               <Route path="companies" element={<CompaniesPage />} />
               <Route path="companies/:id" element={<CompanyDetailPage />} />
               <Route path="setup/users" element={<UsersPage />} />

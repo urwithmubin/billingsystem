@@ -233,14 +233,14 @@ const menuLink = 'flex items-center whitespace-nowrap gap-2.5 px-3.5 py-2 text-s
 
 export function AppShell() {
   const { user, logout } = useAuth()
-  const { can } = useAccess()
+  const { can, isAdmin } = useAccess()
   const { includes } = useSubscription()
   const queryClient = useQueryClient()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const [wide, setWide] = useState(() => stored('nav.wide') === '1')
   const groups = (user?.isPlatformAdmin ? platformNavigation : navigation)
-    .map((g) => ({ ...g, items: g.items.filter((i) => includes(i.feature) && (!i.permissions || can(...i.permissions))) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => includes(i.feature) && (!i.adminOnly || isAdmin) && (!i.permissions || can(...i.permissions))) }))
     .filter((g) => g.items.length > 0)
   const active = bestMatch(groups.flatMap((g) => g.items), pathname)
   const current = groups.find((g) => active && g.items.includes(active))
