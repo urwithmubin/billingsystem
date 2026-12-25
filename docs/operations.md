@@ -94,8 +94,15 @@ All are anonymous and return JSON:
 - **Degraded** (HTTP 200): pending migrations, or a job that has failed three passes in a row or not completed a pass
   for three intervals. The instance still serves; alert on it and check the logs (`Background job {Job} pass failed`).
 
-The API container has a Docker `HEALTHCHECK` on `/health/ready`, and compose starts the web container once the API
-is healthy.
+The API container has a Docker `HEALTHCHECK` on `/health/ready`. Failures in its first 5 minutes do not count, because
+a small server needs that long for a cold start with migrations. The web container does not wait for the API: until the
+API is ready the pages load and API calls answer 502.
+
+### After a server restart
+
+Every service has `restart: unless-stopped`, so the whole stack comes back by itself, in any order: the API restarts
+until the database accepts connections. A container you stopped with `docker compose stop` stays stopped; start it
+again with `docker compose up -d`.
 
 ## Logs
 

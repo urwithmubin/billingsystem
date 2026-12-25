@@ -15,5 +15,5 @@ ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 RUN mkdir -p /data/files && chown app /data/files
 USER app
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD curl -fsS http://localhost:8080/health/ready > /dev/null || exit 1
+HEALTHCHECK --interval=30s --timeout=15s --start-period=300s --retries=3 CMD curl -fsS http://localhost:8080/health/ready > /dev/null || exit 1
 ENTRYPOINT ["dotnet", "Platform.Api.dll"]
