@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { api, json } from '../lib/api'
 import { useAccess } from '../lib/access'
 import { useSave } from '../lib/useSave'
-import { Alert, Button, Field, Input, Modal, Select, fieldErrors } from './ui'
+import { Alert, Button, DialogFooter, Field, Input, Modal, Select, fieldErrors } from './ui'
 
 type SavedView = { id: string; page: string; name: string; query: string; shared: boolean; ownerName: string; mine: boolean }
 
@@ -51,7 +51,7 @@ export function SavedViews({ page }: { page?: string }) {
 
       <Modal title="Save this view" open={open} onClose={() => setOpen(false)}>
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">Saves the filters you have set on this page so you can come back to them in one click.</p>
+          <p className="text-sm text-ink-2">Saves the filters you have set on this page so you can come back to them in one click.</p>
           <Field label="Name" hint="Saving under one of your existing names replaces it." error={fieldErrors(save.problem?.errors, 'name')}>
             <Input autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
@@ -62,7 +62,7 @@ export function SavedViews({ page }: { page?: string }) {
             </label>
           )}
           {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
-          <div className="flex justify-end"><Button disabled={!name.trim() || save.isPending} onClick={() => save.mutate(undefined)}>Save view</Button></div>
+          <DialogFooter><Button disabled={!name.trim() || save.isPending} onClick={() => save.mutate(undefined)}>Save view</Button></DialogFooter>
         </div>
       </Modal>
     </>

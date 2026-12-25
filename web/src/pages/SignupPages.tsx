@@ -38,11 +38,11 @@ export function SignupPage() {
   if (sent) {
     return (
       <AuthCard title="Check your e-mail" onSubmit={(e) => e.preventDefault()}>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-ink-2">
           We sent a link to <strong>{form.email}</strong>. Open it within 24 hours to create the <strong>{form.code.toUpperCase()}</strong> workspace.
           Nothing is set up until then.
         </p>
-        <button type="button" className="w-full text-sm text-brand-700 hover:underline" onClick={() => setSent(false)}>Wrong address? Change it</button>
+        <button type="button" className="w-full text-sm link" onClick={() => setSent(false)}>Wrong address? Change it</button>
       </AuthCard>
     )
   }
@@ -67,7 +67,7 @@ export function SignupPage() {
         <Input required type="password" autoComplete="new-password" minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
       </Field>
       <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Sending…' : 'Create my workspace'}</Button>
-      <p className="text-center text-sm text-slate-600">Already have an account? <Link to="/login" className="font-medium text-brand-700 hover:underline">Sign in</Link></p>
+      <p className="text-center text-sm text-ink-2">Already have an account? <Link to="/login" className="link">Sign in</Link></p>
     </AuthCard>
   )
 }
@@ -89,18 +89,18 @@ export function VerifySignupPage() {
 
   return (
     <AuthCard title={done ? 'Your workspace is ready' : error ? 'Could not confirm' : 'Setting up your workspace…'} onSubmit={(e) => e.preventDefault()}>
-      {error && <><Alert>{error}</Alert><Link to="/signup" className="block text-center text-sm text-brand-700 hover:underline">Sign up again</Link></>}
-      {!done && !error && <p className="text-sm text-slate-600">Creating roles, numbering rules and starter masters. This takes a few seconds.</p>}
+      {error && <><Alert>{error}</Alert><Link to="/signup" className="block text-center text-sm link">Sign up again</Link></>}
+      {!done && !error && <p className="text-sm text-ink-2">Creating roles, numbering rules and starter masters. This takes a few seconds.</p>}
       {done && (
         <>
-          <dl className="space-y-2 rounded-md bg-slate-50 p-4 text-sm">
-            <div className="flex justify-between gap-3"><dt className="text-slate-500">Organization code</dt><dd className="font-semibold text-slate-900">{done.tenantCode}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-slate-500">Company</dt><dd className="text-slate-900">{done.tenantName}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-slate-500">Plan</dt><dd className="text-slate-900">{done.planName}{done.trialEndsOn && `, until ${date(done.trialEndsOn)}`}</dd></div>
+          <dl className="space-y-2 rounded-control bg-sunken p-4 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-muted">Organization code</dt><dd className="font-semibold text-ink">{done.tenantCode}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Company</dt><dd className="text-ink">{done.tenantName}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Plan</dt><dd className="text-ink">{done.planName}{done.trialEndsOn && `, until ${date(done.trialEndsOn)}`}</dd></div>
           </dl>
-          <p className="text-sm text-slate-600">Sign in with your e-mail and password, then add your company, branches and team.</p>
+          <p className="text-sm text-ink-2">Sign in with your e-mail and password, then add your company, branches and team.</p>
           <Link to="/login" state={{ tenantCode: done.tenantCode, email: done.email }}
-            className="block rounded-md bg-brand-700 px-4 py-2 text-center text-sm font-medium text-white hover:bg-brand-800">Sign in to {done.tenantCode}</Link>
+            className="flex min-h-10 items-center justify-center rounded-control bg-accent-600 px-4 text-sm font-medium text-white shadow-card transition-colors hover:bg-accent-700">Sign in to {done.tenantCode}</Link>
         </>
       )}
     </AuthCard>

@@ -1,3 +1,4 @@
+import type { Tone } from '../components/ui'
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import { useAuth } from './auth'
@@ -9,12 +10,12 @@ export type Subscription = {
 }
 
 /** Matches SubscriptionState on the server. */
-export const subscriptionStates: Record<number, { label: string; tone: string }> = {
-  0: { label: 'No plan limits', tone: 'bg-slate-100 text-slate-600 ring-slate-200' },
-  1: { label: 'Trial', tone: 'bg-sky-50 text-sky-700 ring-sky-200' },
-  2: { label: 'Active', tone: 'bg-green-50 text-green-700 ring-green-200' },
-  3: { label: 'Grace period', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  4: { label: 'Read-only', tone: 'bg-red-50 text-red-700 ring-red-200' },
+export const subscriptionStates: Record<number, { label: string; tone: Tone }> = {
+  0: { label: 'No plan limits', tone: 'neutral' },
+  1: { label: 'Trial', tone: 'info' },
+  2: { label: 'Active', tone: 'good' },
+  3: { label: 'Grace period', tone: 'warn' },
+  4: { label: 'Read-only', tone: 'bad' },
 }
 
 export const planFeatures = [
@@ -50,9 +51,9 @@ export type UpgradeRequest = {
 }
 
 /** Matches UpgradeRequestStatus on the server. */
-export const upgradeStatuses: Record<number, { label: string; tone: string }> = {
-  1: { label: 'Waiting', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  2: { label: 'Approved', tone: 'bg-green-50 text-green-700 ring-green-200' },
-  3: { label: 'Declined', tone: 'bg-red-50 text-red-700 ring-red-200' },
-  4: { label: 'Cancelled', tone: 'bg-slate-100 text-slate-600 ring-slate-200' },
+export const upgradeStatuses: Record<number, { label: string; tone: Tone }> = {
+  1: { label: 'Waiting', tone: 'warn' },
+  2: { label: 'Approved', tone: 'good' },
+  3: { label: 'Declined', tone: 'bad' },
+  4: { label: 'Cancelled', tone: 'neutral' },
 }

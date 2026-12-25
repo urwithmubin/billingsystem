@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { api, json } from '../../lib/api'
 import { useAccess } from '../../lib/access'
 import { useAuth } from '../../lib/auth'
@@ -9,7 +9,7 @@ import { date, money, today } from '../../lib/format'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { ApprovalHistory } from '../../components/ApprovalHistory'
 import { Attachments } from '../../components/Attachments'
-import { Alert, Button, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { ActionMenu, Alert, Button, DialogFooter, Field, Input, Modal, Notice, PageHeader, Select, fieldErrors } from '../../components/ui'
 import { claimStatuses, payoutModes, type ClaimDoc, type ClaimKind } from './claimTypes'
 
 type Action = { action: string | null; body?: Record<string, unknown> }
@@ -72,44 +72,33 @@ export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, s
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link to={kind.route} className="text-sm text-brand-700 hover:underline">← {kind.title}</Link>
-          <h1 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-semibold text-slate-900">
-            {h?.documentNo ?? (doc ? `Draft ${kind.singular}` : `New ${kind.singular}`)}
-            {doc && <DocumentStatus status={status} labels={claimStatuses} />}
-            {status === 2 && h?.pendingApprovalLevel && <span className="text-sm font-normal text-slate-500">level {h.pendingApprovalLevel}</span>}
-          </h1>
-          {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {editable && claim.savesDraft && <Button type="submit" variant="secondary" disabled={save.isPending}>Save draft</Button>}
-          {editable && <Button type="button" disabled={save.isPending} onClick={() => run('submit')}>Submit for approval</Button>}
-          {status === 2 && can('expenses.approve') && (
-            <>
-              <Button type="button" variant="secondary" onClick={() => open('return')}>Return…</Button>
-              <Button type="button" variant="secondary" onClick={() => open('reject')}>Reject…</Button>
-              <Button type="button" disabled={save.isPending} onClick={() => run('approve')} title={mineToApprove ? 'You raised this; only an admin can approve their own documents.' : undefined}>Approve</Button>
-            </>
-          )}
-          {(status === 3 || (status === 9 && payBalance != null)) && canPay && can('expenses.pay') && <Button type="button" onClick={() => open('pay')}>Record payment…</Button>}
-          {status === 5 && canSettle && can('expenses.pay') && <Button type="button" onClick={() => open('settle')}>Settle…</Button>}
-          {extraButtons}
-          {doc && [1, 2, 3, 4].includes(status) && !(status === 1 && !h?.documentNo) && can('expenses.manage', 'expenses.approve', 'expenses.pay') && (
-            <Button type="button" variant="ghost" onClick={() => open('cancel')}>Cancel…</Button>
-          )}
-          {doc && status === 1 && !h?.documentNo && editable && <Button type="button" variant="ghost" onClick={() => remove.mutate(undefined)}>Delete draft</Button>}
-        </div>
-      </div>
+      <PageHeader sticky back={{ to: kind.route, label: kind.title }} title={<>{h?.documentNo ?? (doc ? `Draft ${kind.singular}` : `New ${kind.singular}`)}</>} status={<>{doc && <DocumentStatus status={status} labels={claimStatuses} />}{status === 2 && h?.pendingApprovalLevel && <span className="text-sm font-normal text-muted">level {h.pendingApprovalLevel}</span>}</>} subtitle={subtitle} actions={<>
+        {editable && claim.savesDraft && <Button type="submit" variant="secondary" disabled={save.isPending}>Save draft</Button>}
+        {editable && <Button type="button" disabled={save.isPending} onClick={() => run('submit')}>Submit for approval</Button>}
+        {status === 2 && can('expenses.approve') && (
+          <>
+            <Button type="button" variant="secondary" onClick={() => open('return')}>Return…</Button>
+            <Button type="button" variant="secondary" onClick={() => open('reject')}>Reject…</Button>
+            <Button type="button" disabled={save.isPending} onClick={() => run('approve')} title={mineToApprove ? 'You raised this; only an admin can approve their own documents.' : undefined}>Approve</Button>
+          </>
+        )}
+        {(status === 3 || (status === 9 && payBalance != null)) && canPay && can('expenses.pay') && <Button type="button" onClick={() => open('pay')}>Record payment…</Button>}
+        {status === 5 && canSettle && can('expenses.pay') && <Button type="button" onClick={() => open('settle')}>Settle…</Button>}
+        {extraButtons}
+        <ActionMenu items={[
+          doc && [1, 2, 3, 4].includes(status) && !(status === 1 && !h?.documentNo) && can('expenses.manage', 'expenses.approve', 'expenses.pay') && { label: `Cancel ${kind.singular}…`, danger: true, onSelect: () => open('cancel') },
+          doc && status === 1 && !h?.documentNo && editable && { label: 'Delete draft', danger: true, onSelect: () => remove.mutate(undefined) },
+        ]} />
+      </>} />
 
       {save.problem && !save.problem.errors && !dialog && <Alert>{save.problem.title}</Alert>}
       {errors.length > 0 && !dialog && <Alert>{errors.map(([, v]) => v.join(' ')).join(' ')}</Alert>}
       {status === 4 && <Alert>Rejected: {h?.rejectReason}</Alert>}
       {status === 8 && <Alert>Cancelled: {h?.cancelReason}</Alert>}
       {h?.paidOn && status !== 6 && status !== 9 && payBalance == null && (
-        <p className="rounded-md bg-green-50 px-4 py-2 text-sm text-green-800">
-          Paid on {date(h.paidOn)}{h.paymentMode ? ` by ${payoutModes[h.paymentMode].toLowerCase()}` : ''}{h.paymentReference ? ` · ref ${h.paymentReference}` : ''}
-        </p>
+        <Notice tone="good">
+          Paid on {date(h.paidOn)}{h.paymentMode ? ` by ${payoutModes[h.paymentMode].toLowerCase()}` : ''}{h.paymentReference ? `, ref ${h.paymentReference}` : ''}
+        </Notice>
       )}
 
       <Modal title={{ return: 'Return for correction', reject: 'Reject', cancel: `Cancel ${kind.singular}`, pay: 'Record payment', settle: 'Settle advance', '': '' }[dialog ?? '']} open={dialog !== null} onClose={() => setDialog(null)}>
@@ -135,21 +124,21 @@ export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, s
           )}
           {dialog === 'settle' && (
             <>
-              <p className="text-sm text-slate-600">Approved expenses linked to this advance are adjusted against it. If they come to less than the advance, the employee refunds the balance; if more, a reimbursement for the excess is created, already approved.</p>
+              <p className="text-sm text-ink-2">Approved expenses linked to this advance are adjusted against it. If they come to less than the advance, the employee refunds the balance; if more, a reimbursement for the excess is created, already approved.</p>
               <Field label="Refund reference (only if the employee returns money)" error={fieldErrors(save.problem?.errors, 'paymentReference')}>
                 <Input value={reference} onChange={(e) => setReference(e.target.value)} />
               </Field>
             </>
           )}
           {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
-          <div className="flex justify-end">
-            <Button type="button" disabled={save.isPending || (['return', 'reject', 'cancel'].includes(dialog ?? '') && !reason.trim())}
+          <DialogFooter>
+            <Button type="button" variant={dialog === 'reject' || dialog === 'cancel' ? 'danger' : 'primary'} disabled={save.isPending || (['return', 'reject', 'cancel'].includes(dialog ?? '') && !reason.trim())}
               onClick={() => dialog === 'pay' ? run('pay', { paidOn, paymentMode: Number(mode), paymentReference: reference || null, amount: payBalance != null && amount ? Number(amount) : null })
                 : dialog === 'settle' ? run('settle', { paymentReference: reference || null })
                 : run(dialog, { remarks: reason })}>
-              {{ return: 'Return to draft', reject: 'Reject', cancel: 'Cancel it', pay: payBalance != null ? 'Record payment' : 'Mark paid', settle: 'Settle', '': '' }[dialog ?? '']}
+              {{ return: 'Return to draft', reject: 'Reject', cancel: `Cancel ${kind.singular}`, pay: payBalance != null ? 'Record payment' : 'Mark paid', settle: 'Settle', '': '' }[dialog ?? '']}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Modal>
     </>

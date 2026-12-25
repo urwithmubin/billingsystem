@@ -14,13 +14,13 @@ export function ApprovalHistory({ kind, documentId, version }: { kind: string; d
       <ol className="space-y-3 text-sm">
         {steps.data.map((s, i) => (
           <li key={i} className="flex flex-wrap gap-x-3">
-            <span className="w-36 shrink-0 text-slate-500">{new Date(s.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+            <span className="w-44 shrink-0 text-muted">{new Date(s.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
             <span>
               <span className="font-medium">{actions[s.action]}</span>
-              {s.level > 0 && <span className="text-slate-500"> · level {s.level}</span>}
-              {s.userName && <span className="text-slate-500"> · {s.userName}</span>}
-              {s.onBehalfOfName && <span className="text-slate-500"> for {s.onBehalfOfName}</span>}
-              {s.remarks && <span className="block text-slate-600">“{s.remarks}”</span>}
+              {s.level > 0 && <span className="text-muted">, level {s.level}</span>}
+              {s.userName && <span className="text-muted"> by {s.userName}</span>}
+              {s.onBehalfOfName && <span className="text-muted"> for {s.onBehalfOfName}</span>}
+              {s.remarks && <span className="block text-ink-2">“{s.remarks}”</span>}
             </span>
           </li>
         ))}

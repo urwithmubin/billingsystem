@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
-import { money } from '../../lib/format'
+import { count, money } from '../../lib/format'
 import { useUrlFilters } from '../../components/ListFilters'
 import { DataTable } from '../../components/DataTable'
 import { Card, Field, Input } from '../../components/ui'
@@ -23,21 +23,21 @@ export function EmployeeClaimsPage() {
   return (
     <div className="space-y-6">
       <ReportHeader title="Travel, advances and reimbursements" subtitle="Per employee: approved travel, advances paid and still open, expenses claimed and what has been reimbursed." path={path} fileName="employee-claims" />
-      <div className="flex flex-wrap items-end gap-3 print:hidden">
+      <div className="filter-bar">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={filters.get('to')} onChange={(e) => filters.set('to', e.target.value)} /></Field>
       </div>
-      <Card title={rows.data ? `${rows.data.length} employees` : 'Loading…'}>
+      <Card title={rows.data ? count(rows.data.length, 'employee') : 'Employees'}>
         <DataTable
           rows={rows.data?.map((r) => ({ ...r, id: r.employeeCode }))}
-          loading={rows.isLoading}
+          loading={rows.isLoading} error={rows.isError}
           empty="No travel, advances or claims in this period."
           columns={[
-            { header: 'Employee', cell: (r) => <span><span className="font-medium">{r.employeeName}</span><span className="block text-xs text-slate-500">{r.employeeCode}{r.department ? ` · ${r.department}` : ''}</span></span> },
+            { header: 'Employee', cell: (r) => <span><span className="font-medium">{r.employeeName}</span><span className="block text-xs text-muted">{r.employeeCode}{r.department ? ` · ${r.department}` : ''}</span></span> },
             { header: 'Trips', cell: (r) => r.travelRequests, className: 'text-right hidden md:table-cell' },
             { header: 'Travel estimate', cell: (r) => money(r.travelEstimated), className: 'text-right hidden lg:table-cell' },
             { header: 'Advances paid', cell: (r) => money(r.advancesPaid), className: 'text-right' },
-            { header: 'Advances open', cell: (r) => <span className={r.advancesOpen > 0 ? 'font-medium text-amber-800' : ''}>{money(r.advancesOpen)}</span>, className: 'text-right' },
+            { header: 'Advances open', cell: (r) => <span className={r.advancesOpen > 0 ? 'font-medium text-warn' : ''}>{money(r.advancesOpen)}</span>, className: 'text-right' },
             { header: 'Expenses claimed', cell: (r) => money(r.expensesClaimed), className: 'text-right' },
             { header: 'Reimbursed', cell: (r) => money(r.reimbursed), className: 'text-right hidden md:table-cell' },
             { header: 'Reimbursement pending', cell: (r) => money(r.reimbursementPending), className: 'text-right' },

@@ -1,23 +1,24 @@
-export const invoiceStatuses: Record<number, { label: string; tone: string }> = {
-  1: { label: 'Draft', tone: 'bg-slate-100 text-slate-700 ring-slate-200' },
-  2: { label: 'Awaiting approval', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  3: { label: 'Approved', tone: 'bg-sky-50 text-sky-800 ring-sky-200' },
-  4: { label: 'Posted', tone: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
-  5: { label: 'Partly paid', tone: 'bg-teal-50 text-teal-700 ring-teal-200' },
-  6: { label: 'Paid', tone: 'bg-green-50 text-green-700 ring-green-200' },
-  7: { label: 'Cancelled', tone: 'bg-red-50 text-red-700 ring-red-200' },
+import type { Tone } from '../../components/ui'
+export const invoiceStatuses: Record<number, { label: string; tone: Tone }> = {
+  1: { label: 'Draft', tone: 'neutral' },
+  2: { label: 'Awaiting approval', tone: 'warn' },
+  3: { label: 'Approved', tone: 'info' },
+  4: { label: 'Posted', tone: 'info' },
+  5: { label: 'Partly paid', tone: 'info' },
+  6: { label: 'Paid', tone: 'good' },
+  7: { label: 'Cancelled', tone: 'bad' },
 }
 
-export const orderStatuses: Record<number, { label: string; tone: string }> = {
-  1: { label: 'Draft', tone: 'bg-slate-100 text-slate-700 ring-slate-200' },
-  2: { label: 'Active', tone: 'bg-green-50 text-green-700 ring-green-200' },
-  3: { label: 'Closed', tone: 'bg-slate-100 text-slate-600 ring-slate-200' },
-  4: { label: 'Cancelled', tone: 'bg-red-50 text-red-700 ring-red-200' },
+export const orderStatuses: Record<number, { label: string; tone: Tone }> = {
+  1: { label: 'Draft', tone: 'neutral' },
+  2: { label: 'Active', tone: 'good' },
+  3: { label: 'Closed', tone: 'neutral' },
+  4: { label: 'Cancelled', tone: 'bad' },
 }
 
-export const receiptStatuses: Record<number, { label: string; tone: string }> = {
-  1: { label: 'Posted', tone: 'bg-green-50 text-green-700 ring-green-200' },
-  2: { label: 'Cancelled', tone: 'bg-red-50 text-red-700 ring-red-200' },
+export const receiptStatuses: Record<number, { label: string; tone: Tone }> = {
+  1: { label: 'Posted', tone: 'good' },
+  2: { label: 'Cancelled', tone: 'bad' },
 }
 
 export const paymentModes = ['', 'Cash', 'Bank transfer', 'Cheque', 'Card', 'Online / UPI', 'Other']
@@ -143,10 +144,10 @@ export type Receivable = {
   projectCode: string | null; netTotal: number; outstanding: number; daysOverdue: number
 }
 
-export const creditNoteStatuses: Record<number, { label: string; tone: string }> = {
-  1: { label: 'Draft', tone: 'bg-slate-100 text-slate-700 ring-slate-200' },
-  2: { label: 'Posted', tone: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
-  3: { label: 'Cancelled', tone: 'bg-red-50 text-red-700 ring-red-200' },
+export const creditNoteStatuses: Record<number, { label: string; tone: Tone }> = {
+  1: { label: 'Draft', tone: 'neutral' },
+  2: { label: 'Posted', tone: 'info' },
+  3: { label: 'Cancelled', tone: 'bad' },
 }
 
 export type CreditNote = {

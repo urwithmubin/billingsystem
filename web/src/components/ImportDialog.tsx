@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { download } from '../pages/reports/download'
-import { Alert, Button, Modal } from './ui'
+import { Alert, Button, DialogFooter, Modal, Notice } from './ui'
 
 type ImportColumn = { name: string; required: boolean; hint?: string | null; example?: string | null }
 type ImportError = { line: number; field: string; message: string }
@@ -52,26 +52,26 @@ export function ImportDialog({ path, title, endpoint, help, onClose }: {
   return (
     <Modal title={`Import ${title.toLowerCase()}`} open onClose={onClose}>
       <div className="space-y-4 text-sm">
-        <ol className="list-decimal space-y-1 pl-5 text-slate-600">
+        <ol className="list-decimal space-y-1 pl-5 text-ink-2">
           <li>
             Download the template:{' '}
-            <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => void download(`${base}/template`, `${name}-import.xlsx`)}>Excel</button>
-            {' · '}
-            <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => void download(`${base}/template?format=csv`, `${name}-import.csv`)}>CSV</button>
+            <button type="button" className="link" onClick={() => void download(`${base}/template`, `${name}-import.xlsx`)}>Excel</button>
+            {' or '}
+            <button type="button" className="link" onClick={() => void download(`${base}/template?format=csv`, `${name}-import.csv`)}>CSV</button>
           </li>
           <li>{help ?? 'Fill one row per record. Refer to other masters by their code. Codes that already exist are skipped, never changed.'}</li>
           <li>Upload the file. It is checked first and nothing is saved until you press Import.</li>
         </ol>
 
         {columns.data && (
-          <details className="rounded-md border border-slate-200 px-3 py-2">
-            <summary className="cursor-pointer font-medium text-slate-700">Columns ({columns.data.length})</summary>
+          <details className="rounded-control border border-rule px-3 py-2">
+            <summary className="cursor-pointer font-medium text-ink-2">Columns ({columns.data.length})</summary>
             <ul className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
               {columns.data.map((c) => (
                 <li key={c.name}>
-                  <span className="font-medium text-slate-800">{c.name}</span>
-                  {c.required && <span className="text-red-600"> *</span>}
-                  {c.hint && <span className="text-slate-500"> · {c.hint}</span>}
+                  <span className="font-medium text-ink">{c.name}</span>
+                  {c.required && <span className="text-bad"> *</span>}
+                  {c.hint && <span className="text-muted">, {c.hint}</span>}
                 </li>
               ))}
             </ul>
@@ -79,37 +79,37 @@ export function ImportDialog({ path, title, endpoint, help, onClose }: {
         )}
 
         <label className="flex flex-col gap-1.5">
-          <span className="font-medium text-slate-700">File (.xlsx or .csv, up to 5,000 rows)</span>
-          <input type="file" accept=".xlsx,.csv" onChange={(e) => choose(e.target.files?.[0] ?? null)} className="text-sm" />
+          <span className="font-medium text-ink-2">File (.xlsx or .csv, up to 5,000 rows)</span>
+          <input type="file" accept=".xlsx,.csv" onChange={(e) => choose(e.target.files?.[0] ?? null)} className="rounded-control border border-dashed border-rule-strong bg-sunken p-3 text-sm file:mr-3 file:rounded-control file:border file:border-rule-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink" />
         </label>
 
-        {run.isPending && <p className="text-slate-500">Checking…</p>}
+        {run.isPending && <p className="text-muted">Checking…</p>}
         {run.error && <Alert>{run.error.problem.title ?? run.error.message}</Alert>}
 
         {result && (
           <div className="space-y-3">
             {result.applied ? (
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800">
+              <Notice tone="good">
                 {result.note ?? <>Imported {result.created} {result.created === 1 ? 'record' : 'records'}.</>}{result.skipped > 0 && ` Skipped ${result.skipped} that already existed.`}
-              </div>
+              </Notice>
             ) : result.errors.length > 0 ? (
               <Alert>
                 {result.errors.length} {result.errors.length === 1 ? 'problem' : 'problems'} in {result.rows} rows. Fix them and upload the file again. Nothing was saved.
               </Alert>
             ) : (
-              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-slate-700">
+              <Notice>
                 {result.created > 0 ? `${result.created} ${result.created === 1 ? 'row' : 'rows'} ready to import.` : 'Nothing new to import.'}{result.note && ` ${result.note}`}
                 {result.skipped > 0 && ` ${result.skipped} already exist and will be skipped (${result.skippedCodes.slice(0, 5).join(', ')}${result.skipped > 5 ? '…' : ''}).`}
-              </div>
+              </Notice>
             )}
 
             {result.errors.length > 0 && (
-              <div className="max-h-64 overflow-y-auto rounded-md border border-slate-200">
+              <div className="max-h-64 overflow-y-auto rounded-control border border-rule">
                 <table className="w-full text-left text-sm">
-                  <thead className="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500">
+                  <thead className="sticky top-0 bg-sunken text-xs text-muted">
                     <tr><th className="px-3 py-2">Row</th><th className="px-3 py-2">Column</th><th className="px-3 py-2">Problem</th></tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-rule">
                     {result.errors.map((e, i) => (
                       <tr key={i}><td className="px-3 py-1.5 tabular-nums">{e.line}</td><td className="px-3 py-1.5">{e.field}</td><td className="px-3 py-1.5">{e.message}</td></tr>
                     ))}
@@ -120,10 +120,10 @@ export function ImportDialog({ path, title, endpoint, help, onClose }: {
           </div>
         )}
 
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button variant="secondary" onClick={onClose}>{result?.applied ? 'Close' : 'Cancel'}</Button>
           {!result?.applied && <Button disabled={!ready || run.isPending} onClick={() => run.mutate(true)}>Import{ready ? ` ${result.created}` : ''}</Button>}
-        </div>
+        </DialogFooter>
       </div>
     </Modal>
   )

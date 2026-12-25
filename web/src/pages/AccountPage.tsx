@@ -8,7 +8,7 @@ import { useAuth } from '../lib/auth'
 import { date, today } from '../lib/format'
 import { useSave } from '../lib/useSave'
 import { DataTable } from '../components/DataTable'
-import { Alert, Button, Card, Field, Input, Select, fieldErrors } from '../components/ui'
+import { Alert, Button, Card, Field, Input, PageHeader, Select, fieldErrors } from '../components/ui'
 
 type MfaStatus = { enabled: boolean; recoveryCodesLeft: number }
 type MfaSetup = { secret: string; otpAuthUri: string }
@@ -28,10 +28,7 @@ export function AccountPage() {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">My account</h1>
-        <p className="mt-1 text-sm text-slate-600">{user?.displayName} · {user?.email} · {user?.tenantName}</p>
-      </div>
+      <PageHeader title="My account" subtitle={<>{user?.displayName} · {user?.email} · {user?.tenantName}</>} />
       <TwoStepCard />
       <PasswordCard />
       <DelegationCard />
@@ -54,8 +51,8 @@ function PasswordCard() {
         </Field>
         <Button type="submit" disabled={save.isPending}>Change password</Button>
       </form>
-      <p className="mt-2 text-xs text-slate-500">At least 10 characters, with letters and digits. Changing it signs you out on other devices.</p>
-      {save.isSuccess && <p className="mt-3 text-sm text-green-700">Password changed.</p>}
+      <p className="mt-2 text-xs text-muted">At least 10 characters, with letters and digits. Changing it signs you out on other devices.</p>
+      {save.isSuccess && <p className="mt-3 text-sm text-good">Password changed.</p>}
     </Card>
   )
 }
@@ -90,19 +87,19 @@ function TwoStepCard() {
   const on = status.data?.enabled
   return (
     <Card title="Two-step sign-in" actions={status.data && (
-      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${on ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600'}`}>{on ? 'On' : 'Off'}</span>
+      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${on ? 'bg-good-tint text-good' : 'bg-well text-ink-2'}`}>{on ? 'On' : 'Off'}</span>
     )}>
       <div className="space-y-4 text-sm">
-        <p className="text-slate-600">
+        <p className="text-ink-2">
           With two-step sign-in, signing in also needs a 6-digit code from an authenticator app on your phone
           (Google Authenticator, Microsoft Authenticator, 1Password and others).
         </p>
 
         {codes && (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-            <p className="font-medium text-amber-900">Save these recovery codes now</p>
-            <p className="mt-1 text-amber-900">Each one signs you in once if you lose your phone. They will not be shown again.</p>
-            <ul className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-slate-900 sm:grid-cols-5">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
+          <div className="rounded-card border border-warn-rule bg-warn-tint p-4">
+            <p className="font-medium text-warn">Save these recovery codes now</p>
+            <p className="mt-1 text-warn">Each one signs you in once if you lose your phone. They will not be shown again.</p>
+            <ul className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-ink sm:grid-cols-5">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
             <div className="mt-3 flex gap-2">
               <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(codes.join('\n'))}>Copy</Button>
               <Button variant="secondary" onClick={() => {
@@ -119,11 +116,11 @@ function TwoStepCard() {
 
         {!on && setup && (
           <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
-            {qr && <img src={qr} alt="QR code to scan with your authenticator app" className="h-[200px] w-[200px] rounded border border-slate-200" />}
+            {qr && <img src={qr} alt="QR code to scan with your authenticator app" className="h-[200px] w-[200px] rounded border border-rule" />}
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); enable.mutate(undefined) }}>
-              <ol className="list-decimal space-y-1 pl-5 text-slate-700">
+              <ol className="list-decimal space-y-1 pl-5 text-ink-2">
                 <li>Scan the QR code with your authenticator app.</li>
-                <li>Can't scan? Enter this key instead: <code className="break-all rounded bg-slate-100 px-1.5 py-0.5 font-mono">{setup.secret.match(/.{1,4}/g)?.join(' ')}</code></li>
+                <li>Can't scan? Enter this key instead: <code className="break-all rounded bg-well px-1.5 py-0.5 font-mono">{setup.secret.match(/.{1,4}/g)?.join(' ')}</code></li>
                 <li>Type the 6-digit code the app shows.</li>
               </ol>
               <Field label="Code from the app" error={fieldErrors(enable.problem?.errors, 'code')}>
@@ -141,8 +138,8 @@ function TwoStepCard() {
         {on && (
           <div className="grid gap-6 sm:grid-cols-2">
             <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); regenerate.mutate(undefined) }}>
-              <p className="font-medium text-slate-800">Recovery codes</p>
-              <p className="text-slate-600">{status.data?.recoveryCodesLeft} unused. Running low? Make a new set; the old ones stop working.</p>
+              <p className="font-medium text-ink">Recovery codes</p>
+              <p className="text-ink-2">{status.data?.recoveryCodesLeft} unused. Running low? Make a new set; the old ones stop working.</p>
               <div className="flex items-end gap-2">
                 <Field label="Code from the app" error={fieldErrors(regenerate.problem?.errors, 'code')}>
                   <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={7} required className="w-32" />
@@ -151,8 +148,8 @@ function TwoStepCard() {
               </div>
             </form>
             <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); disable.mutate(undefined) }}>
-              <p className="font-medium text-slate-800">Turn off</p>
-              <p className="text-slate-600">Signing in will need only your password again.</p>
+              <p className="font-medium text-ink">Turn off</p>
+              <p className="text-ink-2">Signing in will need only your password again.</p>
               <div className="flex items-end gap-2">
                 <Field label="Password" error={fieldErrors(disable.problem?.errors, 'password')}>
                   <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
@@ -184,9 +181,9 @@ function DelegationCard() {
   return (
     <section id="delegation" className="scroll-mt-6">
       <Card title="Hand over my approvals" actions={manager && (
-        <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show everyone's</label>
+        <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show everyone's</label>
       )}>
-        <p className="mb-4 text-sm text-slate-600">
+        <p className="mb-4 text-sm text-ink-2">
           Going on leave? Pick a colleague to approve in your place for those dates. They see your approvals in their inbox,
           the history shows they acted for you, and you can cancel it at any time. They still need access to the module (for example invoices) to open the document.
         </p>
@@ -217,17 +214,17 @@ function DelegationCard() {
           <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Hand over</Button></div>
         </form>
         {create.problem && !errors && <div className="mt-3"><Alert>{create.problem.title}</Alert></div>}
-        <div className="mt-5">
+        <div className="mt-10">
           <DataTable
             rows={list.data}
-            loading={list.isLoading}
+            loading={list.isLoading} error={list.isError}
             empty="No hand-overs yet."
             columns={[
               { header: 'Approvals of', cell: (d) => d.fromUserName },
               { header: 'Covered by', cell: (d) => d.toUserName },
               { header: 'Dates', cell: (d) => `${date(d.startsOn)} – ${date(d.endsOn)}`, className: 'whitespace-nowrap' },
               { header: 'Reason', cell: (d) => d.reason ?? '–', className: 'hidden md:table-cell' },
-              { header: 'State', cell: (d) => <span className={d.state === 'Active' ? 'font-medium text-green-700' : 'text-slate-500'}>{d.state}</span> },
+              { header: 'State', cell: (d) => <span className={d.state === 'Active' ? 'font-medium text-good' : 'text-muted'}>{d.state}</span> },
               {
                 header: '', cell: (d) => (d.state === 'Active' || d.state === 'Scheduled') && (d.fromUserId === user?.id || manager)
                   ? <Button variant="ghost" onClick={() => cancel.mutate(d.id)}>Cancel</Button> : null,

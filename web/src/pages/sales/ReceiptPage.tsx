@@ -8,14 +8,14 @@ import { useList } from '../../lib/options'
 import { date, money, today } from '../../lib/format'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { Attachments } from '../../components/Attachments'
-import { Alert, Button, Card, Field, Input, Modal, Select, fieldErrors } from '../../components/ui'
+import { Alert, Button, Card, DialogFooter, Field, Input, Modal, PageHeader, PageState, Select, SettlementStrip, TotalRow, fieldErrors } from '../../components/ui'
 import { paymentModes, receiptStatuses, type Receipt, type Receivable } from './salesTypes'
 
 export function ReceiptPage() {
   const { id } = useParams()
   const receipt = useQuery({ queryKey: ['/receipts', id], queryFn: () => api<Receipt>(`/receipts/${id}`), enabled: !!id })
   if (!id) return <NewReceipt />
-  if (!receipt.data) return <p className="text-sm text-slate-500">{receipt.isError ? 'This receipt could not be loaded.' : 'Loading…'}</p>
+  if (!receipt.data) return <PageState error={receipt.isError && 'This receipt could not be loaded.'} />
   return <ReceiptDetail key={receipt.data.rowVersion} receipt={receipt.data} />
 }
 
@@ -40,24 +40,24 @@ function AllocationTable({ customerId, companyId, amounts, setAmounts, available
     setAmounts(next)
   }
 
-  if (!customerId || !companyId) return <p className="text-sm text-slate-500">Pick the company and customer to see their open invoices.</p>
-  if (!open.data?.length) return <p className="text-sm text-slate-500">{open.isLoading ? 'Loading…' : 'No open invoices. The whole amount stays as an advance.'}</p>
+  if (!customerId || !companyId) return <p className="text-sm text-muted">Pick the company and customer to see their open invoices.</p>
+  if (!open.data?.length) return <p className="text-sm text-muted">{open.isLoading ? 'Loading…' : 'No open invoices. The whole amount stays as an advance.'}</p>
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between text-sm">
         <span>Allocated ₹{money(allocated)} · unallocated (advance) ₹{money(Math.max(0, available - allocated))}</span>
         <Button type="button" variant="secondary" onClick={autoFill}>Fill oldest first</Button>
       </div>
-      <div className="-mx-5 overflow-x-auto">
+      <div className="relative -mx-5 overflow-x-auto first:-mt-5 last:-mb-5">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+          <thead className="table-head">
             <tr><th className="px-5 py-2 font-medium">Invoice</th><th className="px-3 py-2 font-medium">Due</th><th className="px-3 py-2 text-right font-medium">Outstanding</th><th className="px-5 py-2 text-right font-medium">Allocate</th></tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-rule">
             {open.data.map((r) => (
               <tr key={r.invoiceId}>
-                <td className="px-5 py-2"><Link className="text-brand-700 hover:underline" to={`/sales/invoices/${r.invoiceId}`}>{r.invoiceNo}</Link> <span className="text-slate-500">{date(r.invoiceDate)}</span></td>
-                <td className={`px-3 py-2 whitespace-nowrap ${r.daysOverdue > 0 ? 'text-red-700' : ''}`}>{date(r.dueDate)}{r.daysOverdue > 0 && ` · ${r.daysOverdue}d overdue`}</td>
+                <td className="px-5 py-2"><Link className="link" to={`/sales/invoices/${r.invoiceId}`}>{r.invoiceNo}</Link> <span className="text-muted">{date(r.invoiceDate)}</span></td>
+                <td className={`px-3 py-2 whitespace-nowrap ${r.daysOverdue > 0 ? 'text-bad' : ''}`}>{date(r.dueDate)}{r.daysOverdue > 0 && `, ${r.daysOverdue} days overdue`}</td>
                 <td className="px-3 py-2 text-right">{money(r.outstanding)}</td>
                 <td className="px-5 py-2 text-right">
                   <Input aria-label={`Allocate to ${r.invoiceNo}`} className="ml-auto w-32 text-right" type="number" step="any" min="0" max={r.outstanding}
@@ -96,13 +96,9 @@ function NewReceipt() {
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <Link to="/sales/receipts" className="text-sm text-brand-700 hover:underline">← Receipts</Link>
-          <h1 className="mt-1 text-2xl font-semibold text-slate-900">Record receipt</h1>
-        </div>
+      <PageHeader sticky back={{ to: '/sales/receipts', label: 'Receipts' }} title="Record receipt" actions={<>
         <Button type="submit" disabled={save.isPending}>Save receipt</Button>
-      </div>
+      </>} />
       {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
       <Card title="Payment">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -158,39 +154,42 @@ function ReceiptDetail({ receipt }: { receipt: Receipt }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link to="/sales/receipts" className="text-sm text-brand-700 hover:underline">← Receipts</Link>
-          <h1 className="mt-1 flex items-center gap-3 text-2xl font-semibold text-slate-900">{receipt.receiptNo} <DocumentStatus status={receipt.status} labels={receiptStatuses} /></h1>
-        </div>
+      <PageHeader sticky back={{ to: '/sales/receipts', label: 'Receipts' }} title={receipt.receiptNo} status={<><DocumentStatus status={receipt.status} labels={receiptStatuses} /></>} actions={<>
         {manage && <Button variant="ghost" onClick={() => { setReason(''); setDialog({ kind: 'cancel' }) }}>Cancel receipt…</Button>}
-      </div>
+      </>} />
       {receipt.status === 2 && <Alert>Cancelled: {receipt.cancelReason}</Alert>}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
       <Card title="Payment">
-        <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div><dt className="text-slate-500">Customer</dt><dd className="font-medium">{receipt.customerName}</dd></div>
-          <div><dt className="text-slate-500">Date</dt><dd>{date(receipt.receiptDate)}</dd></div>
-          <div><dt className="text-slate-500">Mode</dt><dd>{[paymentModes[receipt.mode], receipt.instrumentNo, receipt.bankName].filter(Boolean).join(' · ')}</dd></div>
-          <div><dt className="text-slate-500">Amount</dt><dd className="font-semibold">₹{money(receipt.amount)}</dd></div>
-          <div><dt className="text-slate-500">Allocated</dt><dd>₹{money(receipt.allocatedAmount)}</dd></div>
-          <div><dt className="text-slate-500">Unallocated (advance)</dt><dd>₹{money(receipt.unallocated)}</dd></div>
-          {receipt.remarks && <div className="sm:col-span-2"><dt className="text-slate-500">Remarks</dt><dd>{receipt.remarks}</dd></div>}
+        <dl className="grid gap-4 text-sm sm:grid-cols-2 [&_dd]:mt-0.5 [&_dd]:font-medium">
+          <div><dt className="text-muted">Customer</dt><dd className="font-medium">{receipt.customerName}</dd></div>
+          <div><dt className="text-muted">Date</dt><dd>{date(receipt.receiptDate)}</dd></div>
+          <div><dt className="text-muted">Mode</dt><dd>{[paymentModes[receipt.mode], receipt.instrumentNo, receipt.bankName].filter(Boolean).join(' · ')}</dd></div>
+          {receipt.remarks && <div className="sm:col-span-2"><dt className="text-muted">Remarks</dt><dd>{receipt.remarks}</dd></div>}
         </dl>
       </Card>
+      <Card title="Amount">
+        {receipt.status === 1 && <div className="mb-4"><SettlementStrip label="Receipt" segments={[{ label: 'Allocated', value: receipt.allocatedAmount, fill: 'bg-fill-good' }, { label: 'Unallocated', value: receipt.unallocated, fill: 'bg-fill-calm' }]} /></div>}
+        <dl className="space-y-1.5 text-sm">
+          <TotalRow label="Received" value={`₹${money(receipt.amount)}`} />
+          <TotalRow label="Allocated to invoices" value={`₹${money(receipt.allocatedAmount)}`} />
+          <TotalRow label="Unallocated (advance)" value={`₹${money(receipt.unallocated)}`} strong />
+        </dl>
+      </Card>
+      </div>
       <Card title="Allocations">
         {receipt.allocations.length ? (
-          <ul className="divide-y divide-slate-100 text-sm">
+          <ul className="divide-y divide-rule text-sm">
             {receipt.allocations.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 py-2">
-                <span className={a.isReversed ? 'text-slate-400 line-through' : ''}>
-                  <Link className="text-brand-700 hover:underline" to={`/sales/invoices/${a.invoiceId}`}>{a.invoiceNo}</Link> · {date(a.allocatedOn)} · ₹{money(a.amount)}
+                <span className={a.isReversed ? 'text-muted line-through' : ''}>
+                  <Link className="link" to={`/sales/invoices/${a.invoiceId}`}>{a.invoiceNo}</Link><span className="ml-3 text-muted">{date(a.allocatedOn)}</span><span className="ml-3 font-medium tabular-nums">₹{money(a.amount)}</span>
                 </span>
-                {a.isReversed ? <span className="text-xs text-slate-500">Reversed</span>
+                {a.isReversed ? <span className="text-xs text-muted">Reversed</span>
                   : manage && <Button variant="ghost" onClick={() => { setReason(''); setDialog({ kind: 'reverse', allocationId: a.id }) }}>Reverse…</Button>}
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-slate-500">Not allocated to any invoice yet.</p>}
+        ) : <p className="text-sm text-muted">Not allocated to any invoice yet.</p>}
       </Card>
       {manage && receipt.unallocated > 0 && (
         <Card title="Allocate the advance" actions={<Button disabled={allocate.isPending} onClick={() => allocate.mutate(undefined)}>Allocate</Button>}>
@@ -201,10 +200,10 @@ function ReceiptDetail({ receipt }: { receipt: Receipt }) {
       <Attachments entityType="Receipt" entityId={receipt.id} canEdit={manage} />
       <Modal title={dialog?.kind === 'reverse' ? 'Reverse allocation' : 'Cancel receipt'} open={dialog !== null} onClose={() => setDialog(null)}>
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">{dialog?.kind === 'reverse' ? 'The invoice becomes outstanding again; the allocation stays in the history as reversed.' : 'All allocations are reversed and the receipt stays in the register as cancelled.'}</p>
+          <p className="text-sm text-ink-2">{dialog?.kind === 'reverse' ? 'The invoice becomes outstanding again; the allocation stays in the history as reversed.' : 'All allocations are reversed and the receipt stays in the register as cancelled.'}</p>
           <Field label="Reason"><Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           {act.problem && <Alert>{act.problem.title}</Alert>}
-          <div className="flex justify-end"><Button disabled={!reason.trim() || act.isPending} onClick={() => act.mutate(undefined)}>Confirm</Button></div>
+          <DialogFooter><Button variant="danger" disabled={!reason.trim() || act.isPending} onClick={() => act.mutate(undefined)}>{dialog?.kind === 'reverse' ? 'Reverse allocation' : 'Cancel receipt'}</Button></DialogFooter>
         </div>
       </Modal>
     </div>
