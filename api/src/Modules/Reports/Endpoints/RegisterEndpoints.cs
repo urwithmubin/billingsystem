@@ -299,7 +299,8 @@ internal static class RegisterEndpoints
         var lines = await db.Set<JournalVoucherLine>().AsNoTracking().Where(l => l.PartyId == partyId)
             .Join(vouchers, l => l.VoucherId, v => v.Id, (l, v) => new { v.VoucherDate, v.VoucherType, v.VoucherNo, v.CompanyId, l.Debit, l.Credit, Text = l.Narration ?? v.Narration ?? v.Reference })
             .ToListAsync(ct);
-        return lines.Select(l => new Entry(l.VoucherDate, l.VoucherType == VoucherType.Opening ? 0 : 4, l.VoucherType == VoucherType.Opening ? "Opening balance" : l.VoucherType.ToString(),
+        // Dated like the books: an opening voucher holds the balances at the start of its day.
+        return lines.Select(l => new Entry(l.VoucherType == VoucherType.Opening ? l.VoucherDate.AddDays(-1) : l.VoucherDate, l.VoucherType == VoucherType.Opening ? 0 : 4, l.VoucherType == VoucherType.Opening ? "Opening balance" : l.VoucherType.ToString(),
             l.VoucherNo, l.Text ?? "", l.Debit, l.Credit, l.CompanyId));
     }
 

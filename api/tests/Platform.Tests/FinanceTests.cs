@@ -232,6 +232,8 @@ public sealed class FinanceTests(PlatformFactory factory)
 
         // Opening balances and write-offs show on the customer's statement of account.
         await EnterAsync(admin, VoucherType.Opening, Day(4, 1), company.Id, Dr(a["Customers"], 5_000, customer.Id), Cr(a["Opening balance difference"], 5_000));
+        var opened = (await admin.GetFromJsonAsync<TrialBalanceDto>($"{Api}/trial-balance?companyId={company.Id}&from=2026-04-01&to=2026-04-30"))!;
+        Assert.Equal((5_000m, 5_000m, 0m), (opened.OpeningDebit, opened.OpeningCredit, opened.Debit));
         var writeOff = await EnterAsync(admin, VoucherType.Journal, Day(9, 2), company.Id, Dr(a["General expenses"], 200), Cr(a["Customers"], 200, customer.Id));
         var statement = (await admin.GetFromJsonAsync<StatementDto>($"/api/v1/reports/customer-statement?customerId={customer.Id}&to=2026-09-30"))!;
         Assert.Equal([5_000m, 4_800m], statement.Lines.Select(l => l.Balance));

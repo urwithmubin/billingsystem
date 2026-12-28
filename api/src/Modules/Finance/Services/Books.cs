@@ -245,7 +245,7 @@ public sealed class Books(PlatformDbContext db, ChartOfAccounts charts, IAccessC
                 (2, CASE WHEN m.document_type = 1 THEN {K(AccountKeys.OpeningDifference)} ELSE {K(AccountKeys.StockChange)} END, -m.value)) l(n, account_id, amount)
             """,
             $"""
-            SELECT '{LedgerSources.Voucher}', d.id, d.id, d.voucher_no, d.voucher_date,
+            SELECT '{LedgerSources.Voucher}', d.id, d.id, d.voucher_no, d.voucher_date - CASE WHEN d.voucher_type = 5 THEN 1 ELSE 0 END,
                 CASE d.voucher_type WHEN 1 THEN 'Journal' WHEN 2 THEN 'Payment' WHEN 3 THEN 'Receipt' WHEN 4 THEN 'Contra' ELSE 'Opening balance' END,
                 d.company_id, l.project_id, l.party_id, l.line_no, l.account_id, l.debit - l.credit, COALESCE(l.narration, d.narration, d.reference)
             FROM finance.vouchers d JOIN finance.voucher_lines l ON l.voucher_id = d.id AND l.tenant_id = {tenantId}
@@ -253,6 +253,7 @@ public sealed class Books(PlatformDbContext db, ChartOfAccounts charts, IAccessC
             """,
         ];
 
+        // An opening voucher holds the balances at the start of its day, so it counts from the evening before: reports from that day on open with it.
         // The first branch names and types the columns.
         const string typed = """
             SELECT ''::text AS source_type, NULL::uuid AS source_id, NULL::uuid AS open_id, ''::text AS document_no, NULL::date AS date, ''::text AS voucher_type,

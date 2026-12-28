@@ -14,37 +14,46 @@ type Statement = {
   companyIds: string[]; party: Party | null; bankAccounts: PrintBankAccount[] | null
 }
 
-/** Customer and vendor statements of account with a running balance (PRD section 29). */
+type Kind = '' | 'vendor' | 'employee'
+type Wording = { one: string; path: string; label: string; balance: string; printed: string; due: [owed: string, settled: string, reversed: string] }
+
+/** What changes between the three kinds of statement. Customers owe us; we owe vendors and employees. */
+const kinds: Record<Kind, Wording> = {
+  '': { one: 'customer', path: '/customers', label: 'Customer', balance: 'A positive balance is what the customer owes us.', printed: 'A positive balance is what you owe us.', due: ['Balance due', 'Balance', 'Balance in your favour'] },
+  vendor: { one: 'vendor', path: '/vendors', label: 'Vendor', balance: 'A positive balance is what we owe the vendor.', printed: 'A positive balance is what we owe you.', due: ['Balance payable to you', 'Balance', 'Balance due to us'] },
+  employee: { one: 'employee', path: '/employees', label: 'Employee', balance: 'A positive balance is what we owe the employee; a negative one is an advance not yet settled.', printed: 'A positive balance is what we owe you.', due: ['Balance payable to you', 'Balance', 'Balance due to us'] },
+}
+
+/** Customer, vendor and employee statements of account with a running balance (PRD section 29). */
 export function StatementPage() {
   const filters = useUrlFilters()
-  const vendor = filters.get('party') === 'vendor'
-  const customers = useList('/customers')
-  const vendors = useList('/vendors')
+  const kind = (filters.get('party') in kinds ? filters.get('party') : '') as Kind
+  const k = kinds[kind]
+  const list = useList(k.path)
   const partyId = filters.get('id')
-  const query = new URLSearchParams({ [vendor ? 'vendorId' : 'customerId']: partyId })
+  const query = new URLSearchParams({ [`${k.one}Id`]: partyId })
   for (const key of ['from', 'to']) if (filters.get(key)) query.set(key, filters.get(key))
-  const path = `/reports/${vendor ? 'vendor' : 'customer'}-statement?${query}`
+  const path = `/reports/${k.one}-statement?${query}`
   const data = useQuery({ queryKey: ['statement', path], queryFn: () => api<Statement>(path), enabled: !!partyId })
   const s = data.data
-  const list = vendor ? vendors : customers
 
   return (
     <>
-      {s && <div className="hidden print:block"><StatementSheet s={s} vendor={vendor} /></div>}
+      {s && <div className="hidden print:block"><StatementSheet s={s} k={k} /></div>}
       <div className="space-y-6 print:hidden">
         <ReportHeader
           ownSheet={!!s}
-          title={s ? `Statement for ${s.partyName}` : vendor ? 'Vendor statement' : 'Customer statement'}
-          subtitle={s ? `${date(s.from)} to ${date(s.to)}. ${vendor ? 'A positive balance is what we owe the vendor.' : 'A positive balance is what the customer owes us.'}` : 'Pick a party to see every invoice, receipt, credit note, bill and payment with a running balance.'}
+          title={s ? `Statement for ${s.partyName}` : `${k.label} statement`}
+          subtitle={s ? `${date(s.from)} to ${date(s.to)}. ${k.balance}` : 'Pick a party to see every invoice, receipt, credit note, bill, claim and payment with a running balance.'}
           path={partyId ? path : undefined}
           fileName={s ? `statement-${s.partyCode}` : undefined}
         />
-        <Tabs label="Statement for" value={vendor ? 'vendor' : ''} onChange={(k) => filters.set('party', k)} items={[['', 'Customer'], ['vendor', 'Vendor']]} />
+        <Tabs label="Statement for" value={kind} onChange={(party) => filters.setAll({ party, id: '' })} items={[['', 'Customer'], ['vendor', 'Vendor'], ['employee', 'Employee']]} />
         <div className="filter-bar">
-          <Field label={vendor ? 'Vendor' : 'Customer'}>
+          <Field label={k.label}>
             <Select className="w-64" value={list.some((x) => x.id === partyId) ? partyId : ''} onChange={(e) => filters.set('id', e.target.value)}>
               <option value="">Select…</option>
-              {list.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.legalName}</option>)}
+              {list.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.legalName ?? x.name}</option>)}
             </Select>
           </Field>
           <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
@@ -75,16 +84,15 @@ export function StatementPage() {
   )
 }
 
-/** The statement as it is sent to the customer or vendor. */
-function StatementSheet({ s, vendor }: { s: Statement; vendor: boolean }) {
-  const settled = s.closing === 0
-  const due = settled ? 'Balance' : s.closing < 0 ? (vendor ? 'Balance due to us' : 'Balance in your favour') : vendor ? 'Balance payable to you' : 'Balance due'
+/** The statement as it is sent to the customer, vendor or employee. */
+function StatementSheet({ s, k }: { s: Statement; k: Wording }) {
+  const due = k.due[s.closing > 0 ? 0 : s.closing < 0 ? 2 : 1]
   return (
     <PrintSheet companyIds={s.companyIds} title="Statement of account" footer={`statement for ${s.partyCode}. Printed on ${date(today())}`}>
       <div className="parties">
-        {s.party && <PartyBlock title={vendor ? 'Vendor' : 'Customer'} party={s.party} />}
+        {s.party ? <PartyBlock title={k.label} party={s.party} /> : <section className="party"><h3>{k.label}</h3><p className="name">{s.partyName}</p></section>}
         <section className="party">
-          <KeyValues className="wide" rows={[[vendor ? 'Vendor code' : 'Customer code', s.partyCode], ['Period', `${date(s.from)} to ${date(s.to)}`],
+          <KeyValues className="wide" rows={[[`${k.label} code`, s.partyCode], ['Period', `${date(s.from)} to ${date(s.to)}`],
             ['Opening balance', money(s.opening)], ['Debits', money(s.debits)], ['Credits', money(s.credits)]]} />
           <p className="due"><span>{due}</span><b>₹{money(Math.abs(s.closing))}</b></p>
         </section>
@@ -98,9 +106,9 @@ function StatementSheet({ s, vendor }: { s: Statement; vendor: boolean }) {
         { header: 'Credit', cell: (l) => (l.credit ? money(l.credit) : ''), align: 'right', total: money(s.credits) },
         { header: 'Balance', cell: (l) => <b>{money(l.balance)}</b>, align: 'right', total: money(s.closing) },
       ]} />
-      <Block ruled><p>{vendor ? 'A positive balance is what we owe you.' : 'A positive balance is what you owe us.'} Please tell us about any difference in this statement.</p></Block>
+      <Block ruled><p>{k.printed} Please tell us about any difference in this statement.</p></Block>
       <Banks accounts={s.bankAccounts} />
-      <Signatures labels={[vendor ? 'Confirmed by vendor' : 'Confirmed by customer']} companyId={s.companyIds.length === 1 ? s.companyIds[0] : undefined} />
+      <Signatures labels={[`Confirmed by ${k.one}`]} companyId={s.companyIds.length === 1 ? s.companyIds[0] : undefined} />
     </PrintSheet>
   )
 }

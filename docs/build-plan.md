@@ -85,6 +85,12 @@ at the end of milestone 3.
 | 17. Performance | Per-request query counter and N+1 warnings; query-budget tests; one connection per request; reports aggregated in SQL; partial index for open invoices; volume seed and load-test scripts | Done |
 | 18. Opening stock import | Excel/CSV upload of opening balances per store, location and batch, checked first, creating draft Opening documents for review and posting | Done |
 
+## Milestone 12: finance
+
+| Sprint | Builds | Status |
+| --- | --- | --- |
+| 19. Finance module | Chart of accounts with posting rules; general ledger derived from every posted document; journal, payment, receipt, contra and opening vouchers with print; day book, account and party ledgers, trial balance, profit and loss, balance sheet, cash flow; employee statement of account; bank reconciliation; year closing | Done |
+
 Definition of done: code reviewed, unit and API tests passing, migration included, OpenAPI updated, and a
 tenant-isolation test for every new endpoint.
 
