@@ -11,6 +11,9 @@ public enum CustomerOrderType
 {
     PurchaseOrder = 1,
     WorkOrder = 2,
+
+    /// <summary>Our own order document, with prices and taxes, for customers who do not send a PO.</summary>
+    SalesOrder = 3,
 }
 
 public enum CustomerOrderStatus
@@ -21,26 +24,26 @@ public enum CustomerOrderStatus
     Cancelled = 4,
 }
 
-/// <summary>A customer's PO or work order that invoices bill against, with an approved (pre-tax) value.</summary>
-public sealed class CustomerOrder : TenantEntity
+/// <summary>A sales order, or a customer's own PO or work order, that challans deliver and invoices bill against, with an approved (pre-tax) value.</summary>
+public sealed class CustomerOrder : SalesDocument
 {
     public CustomerOrderType OrderType { get; set; }
 
-    /// <summary>Our number (PO/{FY}/{CUSTOMER}/{SEQ}), issued on activation.</summary>
+    /// <summary>Our number (SO/{FY}/{SEQ}, PO/{FY}/{CUSTOMER}/{SEQ}), issued on activation.</summary>
     public string? OrderNo { get; set; }
 
-    /// <summary>The customer's own PO or WO number.</summary>
-    public required string CustomerReference { get; set; }
+    /// <summary>The customer's own PO or WO number; empty when a sales order has none.</summary>
+    public string CustomerReference { get; set; } = "";
     public DateOnly OrderDate { get; set; }
-    public Guid CompanyId { get; set; }
-    public Guid CustomerId { get; set; }
-    public Customer? Customer { get; set; }
-    public Guid? ProjectId { get; set; }
-    public Project? Project { get; set; }
+    public DateOnly? ExpectedDelivery { get; set; }
+
+    /// <summary>The quote this order was made from.</summary>
+    public Guid? QuoteId { get; set; }
+    public Quote? Quote { get; set; }
     public DateOnly? ValidFrom { get; set; }
     public DateOnly? ValidTo { get; set; }
 
-    /// <summary>Contract value before tax.</summary>
+    /// <summary>Contract value before tax. For a sales order it is the taxable value of the lines.</summary>
     public decimal ApprovedValue { get; set; }
 
     /// <summary>When true, posting an invoice beyond the remaining value needs the over-billing permission.</summary>
@@ -48,23 +51,15 @@ public sealed class CustomerOrder : TenantEntity
 
     /// <summary>Taxable value of posted, uncancelled invoices against this order.</summary>
     public decimal BilledAmount { get; set; }
-    public string? Remarks { get; set; }
     public CustomerOrderStatus Status { get; set; } = CustomerOrderStatus.Draft;
     public List<CustomerOrderLine> Lines { get; set; } = [];
+    public List<CustomerOrderTax> TaxLines { get; set; } = [];
 }
 
-public sealed class CustomerOrderLine : TenantEntity
-{
-    public Guid CustomerOrderId { get; set; }
-    public int LineNo { get; set; }
-    public Guid? MaterialId { get; set; }
-    public Guid? ServiceId { get; set; }
-    public required string Description { get; set; }
-    public Guid? UomId { get; set; }
-    public decimal Quantity { get; set; }
-    public decimal Rate { get; set; }
-    public decimal Amount { get; set; }
-}
+/// <summary>An order line; a PO's scope line may name no material or service.</summary>
+public sealed class CustomerOrderLine : SalesDocumentLine;
+
+public sealed class CustomerOrderTax : SalesDocumentTax;
 
 // ---------- Invoices (PRD section 18) ----------
 
@@ -97,6 +92,10 @@ public sealed class Invoice : TenantEntity, IApprovable
     public Customer? Customer { get; set; }
     public Guid? CustomerOrderId { get; set; }
     public CustomerOrder? CustomerOrder { get; set; }
+
+    /// <summary>The quote this invoice was made from.</summary>
+    public Guid? QuoteId { get; set; }
+    public Quote? Quote { get; set; }
     public Guid? ProjectId { get; set; }
     public Project? Project { get; set; }
 
