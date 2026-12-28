@@ -53,7 +53,8 @@ public static class Features
     public static string? ForSegment(string segment) => segment switch
     {
         "stock-documents" or "stock-balances" or "stock-movements" or "stores" => Store,
-        "invoices" or "credit-notes" or "receipts" or "receivables" or "customer-orders" or "recurring-invoices" => Sales,
+        "invoices" or "credit-notes" or "receipts" or "receivables" or "customer-orders" or "recurring-invoices"
+            or "quotes" or "delivery-challans" or "eway-bills" => Sales,
         "expenses" or "travel-requests" or "advances" or "reimbursements" or "claim-employees" or "expense-categories" or "vendor-payments" => Expenses,
         "timesheets" or "project-allocations" or "people" => People,
         "reports" or "report-schedules" or "accounting" => Reports,

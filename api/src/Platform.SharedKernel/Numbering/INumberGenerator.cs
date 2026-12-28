@@ -37,4 +37,7 @@ public static class DocumentTypes
     public const string VendorBill = "VB";
     public const string CreditNote = "CN";
     public const string VendorPayment = "VP";
+    public const string Quote = "QT";
+    public const string SalesOrder = "SO";
+    public const string DeliveryChallan = "DC";
 }

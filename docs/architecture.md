@@ -162,6 +162,16 @@ transaction as the change that caused the message; `EmailDispatcher` sends with 
 
 The `Sales` module (`sales` schema) follows PRD sections 17 to 19.
 
+- Quotes, orders and delivery challans share `SalesDocument` and `SalesPricing`, which copies the customer's details and works out
+  discounts and taxes by the same rules as invoices. The path is quote, sales order, delivery challan, invoice; every step is optional.
+- Quotes (`/quotes`, `QT/{FY}/{SEQ}`, numbered on first save): draft, sent, accepted or declined, then ordered or invoiced. "Expired" is
+  worked out from the validity date and never stored. An order or invoice created with `quoteId` claims the quote; cancelling or deleting it
+  frees the quote. Preferences (`quote_preferences`) and custom fields (`quote_custom_fields`, values in `quotes.custom_fields` jsonb) are per tenant.
+- Sales orders are `customer_orders` with type 3 (`SO/{FY}/{SEQ}`), beside the customers' POs and work orders.
+- Delivery challans (`/delivery-challans`, `DC/{FY}/{SEQ}` at issue) are for goods only. Issuing one against an order row-locks the order and
+  refuses more than is left, in base units. They record the delivery and do not move stock. An invoice created with `challanIds` claims them.
+- E-way bills (`/eway-bills`) belong to one posted invoice or issued challan. There is no connection to the government portal: the app lists
+  what is missing, makes the portal's bulk JSON file (`EwayBillRules.PortalFile`) and records the number the user gets there.
 - Customer POs and work orders carry an approved pre-tax value, validity dates and `BilledAmount`. Posting an
   invoice locks the order row, checks validity, and refuses to bill past the remaining value unless the user has
   `sales.invoices.overbill`. Customers can require a PO/WO on every invoice.

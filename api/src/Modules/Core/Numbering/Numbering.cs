@@ -35,6 +35,9 @@ public static class NumberingDefaults
     public static IReadOnlyList<(string DocumentType, string Name, string Pattern)> Rules { get; } =
     [
         (DocumentTypes.Invoice, "Sales invoice", "INV/{FY}/{BRANCH}/{SEQ}"),
+        (DocumentTypes.Quote, "Quote", "QT/{FY}/{SEQ}"),
+        (DocumentTypes.SalesOrder, "Sales order", "SO/{FY}/{SEQ}"),
+        (DocumentTypes.DeliveryChallan, "Delivery challan", "DC/{FY}/{SEQ}"),
         (DocumentTypes.Receipt, "Receipt", "REC/{FY}/{BRANCH}/{SEQ}"),
         (DocumentTypes.CreditNote, "Credit note", "CN/{FY}/{BRANCH}/{SEQ}"),
         (DocumentTypes.VendorPayment, "Vendor payment", "VP/{FY}/{SEQ}"),
