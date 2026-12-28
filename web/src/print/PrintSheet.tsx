@@ -110,7 +110,7 @@ export function PrintSheet({ companyIds, title, aside, footer, stamp, children }
 }
 
 /** The print preview page of a document: a toolbar on screen, and the sheet. The browser's "Save as PDF" makes the PDF. */
-export function PrintPage({ back, ...sheet }: SheetProps & { back: { to: string; label: string } }) {
+export function PrintPage({ back, tools, ...sheet }: SheetProps & { back: { to: string; label: string }; tools?: ReactNode }) {
   const letterheads = useLetterheads()
   const company = letterheads.data?.find((c) => c.companyId === sheet.companyIds[0])
   const logo = useCompanyLogo(company?.hasLogo ? company.companyId : undefined)
@@ -118,7 +118,7 @@ export function PrintPage({ back, ...sheet }: SheetProps & { back: { to: string;
   return (
     <div className="space-y-6">
       <div className="print:hidden">
-        <PageHeader sticky back={back} title="Print preview" actions={<Button icon="print" disabled={logo.isLoading} onClick={() => window.print()}>Print or save as PDF</Button>} />
+        <PageHeader sticky back={back} title="Print preview" actions={<>{tools}<Button icon="print" disabled={logo.isLoading} onClick={() => window.print()}>Print or save as PDF</Button></>} />
       </div>
       <div className="overflow-x-auto print:overflow-visible" tabIndex={0} role="region" aria-label={`${sheet.title} preview`}>
         <div className="print-paper"><PrintSheet {...sheet} /></div>

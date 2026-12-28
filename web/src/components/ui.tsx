@@ -230,10 +230,38 @@ export function TotalRow({ label, value, strong }: { label: string; value: React
   )
 }
 
-/** Less-used actions of a page, behind one button. */
-export function ActionMenu({ items, label = 'More actions' }: { label?: string; items: (false | null | undefined | { label: string; onSelect: () => void; danger?: boolean; disabled?: boolean })[] }) {
+export type MenuItem = { label: string; icon?: IconName; onSelect?: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; items?: MenuItem[] }
+
+function MenuButton({ item, close, nested }: { item: MenuItem; close: () => void; nested?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const look = cx('flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-sm whitespace-nowrap transition-colors disabled:opacity-55', nested && 'pl-9.5',
+    item.danger ? 'text-bad hover:bg-bad-tint' : 'text-ink-2 hover:bg-well hover:text-ink')
+  if (item.items) {
+    return (
+      <div role="group" aria-label={item.label}>
+        <button type="button" aria-expanded={open} disabled={item.disabled} onClick={() => setOpen(!open)} className={look}>
+          {item.icon && <Icon name={item.icon} className="size-4 shrink-0 text-muted" />}
+          <span className="flex-1">{item.label}</span>
+          <Icon name="chevron" className={cx('size-4 shrink-0 text-muted transition-transform', open && 'rotate-90')} />
+        </button>
+        {open && item.items.map((i) => <MenuButton key={i.label} item={i} close={close} nested />)}
+      </div>
+    )
+  }
+  return (
+    <button type="button" aria-pressed={item.checked} disabled={item.disabled} onClick={() => { close(); item.onSelect?.() }} className={look}>
+      {item.icon && <Icon name={item.icon} className="size-4 shrink-0 text-muted" />}
+      <span className="flex-1">{item.label}</span>
+      {item.checked && <Icon name="tick" className="size-4 shrink-0 text-accent-600" />}
+    </button>
+  )
+}
+
+/** Less-used actions of a page, behind one button. An item with its own `items` opens them below itself. */
+export function ActionMenu({ items, label = 'More actions' }: { label?: string; items: (false | null | undefined | MenuItem)[] }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const close = () => { setOpen(false); ref.current?.querySelector('button')?.focus() }
   useEffect(() => {
     if (!open) return
     const click = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
@@ -250,13 +278,10 @@ export function ActionMenu({ items, label = 'More actions' }: { label?: string; 
   if (shown.length === 0) return null
   return (
     <div ref={ref} className="relative">
-      <Button type="button" variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)} className="px-2.5"><Icon name="dots" className="size-4" /><span className="sr-only">{label}</span></Button>
+      <Button type="button" variant="secondary" aria-expanded={open} title={label} onClick={() => setOpen(!open)} className="px-2.5"><Icon name="dots" className="size-4" /><span className="sr-only">{label}</span></Button>
       {open && (
-        <div className="absolute top-full right-0 z-20 mt-1.5 min-w-48 rounded-card border border-rule bg-surface p-1.5 shadow-pop max-sm:right-auto max-sm:left-0">
-          {shown.map((i) => (
-            <button key={i.label} type="button" disabled={i.disabled} onClick={() => { setOpen(false); i.onSelect() }}
-              className={cx('block w-full rounded-control px-3 py-2 text-left text-sm whitespace-nowrap transition-colors disabled:opacity-55', i.danger ? 'text-bad hover:bg-bad-tint' : 'text-ink-2 hover:bg-well hover:text-ink')}>{i.label}</button>
-          ))}
+        <div className="absolute top-full right-0 z-20 mt-1.5 max-h-[70dvh] min-w-52 overflow-y-auto rounded-card border border-rule bg-surface p-1.5 shadow-pop max-sm:right-auto max-sm:left-0">
+          {shown.map((i) => <MenuButton key={i.label} item={i} close={close} />)}
         </div>
       )}
     </div>

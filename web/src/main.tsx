@@ -35,6 +35,14 @@ import { CreditNotePrintPage, ReceiptPrintPage } from './pages/sales/SalesPrintP
 import { StockDocumentPrintPage } from './pages/store/StockDocumentPrintPage'
 import { AdvancePrintPage, ExpensePrintPage, ReimbursementPrintPage, TravelPrintPage } from './pages/claims/ClaimPrintPages'
 import { OrdersPage } from './pages/sales/OrdersPage'
+import { OrderPage } from './pages/sales/OrderPage'
+import { QuotesPage } from './pages/sales/QuotesPage'
+import { QuotePage } from './pages/sales/QuotePage'
+import { ChallansPage } from './pages/sales/ChallansPage'
+import { ChallanPage } from './pages/sales/ChallanPage'
+import { EwayBillsPage } from './pages/sales/EwayBillsPage'
+import { EwayBillPage } from './pages/sales/EwayBillPage'
+import { ChallanPrintPage, OrderPrintPage, QuotePrintPage } from './pages/sales/SalesDocumentPrintPages'
 import { ReceiptsPage } from './pages/sales/ReceiptsPage'
 import { ReceiptPage } from './pages/sales/ReceiptPage'
 import { ReceivablesPage } from './pages/sales/ReceivablesPage'
@@ -110,7 +118,20 @@ createRoot(document.getElementById('root')!).render(
               <Route path="store/documents/:id/print" element={<StockDocumentPrintPage />} />
               <Route path="store/stock" element={<StockPage />} />
               <Route path="store/ledger" element={<StockLedgerPage />} />
+              <Route path="sales/quotes" element={<QuotesPage />} />
+              <Route path="sales/quotes/new" element={<QuotePage />} />
+              <Route path="sales/quotes/:id" element={<QuotePage />} />
+              <Route path="sales/quotes/:id/print" element={<QuotePrintPage />} />
               <Route path="sales/orders" element={<OrdersPage />} />
+              <Route path="sales/orders/new" element={<OrderPage />} />
+              <Route path="sales/orders/:id" element={<OrderPage />} />
+              <Route path="sales/orders/:id/print" element={<OrderPrintPage />} />
+              <Route path="sales/challans" element={<ChallansPage />} />
+              <Route path="sales/challans/new" element={<ChallanPage />} />
+              <Route path="sales/challans/:id" element={<ChallanPage />} />
+              <Route path="sales/challans/:id/print" element={<ChallanPrintPage />} />
+              <Route path="sales/eway-bills" element={<EwayBillsPage />} />
+              <Route path="sales/eway-bills/:id" element={<EwayBillPage />} />
               <Route path="sales/invoices" element={<InvoicesPage />} />
               <Route path="sales/recurring" element={<RecurringInvoicesPage />} />
               <Route path="reports/schedules" element={<ReportSchedulesPage />} />

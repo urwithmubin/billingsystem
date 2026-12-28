@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, json } from '../../lib/api'
 import type { Paged } from '../../lib/types'
 import { useAccess } from '../../lib/access'
@@ -10,19 +10,50 @@ import { date, money, today } from '../../lib/format'
 import { DocumentStatus } from '../../components/DocumentStatus'
 import { Attachments } from '../../components/Attachments'
 import { ApprovalHistory } from '../../components/ApprovalHistory'
-import { ActionMenu, Alert, Button, Card, DialogFooter, Field, IconButton, Input, Modal, PageHeader, PageState, Select, SettlementStrip, Textarea, fieldErrors } from '../../components/ui'
+import { ActionMenu, Alert, Button, Card, DialogFooter, Field, Input, Modal, Notice, PageHeader, PageState, Select, SettlementStrip, Textarea, fieldErrors } from '../../components/ui'
 import { MoneyRow } from '../../components/MoneyRow'
 import { SendInvoiceDialog } from './SendInvoiceDialog'
 import { MakeRecurringDialog } from './RecurringInvoicesPage'
-import { creditNoteStatuses, invoiceStatuses, type CustomerOrder, type Invoice, type InvoiceLine } from './salesTypes'
+import { LinesCard, LinkedCard, SaveProblem } from './SalesForm'
+import { copyLine } from './salesDocument'
+import { useNewEwayBill } from './useEwayBill'
+import { challanStatuses, creditNoteStatuses, ewayStatuses, invoiceStatuses, quoteStatuses, type Challan, type CustomerOrder, type Invoice, type InvoiceLine, type OrderRow, type Quote, type SalesDocument } from './salesTypes'
 
 const emptyLine = (): InvoiceLine => ({ itemKind: 2, materialId: null, serviceId: null, brandId: null, description: null, uomId: null, quantity: 1, rate: null, discountPercent: null, taxCategoryId: null })
 
+/** What a new invoice is made from: a quote, an order, or one or more challans of one customer. */
+type Source = { quoteId?: string; challanIds?: string[]; orderId: string | null; document: SalesDocument; lines: InvoiceLine[]; note: string }
+
+const invoiceLines = (documents: SalesDocument[]) => documents.flatMap((d) => d.lines).filter((l) => l.materialId || l.serviceId)
+  .map((l): InvoiceLine => ({ ...copyLine(l), itemKind: l.materialId ? 1 : 2, brandId: null }))
+
+async function loadSource(params: URLSearchParams): Promise<Source | null> {
+  const [quoteId, orderId, challanIds] = [params.get('quoteId'), params.get('orderId'), params.get('challanIds')?.split(',').filter(Boolean)]
+  if (quoteId) {
+    const q = await api<Quote>(`/quotes/${quoteId}`)
+    return { quoteId, orderId: null, document: q, lines: invoiceLines([q]), note: `From quote ${q.quoteNo}. Saving this invoice marks the quote as invoiced.` }
+  }
+  if (challanIds?.length) {
+    const all = await Promise.all(challanIds.map((c) => api<Challan>(`/delivery-challans/${c}`)))
+    const orders = new Set(all.map((c) => c.customerOrderId))
+    return { challanIds, orderId: orders.size === 1 ? all[0].customerOrderId : null, document: all[0], lines: invoiceLines(all), note: `For ${all.length === 1 ? 'delivery challan' : 'delivery challans'} ${all.map((c) => c.challanNo).join(', ')}.` }
+  }
+  if (orderId) {
+    const o = await api<CustomerOrder>(`/customer-orders/${orderId}`)
+    return { orderId, document: o, lines: invoiceLines([o]), note: `For order ${o.orderNo}. Change the quantities if you are billing a part of it.` }
+  }
+  return null
+}
+
 export function InvoicePage() {
   const { id } = useParams()
+  const [params] = useSearchParams()
+  const from = id ? '' : params.toString()
   const invoice = useQuery({ queryKey: ['/invoices', id], queryFn: () => api<Invoice>(`/invoices/${id}`), enabled: !!id })
+  const source = useQuery({ queryKey: ['invoice-source', from], queryFn: () => loadSource(params), enabled: !!from, staleTime: 0, gcTime: 0 })
   if (id && !invoice.data) return <PageState error={invoice.isError && 'This invoice could not be loaded.'} />
-  return <Editor key={invoice.data?.rowVersion ?? 'new'} invoice={invoice.data ?? null} />
+  if (from && source.data === undefined) return <PageState error={source.isError && 'The document to invoice could not be loaded.'} />
+  return <Editor key={invoice.data?.rowVersion ?? `new-${from}`} invoice={invoice.data ?? null} source={source.data ?? null} />
 }
 
 type Header = {
@@ -30,25 +61,22 @@ type Header = {
   invoiceDate: string; dueDate: string | null; placeOfSupply: string | null; remarks: string | null; terms: string | null
 }
 
-function Editor({ invoice }: { invoice: Invoice | null }) {
+function Editor({ invoice, source }: { invoice: Invoice | null; source: Source | null }) {
   const { can } = useAccess()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const companies = useList('/companies')
   const customers = useList('/customers')
   const projects = useList('/projects')
-  const materials = useList('/materials')
-  const services = useList('/services')
-  const uoms = useList('/uoms')
-  const taxCategories = useList('/tax-categories')
   const deductions = useList('/tax-deductions')
 
+  const start = invoice ?? source?.document
   const [header, setHeader] = useState<Header>(() => ({
-    companyId: invoice?.companyId ?? '', branchId: invoice?.branchId ?? null, customerId: invoice?.customerId ?? '',
-    customerOrderId: invoice?.customerOrderId ?? null, projectId: invoice?.projectId ?? null, invoiceDate: invoice?.invoiceDate ?? today(),
-    dueDate: invoice?.dueDate ?? null, placeOfSupply: invoice?.placeOfSupply ?? null, remarks: invoice?.remarks ?? null, terms: invoice?.terms ?? null,
+    companyId: start?.companyId ?? '', branchId: start?.branchId ?? null, customerId: start?.customerId ?? '',
+    customerOrderId: invoice ? invoice.customerOrderId : source?.orderId ?? null, projectId: start?.projectId ?? null, invoiceDate: invoice?.invoiceDate ?? today(),
+    dueDate: invoice?.dueDate ?? null, placeOfSupply: start?.placeOfSupply ?? null, remarks: invoice?.remarks ?? null, terms: start?.terms ?? null,
   }))
-  const [lines, setLines] = useState<InvoiceLine[]>(() => invoice?.lines.length ? invoice.lines : [emptyLine()])
+  const [lines, setLines] = useState<InvoiceLine[]>(() => invoice?.lines.length ? invoice.lines : source?.lines.length ? source.lines : [emptyLine()])
   const [deductionIds, setDeductionIds] = useState<string[] | null>(() => invoice ? invoice.taxLines.filter((t) => t.kind === 2).map((t) => t.taxId) : null)
   const [dialog, setDialog] = useState<'cancel' | 'return' | null>(null)
   const [recurring, setRecurring] = useState(false)
@@ -64,7 +92,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
   const branchId = header.branchId ?? (!invoice && branchList.length === 1 ? branchList[0].id : null)
   const orders = useQuery({
     queryKey: ['/customer-orders', 'active', header.customerId], enabled: !!header.customerId,
-    queryFn: () => api<Paged<CustomerOrder>>(`/customer-orders?customerId=${header.customerId}&status=2&pageSize=100`),
+    queryFn: () => api<Paged<OrderRow>>(`/customer-orders?customerId=${header.customerId}&status=2&pageSize=100`),
   }).data?.items ?? []
   const selectedOrder = orders.find((o) => o.id === header.customerOrderId)
 
@@ -77,22 +105,23 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
       ? current
       : await api<Invoice>(current ? `/invoices/${current.id}` : '/invoices', json({
         ...header, companyId, branchId, lines: lines.filter((l) => l.materialId || l.serviceId), deductionIds, rowVersion: current?.rowVersion,
+        ...(current ? {} : { quoteId: source?.quoteId, challanIds: source?.challanIds }),
       }, current ? 'PUT' : 'POST'))
     latest.current = saved
     if (then) saved = await api<Invoice>(`/invoices/${saved.id}/${then}`, json({ remarks: reason || null, rowVersion: saved.rowVersion }))
     latest.current = saved
     return saved
-  }, [['/invoices'], ['/customer-orders'], ['approvals']], (saved) => {
+  }, [['/invoices'], ['/customer-orders'], ['/quotes'], ['/delivery-challans'], ['approvals']], (saved) => {
     setDialog(null)
     queryClient.setQueryData(['/invoices', saved.id], saved)
     if (!invoice) navigate(`/sales/invoices/${saved.id}`, { replace: true })
   })
-  const remove = useSave(() => api(`/invoices/${invoice!.id}`, { method: 'DELETE' }), [['/invoices']], () => navigate('/sales/invoices'))
+  const remove = useSave(() => api(`/invoices/${invoice!.id}`, { method: 'DELETE' }), [['/invoices'], ['/quotes'], ['/delivery-challans']], () => navigate('/sales/invoices'))
 
   const err = (name: string) => fieldErrors(save.problem?.errors, name)
-  const setLine = (i: number, patch: Partial<InvoiceLine>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)))
-  const lineErrors = Object.entries(save.problem?.errors ?? {}).filter(([k]) => k.toLowerCase().startsWith('lines'))
   const otherErrors = Object.entries(save.problem?.errors ?? {}).filter(([k]) => !k.toLowerCase().startsWith('lines') && !['companyid', 'customerid', 'customerorderid', 'projectid', 'invoicedate', 'duedate', 'branchid'].includes(k.toLowerCase()))
+  const eway = useNewEwayBill()
+  const goods = invoice?.lines.some((l) => l.materialId) && !invoice.challans?.length
   const saved = invoice && latest.current ? latest.current : invoice
 
   function submit(e: FormEvent) {
@@ -121,6 +150,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
           <Button type="button" variant="secondary" onClick={() => navigate(`/sales/credit-notes/new?invoiceId=${invoice.id}`)}>Credit note</Button>
         )}
         <ActionMenu items={[
+          invoice && status >= 4 && status <= 6 && goods && !invoice.ewayBill && can('sales.orders.manage', 'sales.invoices.manage') && { label: 'Create e-way bill', disabled: eway.isPending, onSelect: () => eway.mutate({ invoiceId: invoice.id }) },
           invoice && status !== 7 && can('sales.invoices.manage') && { label: 'Make recurring', onSelect: () => setRecurring(true) },
           invoice && status !== 7 && !(status === 1 && !invoice.invoiceNo) && (can('sales.invoices.manage') || can('sales.invoices.cancel')) && { label: 'Cancel invoice…', danger: true, onSelect: () => { setReason(''); setDialog('cancel') } },
           invoice && status === 1 && !invoice.invoiceNo && editable && { label: 'Delete draft', danger: true, disabled: remove.isPending, onSelect: () => remove.mutate(undefined) },
@@ -129,6 +159,8 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
 
       {save.problem && !save.problem.errors && <Alert>{save.problem.title}</Alert>}
       {otherErrors.length > 0 && <Alert>{otherErrors.map(([, v]) => v.join(' ')).join(' ')}</Alert>}
+      <SaveProblem problem={eway.problem} />
+      {source && !invoice && <Notice>{source.note}</Notice>}
       {status === 7 && <Alert>Cancelled: {invoice?.cancelReason}</Alert>}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
@@ -152,14 +184,14 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
                 {customers.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.legalName}</option>)}
               </Select>
             </Field>
-            <Field label="PO / work order" error={err('customerOrderId')}
+            <Field label="Sales order, PO or work order" error={err('customerOrderId')}
               hint={selectedOrder ? `₹${money(selectedOrder.remainingValue)} of ₹${money(selectedOrder.approvedValue)} left to bill` : undefined}>
               <Select value={header.customerOrderId ?? ''} onChange={(e) => {
                 const order = orders.find((o) => o.id === e.target.value)
                 setHeader({ ...header, customerOrderId: e.target.value || null, projectId: order?.projectId ?? header.projectId })
               }}>
                 <option value="">{invoice?.customerOrderNo && !orders.length ? invoice.customerOrderNo : '–'}</option>
-                {orders.map((o) => <option key={o.id} value={o.id}>{o.orderNo} · {o.customerReference}</option>)}
+                {orders.map((o) => <option key={o.id} value={o.id}>{[o.orderNo, o.customerReference].filter(Boolean).join(' · ')}</option>)}
               </Select>
             </Field>
             <Field label="Project" error={err('projectId')}>
@@ -205,78 +237,7 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
         </Card>
       </div>
 
-      <Card title="Lines">
-        {lineErrors.length > 0 && <div className="mb-4"><Alert>{lineErrors.map(([k, v]) => `${k.replace(/^lines\[(\d+)\]\.?/i, (_, n) => `Line ${Number(n) + 1} `)}: ${v.join(' ')}`).join(' · ')}</Alert></div>}
-        <fieldset disabled={!editable} className="relative -mx-5 min-w-0 overflow-x-auto first:-mt-5 last:-mb-5">
-          <table className="w-full min-w-[1050px] text-left text-sm">
-            <thead className="table-head">
-              <tr>
-                <th className="px-3 py-2 pl-5 font-medium">Type</th>
-                <th className="px-3 py-2 font-medium">Item and description</th>
-                <th className="px-3 py-2 font-medium">Qty</th>
-                <th className="px-3 py-2 font-medium">Unit</th>
-                <th className="px-3 py-2 font-medium">Rate</th>
-                <th className="px-3 py-2 font-medium">Disc %</th>
-                <th className="px-3 py-2 font-medium">Tax</th>
-                <th className="px-3 py-2 text-right font-medium">Taxable</th>
-                <th className="px-3 py-2 pr-5 text-right font-medium">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule align-top">
-              {lines.map((l, i) => {
-                const items = l.itemKind === 1 ? materials.filter((m) => m.canSell) : services
-                const itemId = l.itemKind === 1 ? l.materialId : l.serviceId
-                return (
-                  <tr key={i}>
-                    <td className="px-3 py-2 pl-5">
-                      <Select aria-label={`Line ${i + 1} type`} className="w-28" value={l.itemKind} onChange={(e) => setLine(i, { itemKind: Number(e.target.value) as 1 | 2, materialId: null, serviceId: null, uomId: null, taxCategoryId: null })}>
-                        <option value={2}>Service</option>
-                        <option value={1}>Material</option>
-                      </Select>
-                    </td>
-                    <td className="space-y-1.5 px-3 py-2">
-                      <Select aria-label={`Line ${i + 1} item`} className="min-w-56" value={itemId ?? ''} onChange={(e) => {
-                        const item = items.find((x) => x.id === e.target.value)
-                        setLine(i, {
-                          materialId: l.itemKind === 1 ? e.target.value || null : null, serviceId: l.itemKind === 2 ? e.target.value || null : null,
-                          uomId: (l.itemKind === 1 ? item?.baseUomId : item?.defaultUomId) ?? null, taxCategoryId: item?.taxCategoryId ?? null,
-                          rate: l.rate ?? item?.standardRate ?? null, description: null,
-                        })
-                      }}>
-                        <option value="">Select…</option>
-                        {items.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
-                      </Select>
-                      <Input aria-label={`Line ${i + 1} description`} placeholder="Description (defaults to the item name)" value={l.description ?? ''} onChange={(e) => setLine(i, { description: e.target.value || null })} />
-                      {l.hsnSac && <div className="text-xs text-muted">{l.itemKind === 1 ? 'HSN' : 'SAC'} {l.hsnSac}</div>}
-                    </td>
-                    <td className="px-3 py-2"><Input aria-label={`Line ${i + 1} quantity`} className="w-20" type="number" step="any" min="0" value={l.quantity ?? ''} onChange={(e) => setLine(i, { quantity: e.target.value === '' ? null : Number(e.target.value) })} /></td>
-                    <td className="px-3 py-2">
-                      <Select aria-label={`Line ${i + 1} unit`} className="w-24" value={l.uomId ?? ''} onChange={(e) => setLine(i, { uomId: e.target.value || null })}>
-                        <option value="">–</option>
-                        {uoms.map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
-                      </Select>
-                    </td>
-                    <td className="px-3 py-2"><Input aria-label={`Line ${i + 1} rate`} className="w-28" type="number" step="any" min="0" value={l.rate ?? ''} onChange={(e) => setLine(i, { rate: e.target.value === '' ? null : Number(e.target.value) })} /></td>
-                    <td className="px-3 py-2"><Input aria-label={`Line ${i + 1} discount`} className="w-20" type="number" step="any" min="0" max="100" value={l.discountPercent ?? ''} onChange={(e) => setLine(i, { discountPercent: e.target.value === '' ? null : Number(e.target.value) })} /></td>
-                    <td className="px-3 py-2">
-                      <Select aria-label={`Line ${i + 1} tax`} className="w-32" value={l.taxCategoryId ?? ''} onChange={(e) => setLine(i, { taxCategoryId: e.target.value || null })}>
-                        <option value="">No tax</option>
-                        {taxCategories.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                      </Select>
-                    </td>
-                    <td className="px-3 pt-3.5 pb-2 text-right whitespace-nowrap tabular-nums">{l.taxableAmount != null ? money(l.taxableAmount) : '–'}</td>
-                    <td className="px-3 pt-3.5 pb-2 pr-5 text-right whitespace-nowrap tabular-nums">
-                      {l.lineTotal != null ? money(l.lineTotal) : '–'}
-                      {editable && lines.length > 1 && <div><IconButton icon="trash" label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))} /></div>}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </fieldset>
-        {editable && <div className="mt-4"><Button type="button" variant="secondary" onClick={() => setLines([...lines, emptyLine()])}>Add line</Button></div>}
-      </Card>
+      <LinesCard lines={lines} onChange={setLines} blank={emptyLine} editable={editable} errors={save.problem?.errors} />
 
       <Card title="Deductions and notes">
         <fieldset disabled={!editable} className="space-y-4">
@@ -299,6 +260,13 @@ function Editor({ invoice }: { invoice: Invoice | null }) {
           </Field>
         </fieldset>
       </Card>
+
+      {invoice && <LinkedCard groups={[
+        invoice.quote && { label: 'Quote', to: '/sales/quotes', items: [invoice.quote], statuses: quoteStatuses },
+        !!invoice.customerOrderId && { label: 'Order', to: '/sales/orders', items: [{ id: invoice.customerOrderId, number: invoice.customerOrderNo }] },
+        { label: 'Delivery challan', to: '/sales/challans', items: invoice.challans ?? [], statuses: challanStatuses },
+        invoice.ewayBill && { label: 'E-way bill', to: '/sales/eway-bills', items: [invoice.ewayBill], statuses: ewayStatuses },
+      ]} />}
 
       {invoice && invoice.allocations.length > 0 && (
         <Card title="Receipts">
