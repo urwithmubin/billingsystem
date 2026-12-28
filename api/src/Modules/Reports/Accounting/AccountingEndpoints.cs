@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Expenses.Domain;
+using Platform.Modules.Finance.Domain;
 using Platform.Modules.Masters.Domain;
 using Platform.Modules.People.Domain;
 using Platform.Modules.Sales.Domain;
@@ -238,6 +239,8 @@ internal static class AccountingEndpoints
             .Select(c => new Candidate(c.Id.ToString(), c.Code, c.Name)).ToListAsync(ct),
         MappingTypes.PaymentMode => [.. Enum.GetNames<PaymentMode>().Select(m => new Candidate(m, m, m))],
         MappingTypes.General => [.. VoucherBuilder.GeneralLedgers.Select(g => new Candidate(g.Key, g.Key, g.Name))],
+        MappingTypes.Account => await db.Set<LedgerAccount>().AsNoTracking().Where(a => a.PartyKind == null).OrderBy(a => a.Code)
+            .Select(a => new Candidate(a.Id.ToString(), a.Code, a.Name)).ToListAsync(ct),
         _ => [],
     };
 }

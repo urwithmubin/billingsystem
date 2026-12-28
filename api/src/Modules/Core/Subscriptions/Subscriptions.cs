@@ -56,7 +56,7 @@ public static class Features
         "invoices" or "credit-notes" or "receipts" or "receivables" or "customer-orders" or "recurring-invoices" => Sales,
         "expenses" or "travel-requests" or "advances" or "reimbursements" or "claim-employees" or "expense-categories" or "vendor-payments" => Expenses,
         "timesheets" or "project-allocations" or "people" => People,
-        "reports" or "report-schedules" or "accounting" => Reports,
+        "reports" or "report-schedules" or "accounting" or "finance" => Reports,
         _ => null,
     };
 }

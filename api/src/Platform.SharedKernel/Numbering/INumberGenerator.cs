@@ -37,4 +37,9 @@ public static class DocumentTypes
     public const string VendorBill = "VB";
     public const string CreditNote = "CN";
     public const string VendorPayment = "VP";
+    public const string JournalVoucher = "JV";
+    public const string PaymentVoucher = "PV";
+    public const string ReceiptVoucher = "RV";
+    public const string ContraVoucher = "CV";
+    public const string OpeningVoucher = "OB";
 }

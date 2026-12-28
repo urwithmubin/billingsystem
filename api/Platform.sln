@@ -51,6 +51,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Reports", "Reports", "{3DF5
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Platform.Modules.Reports", "src\Modules\Reports\Platform.Modules.Reports.csproj", "{97B745C6-1BEC-4A9D-A673-5F5E6745EFC3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Platform.Modules.Finance", "src\Modules\Finance\Platform.Modules.Finance.csproj", "{90A539D5-05ED-441C-BCA1-0608858753D4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -205,6 +207,18 @@ Global
 		{97B745C6-1BEC-4A9D-A673-5F5E6745EFC3}.Release|x64.Build.0 = Release|Any CPU
 		{97B745C6-1BEC-4A9D-A673-5F5E6745EFC3}.Release|x86.ActiveCfg = Release|Any CPU
 		{97B745C6-1BEC-4A9D-A673-5F5E6745EFC3}.Release|x86.Build.0 = Release|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Debug|x64.Build.0 = Debug|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Debug|x86.Build.0 = Debug|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Release|x64.ActiveCfg = Release|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Release|x64.Build.0 = Release|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Release|x86.ActiveCfg = Release|Any CPU
+		{90A539D5-05ED-441C-BCA1-0608858753D4}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -232,5 +246,6 @@ Global
 		{84A3A58C-3042-473B-BD90-CCE6E37D5C2C} = {69B6DC19-77B3-B0C6-E9A1-F8EAF9AC00A3}
 		{3DF52DA8-B83D-8D2B-4D21-700587FC75DB} = {EC447DCF-ABFA-6E24-52A5-D7FD48A5C558}
 		{97B745C6-1BEC-4A9D-A673-5F5E6745EFC3} = {3DF52DA8-B83D-8D2B-4D21-700587FC75DB}
+		{90A539D5-05ED-441C-BCA1-0608858753D4} = {EC447DCF-ABFA-6E24-52A5-D7FD48A5C558}
 	EndGlobalSection
 EndGlobal

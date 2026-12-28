@@ -72,6 +72,13 @@ public static class Permissions
         [Describe("Reports", "View dashboards and reports")] public const string View = "reports.view";
     }
 
+    public static class Finance
+    {
+        [Describe("Finance", "View the books: day book, ledgers, trial balance and financial statements")] public const string View = "finance.view";
+        [Describe("Finance", "Enter, post and cancel vouchers, and reconcile bank accounts")] public const string VouchersManage = "finance.vouchers.manage";
+        [Describe("Finance", "Edit the chart of accounts and posting rules, and close financial years")] public const string AccountsManage = "finance.accounts.manage";
+    }
+
     public static class Accounting
     {
         [Describe("Accounting", "Map ledgers and export vouchers to the accounting system")] public const string Export = "accounting.export";
