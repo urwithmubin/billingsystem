@@ -29,6 +29,9 @@ Use the tokens, never a hex value or a stock Tailwind colour such as `slate-500`
 - **Document** (invoice, expense, credit note): `PageHeader sticky back`, details beside totals, then the lines at full width, then
   notes, history and attachments. Less-used and destructive actions go in `ActionMenu`.
 - **Report**: `ReportHeader`, a `.filter-bar`, the table in a `Card`, then `Totals`.
+- **Print**: a document prints from its own `/print` page, built from the parts in `web/src/print/PrintSheet.tsx`: letterhead, title band, `Meta`,
+  two `PartyBlock`s, `Items`, `Totals` beside the words, then `Signatures`. A report prints through `ReportHeader`, which adds the letterhead,
+  title and period; `print.css` restyles its table. Every page is A4 with the border and page number. Do not print a blank label.
 - **Figures**: `Stat` inside a `.stat-strip`, not a row of separate boxes.
 - **Switching views**: `Tabs` or `LinkTabs`, never a row of primary and secondary buttons.
 - **Messages**: `Notice` (info, good, warn, bad). `PageState` while a record loads or when it cannot.

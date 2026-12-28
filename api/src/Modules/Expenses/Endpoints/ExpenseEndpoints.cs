@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Expenses.Domain;
 using Platform.Modules.Expenses.Services;
+using Platform.Modules.Masters.Services;
 using Platform.Modules.People.Domain;
 using Platform.Modules.Workflow.Domain;
 using Platform.SharedKernel.Domain;
@@ -67,7 +68,8 @@ internal static class ExpenseEndpoints
     private static Expression<Func<T, ClaimHeaderDto>> Header<T>() where T : ClaimDocument => d => new ClaimHeaderDto(
         d.Id, d.DocumentNo, d.DocumentDate, d.CompanyId, d.EmployeeId, d.Employee == null ? null : d.Employee.Code, d.Employee == null ? null : d.Employee.Name,
         d.ProjectId, d.Project == null ? null : d.Project.Code, d.Remarks, d.Status, d.PendingApprovalLevel, d.ApprovedAt, d.RejectReason, d.CancelReason,
-        d.PaidOn, d.PaymentMode, d.PaymentReference, d.CreatedBy, d.RowVersion);
+        d.PaidOn, d.PaymentMode, d.PaymentReference, d.CreatedBy, d.RowVersion,
+        d.Employee == null ? null : d.Employee.Department, d.Employee == null ? null : d.Employee.Designation);
 
     private static async Task<ClaimHeaderDto> HeaderOf<T>(PlatformDbContext db, Guid id, CancellationToken ct) where T : ClaimDocument =>
         await db.Set<T>().AsNoTracking().Where(d => d.Id == id).Select(Header<T>()).SingleAsync(ct);
@@ -190,11 +192,11 @@ internal static class ExpenseEndpoints
             e.TaxLines.OrderBy(t => t.Kind).ThenBy(t => t.LineNo).ThenBy(t => t.Code)
                 .Select(t => new ExpenseTaxLineDto(t.LineNo, t.Kind, t.TaxId, t.Code, t.Name, t.Rate, t.BaseAmount, t.Amount)).ToList(),
             null, null, e.PaidAmount, e.PayeeType == PayeeType.Vendor && e.Status != ClaimStatus.Cancelled ? e.NetTotal - e.PaidAmount : 0,
-            e.Payments.OrderBy(p => p.PaidOn).ThenBy(p => p.CreatedAt).Select(p => new VendorPaymentDto(p.Id, p.PaymentNo, p.PaidOn, p.Amount, p.Mode, p.Reference)).ToList()))
+            e.Payments.OrderBy(p => p.PaidOn).ThenBy(p => p.CreatedAt).Select(p => new VendorPaymentDto(p.Id, p.PaymentNo, p.PaidOn, p.Amount, p.Mode, p.Reference)).ToList(), null))
             .SingleAsync(ct);
         var claim = await db.Set<Reimbursement>().AsNoTracking().Where(x => x.ExpenseId == id && x.Status != ClaimStatus.Cancelled && x.Status != ClaimStatus.Rejected)
             .Select(x => new { x.Id, x.DocumentNo }).FirstOrDefaultAsync(ct);
-        return dto with { ReimbursementId = claim?.Id, ReimbursementNo = claim?.DocumentNo };
+        return dto with { ReimbursementId = claim?.Id, ReimbursementNo = claim?.DocumentNo, Vendor = await PartyDetails.VendorAsync(db, dto.VendorId, ct) };
     }
 
     private static void MapExpenses(IEndpointRouteBuilder api)

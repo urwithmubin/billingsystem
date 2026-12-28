@@ -36,11 +36,15 @@ export function RegistersPage() {
   if (tab !== 'expenses' && filters.get('customerId')) query.set('customerId', filters.get('customerId'))
   if (tab === 'expenses' && filters.get('vendorId')) query.set('vendorId', filters.get('vendorId'))
   const path = `/reports/${tab === 'invoices' ? 'invoice' : tab === 'receipts' ? 'receipt' : 'expense'}-register?${query}`
+  const customer = tab !== 'expenses' && customers.find((c) => c.id === filters.get('customerId'))
+  const vendor = tab === 'expenses' && vendors.find((v) => v.id === filters.get('vendorId'))
+  const project = projects.find((p) => p.id === filters.get('projectId'))
+  const scope = [customer && `Customer: ${customer.code}, ${customer.legalName}`, vendor && `Vendor: ${vendor.code}, ${vendor.legalName}`, project && `Project: ${project.code}, ${project.name}`].filter(Boolean).join('. ')
   const rows = useQuery({ queryKey: ['register', path], queryFn: () => api<unknown[]>(path) })
 
   return (
     <div className="space-y-6">
-      <ReportHeader title={tabs.find((t) => t[0] === tab)![1]} subtitle="Every numbered document in the period, with taxes and what is still due." path={path} fileName={`${tab}-register`} />
+      <ReportHeader title={tabs.find((t) => t[0] === tab)![1]} subtitle="Every numbered document in the period, with taxes and what is still due." path={path} fileName={`${tab}-register`} scope={scope} />
       <Tabs label="Register" items={tabs} value={tab} onChange={(k) => filters.set('tab', k === 'invoices' ? '' : k)} />
       <div className="filter-bar">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
@@ -119,7 +123,7 @@ export function RegistersPage() {
                   { header: 'Status', cell: (r) => <DocumentStatus status={r.status} labels={receiptStatuses} /> },
                 ]}
               />
-              <p className="mt-4 text-xs text-muted">Totals leave out rejected and cancelled expenses.</p>
+              <p className="mt-4 text-xs text-muted">Totals leave out cancelled receipts.</p>
               <Totals cells={[['Received', sum(data, (r) => r.status === 2 ? 0 : r.amount)], ['Unallocated', sum(data, (r) => r.unallocated)]]} />
             </>
           )
@@ -146,6 +150,7 @@ export function RegistersPage() {
                   { header: 'Status', cell: (r) => <DocumentStatus status={r.status} labels={claimStatuses} /> },
                 ]}
               />
+              <p className="mt-4 text-xs text-muted">Totals leave out rejected and cancelled expenses.</p>
               <Totals cells={[['Before tax', sum(data, (r) => live(r) ? r.taxable : 0)], ['GST', sum(data, (r) => live(r) ? r.tax : 0)], ['TDS', sum(data, (r) => live(r) ? r.deductions : 0)],
                 ['Net', sum(data, (r) => live(r) ? r.net : 0)], ['Paid', sum(data, (r) => r.paid)], ['To pay', sum(data, (r) => r.balance)]]} />
             </>

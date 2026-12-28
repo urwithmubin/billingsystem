@@ -78,6 +78,9 @@ public sealed class StoreTests(PlatformFactory factory)
         Assert.Equal(-550m, movement.Value);
         Assert.Equal(25m, movement.BalanceAfter);
         Assert.Equal(x.ProjectId, movement.ProjectId);
+        Assert.Equal(x.Main.Code, issue.Store.Code);
+        Assert.NotNull(issue.ProjectName);
+        Assert.NotNull(receipt.Vendor);
 
         var tooMuch = await x.Admin.PostAsJsonAsync("/api/v1/stock-documents", Doc(StockDocumentType.Issue, x, Line(x, 100)));
         var draft = await Read<StockDocumentDto>(tooMuch);

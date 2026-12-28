@@ -16,9 +16,11 @@ export function VendorSummaryPage() {
   for (const key of ['from', 'to', 'projectId']) if (filters.get(key)) query.set(key, filters.get(key))
   const rows = useQuery({ queryKey: ['vendor-summary', query.toString()], queryFn: () => api<VendorSummary[]>(`/reports/vendor-summary?${query}`) })
 
+  const project = projects.find((p) => p.id === filters.get('projectId'))
+
   return (
     <div className="space-y-6">
-      <ReportHeader title="Vendor summary" path={`/reports/vendor-summary?${query}`} fileName="vendor-summary" />
+      <ReportHeader title="Vendor summary" path={`/reports/vendor-summary?${query}`} fileName="vendor-summary" scope={project && `Project: ${project.code}, ${project.name}`} />
       <div className="filter-bar">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={filters.get('to')} onChange={(e) => filters.set('to', e.target.value)} /></Field>

@@ -1,3 +1,5 @@
+import type { Party } from '../../print/PrintSheet'
+
 export const documentTypes = [
   { value: 1, key: 'Opening', label: 'Opening stock', short: 'Opening' },
   { value: 2, key: 'Receipt', label: 'Material receipt (GRN)', short: 'Receipt' },
@@ -30,6 +32,9 @@ export type StockLine = {
   toLocationId: string | null
   batchNo: string | null
   remarks: string | null
+  brandName?: string | null
+  locationCode?: string | null
+  toLocationCode?: string | null
 }
 
 export type Movement = {
@@ -72,7 +77,15 @@ export type StockDocument = {
   lines: StockLine[]
   movements: Movement[]
   rowVersion: number
+  store: StoreAddress
+  toStore: StoreAddress | null
+  projectCode: string | null
+  projectName: string | null
+  vendor: Party | null
+  projectCustomer: Party | null
 }
+
+export type StoreAddress = { code: string; name: string; address: string | null }
 
 export type StockDocumentSummary = {
   id: string

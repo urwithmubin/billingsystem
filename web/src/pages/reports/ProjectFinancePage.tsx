@@ -19,9 +19,11 @@ export function ProjectFinancePage() {
   const total = list.reduce((t, r) => ({ revenue: t.revenue + r.revenue, cost: t.cost + r.totalCost }), { revenue: 0, cost: 0 })
   const single = filters.get('projectId') ? list[0] : undefined
 
+  const project = projects.find((p) => p.id === filters.get('projectId'))
+
   return (
     <div className="space-y-6">
-      <ReportHeader title="Project finance" path={`/reports/project-finance?${query}`} fileName="project-finance" />
+      <ReportHeader title="Project finance" path={`/reports/project-finance?${query}`} fileName="project-finance" endsToday scope={project && `Project: ${project.code}, ${project.name}`} />
       <div className="filter-bar">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={filters.get('to')} onChange={(e) => filters.set('to', e.target.value)} /></Field>

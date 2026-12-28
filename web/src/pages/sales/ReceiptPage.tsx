@@ -138,6 +138,7 @@ function NewReceipt() {
 }
 
 function ReceiptDetail({ receipt }: { receipt: Receipt }) {
+  const navigate = useNavigate()
   const { can } = useAccess()
   const queryClient = useQueryClient()
   const manage = can('sales.receipts.manage') && receipt.status === 1
@@ -155,6 +156,7 @@ function ReceiptDetail({ receipt }: { receipt: Receipt }) {
   return (
     <div className="space-y-6">
       <PageHeader sticky back={{ to: '/sales/receipts', label: 'Receipts' }} title={receipt.receiptNo} status={<><DocumentStatus status={receipt.status} labels={receiptStatuses} /></>} actions={<>
+        <Button type="button" variant="secondary" icon="print" onClick={() => navigate(`/sales/receipts/${receipt.id}/print`)}>Print / PDF</Button>
         {manage && <Button variant="ghost" onClick={() => { setReason(''); setDialog({ kind: 'cancel' }) }}>Cancel receipt…</Button>}
       </>} />
       {receipt.status === 2 && <Alert>Cancelled: {receipt.cancelReason}</Alert>}

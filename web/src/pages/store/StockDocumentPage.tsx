@@ -14,7 +14,7 @@ import { documentTypes, movementTypes, needsApproval, type StockDocument, type S
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-type Header = Omit<StockDocument, 'id' | 'lines' | 'movements' | 'status' | 'createdAt' | 'approvedAt' | 'postedAt' | 'documentNo' | 'companyId' | 'warehouseCode' | 'rowVersion'>
+type Header = Pick<StockDocument, 'documentType' | 'documentDate' | 'warehouseId' | 'toWarehouseId' | 'projectId' | 'vendorId' | 'referenceNo' | 'remarks'>
 const emptyLine = (): StockLine => ({ materialId: '', uomId: '', quantity: null, unitCost: null, brandId: null, locationId: null, toLocationId: null, batchNo: null, remarks: null })
 
 export function StockDocumentPage() {
@@ -100,6 +100,7 @@ function Editor({ doc, newType }: { doc: StockDocument | null; newType: number }
         {status === 2 && approver && <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => setCancelOpen(true)}>Return…</Button>}
         {status === 2 && approver && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('approve')}>Approve</Button>}
         {status === 3 && can('store.manage') && <Button type="button" disabled={save.isPending} onClick={() => save.mutate('post')}>Post</Button>}
+        {doc && status >= 2 && <Button type="button" variant="secondary" icon="print" onClick={() => navigate(`/store/documents/${doc.id}/print`)}>Print / PDF</Button>}
         <ActionMenu items={[
           doc && status !== 5 && can('store.manage') && !(status === 1 && !doc.documentNo) && { label: 'Cancel transaction…', danger: true, onSelect: () => { setReason(''); setCancelOpen(true) } },
           doc && status === 1 && !doc.documentNo && can('store.manage') && { label: 'Delete draft', danger: true, disabled: remove.isPending, onSelect: () => remove.mutate(undefined) },
