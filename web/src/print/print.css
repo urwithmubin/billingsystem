@@ -148,13 +148,17 @@
     section > div > p, & > div > p { padding: 1.6mm 5mm; font-size: 8pt; }
     div:has(> table) { overflow: visible; }
     table { min-width: 0; font-size: 8.3pt; }
-    th { padding: 1.7mm 1.5mm; background: var(--color-accent-800); color: var(--color-surface); font-weight: 600; }
-    td { padding: 1.4mm 1.5mm; border-left: 0.6pt solid var(--color-rule-strong); vertical-align: top; }
+    thead th { padding: 1.7mm 1.5mm; background: var(--color-accent-800); color: var(--color-surface); font-weight: 600; }
+    :is(td, tbody th) { padding: 1.4mm 1.5mm; vertical-align: top; }
+    td { border-left: 0.6pt solid var(--color-rule-strong); }
     td:first-child { border-left: 0; }
     :is(th, td):first-child { padding-left: 5mm; }
     :is(th, td):last-child { padding-right: 5mm; }
-    tbody tr:nth-child(even) td { background: var(--color-sunken); }
+    table:not(.grouped) tbody tr:nth-child(even) td { background: var(--color-sunken); }
+    /* A day book entry spans rows: the rows below its first start at the account column. */
+    .day-book tr:not(:first-child) td:first-child { padding-left: 1.5mm; border-left: 0.6pt solid var(--color-rule-strong); }
     tr { break-inside: avoid; }
+    tr:has(> th[scope='colgroup']) { break-after: avoid; }
     .link { color: inherit; }
     /* A landscape page has room for the columns kept for large screens. */
     :is(th, td)[class*='lg:table-cell'] { display: table-cell; }

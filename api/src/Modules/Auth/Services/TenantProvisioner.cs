@@ -20,6 +20,7 @@ public sealed class TenantProvisioner(PlatformDbContext db, PasswordService pass
             Permissions.Sales.OrdersManage, Permissions.Sales.InvoicesManage, Permissions.Sales.InvoicesApprove,
             Permissions.Sales.InvoicesCancel, Permissions.Sales.ReceiptsManage, Permissions.Expenses.View,
             Permissions.Expenses.Manage, Permissions.Expenses.Approve, Permissions.Expenses.Pay, Permissions.Reports.View,
+            Permissions.Finance.View, Permissions.Finance.VouchersManage, Permissions.Finance.AccountsManage,
         ]),
         ("Project Manager", "Projects, vendor and employee costs, project reports",
         [
@@ -37,7 +38,7 @@ public sealed class TenantProvisioner(PlatformDbContext db, PasswordService pass
         [
             Permissions.Setup.CompaniesView, Permissions.Setup.UsersView, Permissions.Audit.View, Permissions.Masters.View,
             Permissions.Projects.View, Permissions.Store.View, Permissions.Sales.View, Permissions.Expenses.View,
-            Permissions.Employees.View, Permissions.Reports.View,
+            Permissions.Employees.View, Permissions.Reports.View, Permissions.Finance.View,
         ]),
     ];
 

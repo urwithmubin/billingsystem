@@ -50,6 +50,11 @@ public static class NumberingDefaults
         (DocumentTypes.Advance, "Employee advance", "ADV/{FY}/{SEQ}"),
         (DocumentTypes.Reimbursement, "Reimbursement", "RMB/{FY}/{SEQ}"),
         (DocumentTypes.VendorBill, "Vendor bill", "VB/{FY}/{SEQ}"),
+        (DocumentTypes.JournalVoucher, "Journal voucher", "JV/{FY}/{SEQ}"),
+        (DocumentTypes.PaymentVoucher, "Payment voucher", "PV/{FY}/{SEQ}"),
+        (DocumentTypes.ReceiptVoucher, "Receipt voucher", "RV/{FY}/{SEQ}"),
+        (DocumentTypes.ContraVoucher, "Contra voucher", "CV/{FY}/{SEQ}"),
+        (DocumentTypes.OpeningVoucher, "Opening balance voucher", "OB/{FY}/{SEQ}"),
     ];
 }
 
