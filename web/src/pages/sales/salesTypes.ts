@@ -1,4 +1,5 @@
 import type { Tone } from '../../components/ui'
+import type { Party } from '../../print/PrintSheet'
 export const invoiceStatuses: Record<number, { label: string; tone: Tone }> = {
   1: { label: 'Draft', tone: 'neutral' },
   2: { label: 'Awaiting approval', tone: 'warn' },
@@ -91,6 +92,7 @@ export type Invoice = {
   creditedAmount: number
   creditNotes: { id: string; creditNoteNo: string | null; creditNoteDate: string; netTotal: number; status: number }[] | null
   bankAccounts: { id: string; bankName: string; branchName: string | null; accountName: string; accountNo: string; ifsc: string | null }[] | null
+  customer: Party | null
 }
 
 export type CustomerOrder = {
@@ -138,6 +140,7 @@ export type Receipt = {
   cancelReason: string | null
   allocations: { id: string; invoiceId: string; invoiceNo: string | null; allocatedOn: string; amount: number; isReversed: boolean }[]
   rowVersion: number
+  customer: Party | null
 }
 
 export type Receivable = {
@@ -156,7 +159,9 @@ export type CreditNote = {
   invoiceId: string; invoiceNo: string | null; invoiceDate: string; projectId: string | null; projectCode: string | null; reason: string; supplyType: number
   taxableTotal: number; additionTotal: number; grossTotal: number; deductionTotal: number; netTotal: number; status: number; postedAt: string | null
   cancelReason: string | null
-  lines: { lineNo: number; invoiceLineNo: number; description: string; hsnSac: string | null; quantity: number; taxableAmount: number; taxAmount: number; lineTotal: number }[]
+  lines: { lineNo: number; invoiceLineNo: number; description: string; hsnSac: string | null; quantity: number; taxableAmount: number; taxAmount: number; lineTotal: number; uomCode: string | null }[]
   taxLines: TaxLine[]
   rowVersion: number
+  placeOfSupply: string | null
+  customer: Party | null
 }

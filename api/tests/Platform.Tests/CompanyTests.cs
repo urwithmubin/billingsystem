@@ -181,7 +181,8 @@ public sealed class CompanyTests(PlatformFactory factory)
 
         var sales = await factory.CreateUserClientAsync(admin, [Permissions.Sales.View], false, [company.Id]);
         Assert.Equal(HttpStatusCode.OK, (await sales.GetAsync($"/api/v1/companies/{company.Id}/logo")).StatusCode);
-        Assert.Equal(company.Id, Assert.Single((await sales.GetFromJsonAsync<List<LetterheadDto>>("/api/v1/companies/letterheads"))!).CompanyId);
+        var letterhead = Assert.Single((await sales.GetFromJsonAsync<List<LetterheadDto>>("/api/v1/companies/letterheads"))!);
+        Assert.Equal((company.Id, "Bengaluru", true), (letterhead.CompanyId, letterhead.Address.City, letterhead.Active));
         Assert.Equal(HttpStatusCode.Forbidden, (await PutLogo(sales, company.Id, Png, "logo.png")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await sales.DeleteAsync($"/api/v1/companies/{company.Id}/logo")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync($"/api/v1/companies/{other.Id}/logo")).StatusCode);

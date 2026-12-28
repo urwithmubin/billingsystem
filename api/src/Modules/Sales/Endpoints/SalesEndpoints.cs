@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Core.Domain;
 using Platform.Modules.Core.Services;
 using Platform.Modules.Masters.Domain;
+using Platform.Modules.Masters.Endpoints;
+using Platform.Modules.Masters.Services;
 using Platform.Modules.Sales.Domain;
 using Platform.Modules.Sales.Services;
 using Platform.SharedKernel.Auditing;
@@ -209,7 +211,7 @@ internal static class SalesEndpoints
                 l.TaxAmount, l.LineTotal)).ToList(),
             i.TaxLines.OrderBy(t => t.Kind).ThenBy(t => t.LineNo).ThenBy(t => t.Code)
                 .Select(t => new InvoiceTaxLineDto(t.LineNo, t.Kind, t.TaxId, t.Code, t.Name, t.Rate, t.BaseAmount, t.Amount)).ToList(),
-            new List<InvoiceAllocationDto>(), i.RowVersion, i.CreditedAmount, null, null)).SingleOrDefaultAsync(ct);
+            new List<InvoiceAllocationDto>(), i.RowVersion, i.CreditedAmount, null, null, null)).SingleOrDefaultAsync(ct);
         if (dto is null) return null;
 
         var allocations = await (from a in db.Set<ReceiptAllocation>().AsNoTracking()
@@ -222,7 +224,20 @@ internal static class SalesEndpoints
         var bankAccounts = await db.Set<CompanyBankAccount>().AsNoTracking()
             .Where(b => b.CompanyId == dto.CompanyId && b.UseForReceipts && b.Status == RecordStatus.Active).OrderBy(b => b.CreatedAt)
             .Select(b => new InvoiceBankAccountDto(b.Id, b.BankName, b.BranchName, b.AccountName, b.AccountNo, b.Ifsc)).ToListAsync(ct);
-        return dto with { Allocations = allocations, CreditNotes = creditNotes, BankAccounts = bankAccounts };
+        return dto with { Allocations = allocations, CreditNotes = creditNotes, BankAccounts = bankAccounts, Customer = await BilledCustomer(db, id, ct) };
+    }
+
+    /// <summary>The customer as billed on the invoice; only the contact details, PAN and delivery address come from the master.</summary>
+    private static async Task<PartyDto?> BilledCustomer(PlatformDbContext db, Guid invoiceId, CancellationToken ct)
+    {
+        var billed = await db.Set<Invoice>().AsNoTracking().Where(i => i.Id == invoiceId).Select(i => new
+        {
+            i.CustomerId, i.CustomerName, i.CustomerTaxNo,
+            Address = new AddressModel(i.BillingAddress.Line1, i.BillingAddress.Line2, i.BillingAddress.City, i.BillingAddress.State, i.BillingAddress.PostalCode, i.BillingAddress.Country),
+        }).SingleAsync(ct);
+        return await PartyDetails.CustomerAsync(db, billed.CustomerId, ct) is { } customer
+            ? customer with { Name = billed.CustomerName, TaxRegistrationNo = billed.CustomerTaxNo, Address = billed.Address }
+            : null;
     }
 
     private static void MapInvoices(IEndpointRouteBuilder api)
@@ -319,16 +334,19 @@ internal static class SalesEndpoints
 
     // ---------- Credit notes ----------
 
-    private static async Task<CreditNoteDto?> CreditNoteDetail(PlatformDbContext db, Guid id, CancellationToken ct) =>
-        await db.Set<CreditNote>().AsNoTracking().Where(n => n.Id == id).Select(n => new CreditNoteDto(
+    private static async Task<CreditNoteDto?> CreditNoteDetail(PlatformDbContext db, Guid id, CancellationToken ct)
+    {
+        var dto = await db.Set<CreditNote>().AsNoTracking().Where(n => n.Id == id).Select(n => new CreditNoteDto(
             n.Id, n.CreditNoteNo, n.CreditNoteDate, n.CompanyId, n.CustomerId, n.Customer!.Code, n.Customer.LegalName, n.InvoiceId, n.Invoice!.InvoiceNo,
             n.Invoice.InvoiceDate, n.ProjectId, n.Invoice.Project == null ? null : n.Invoice.Project.Code, n.Reason, n.SupplyType, n.TaxableTotal,
             n.AdditionTotal, n.GrossTotal, n.DeductionTotal, n.NetTotal, n.Status, n.PostedAt, n.CancelReason,
             n.Lines.OrderBy(l => l.LineNo).Select(l => new CreditNoteLineDto(l.LineNo, l.InvoiceLineNo, l.Description, l.HsnSac, l.Quantity, l.TaxableAmount,
-                l.TaxAmount, l.LineTotal)).ToList(),
+                l.TaxAmount, l.LineTotal, n.Invoice.Lines.Where(x => x.LineNo == l.InvoiceLineNo).Select(x => x.Uom == null ? null : x.Uom.Code).FirstOrDefault())).ToList(),
             n.TaxLines.OrderBy(t => t.Kind).ThenBy(t => t.LineNo).ThenBy(t => t.Code)
                 .Select(t => new InvoiceTaxLineDto(t.LineNo, t.Kind, t.TaxId, t.Code, t.Name, t.Rate, t.BaseAmount, t.Amount)).ToList(),
-            n.RowVersion)).SingleOrDefaultAsync(ct);
+            n.RowVersion, n.Invoice.PlaceOfSupply, null)).SingleOrDefaultAsync(ct);
+        return dto is null ? null : dto with { Customer = await BilledCustomer(db, dto.InvoiceId, ct) };
+    }
 
     private static void MapCreditNotes(IEndpointRouteBuilder api)
     {
@@ -416,12 +434,15 @@ internal static class SalesEndpoints
 
     // ---------- Receipts ----------
 
-    private static async Task<ReceiptDto?> ReceiptDetail(PlatformDbContext db, Guid id, CancellationToken ct) =>
-        await db.Set<Receipt>().AsNoTracking().Where(r => r.Id == id).Select(r => new ReceiptDto(
+    private static async Task<ReceiptDto?> ReceiptDetail(PlatformDbContext db, Guid id, CancellationToken ct)
+    {
+        var dto = await db.Set<Receipt>().AsNoTracking().Where(r => r.Id == id).Select(r => new ReceiptDto(
             r.Id, r.ReceiptNo, r.ReceiptDate, r.CompanyId, r.CustomerId, r.Customer!.Code, r.Customer.LegalName, r.ProjectId, r.Mode, r.InstrumentNo,
             r.InstrumentDate, r.BankName, r.Amount, r.AllocatedAmount, r.Amount - r.AllocatedAmount, r.Remarks, r.Status, r.CancelReason,
             r.Allocations.OrderBy(a => a.CreatedAt).Select(a => new ReceiptAllocationDto(a.Id, a.InvoiceId, a.Invoice!.InvoiceNo, a.AllocatedOn, a.Amount, a.IsReversed)).ToList(),
-            r.RowVersion)).SingleOrDefaultAsync(ct);
+            r.RowVersion, null)).SingleOrDefaultAsync(ct);
+        return dto is null ? null : dto with { Customer = await PartyDetails.CustomerAsync(db, dto.CustomerId, ct) };
+    }
 
     private static void MapReceipts(IEndpointRouteBuilder api)
     {

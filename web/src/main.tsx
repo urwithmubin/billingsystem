@@ -31,6 +31,9 @@ import { StockLedgerPage } from './pages/store/StockLedgerPage'
 import { InvoicesPage } from './pages/sales/InvoicesPage'
 import { InvoicePage } from './pages/sales/InvoicePage'
 import { InvoicePrintPage } from './pages/sales/InvoicePrintPage'
+import { CreditNotePrintPage, ReceiptPrintPage } from './pages/sales/SalesPrintPages'
+import { StockDocumentPrintPage } from './pages/store/StockDocumentPrintPage'
+import { AdvancePrintPage, ExpensePrintPage, ReimbursementPrintPage, TravelPrintPage } from './pages/claims/ClaimPrintPages'
 import { OrdersPage } from './pages/sales/OrdersPage'
 import { ReceiptsPage } from './pages/sales/ReceiptsPage'
 import { ReceiptPage } from './pages/sales/ReceiptPage'
@@ -104,6 +107,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="store/documents" element={<StockDocumentsPage />} />
               <Route path="store/documents/new" element={<StockDocumentPage />} />
               <Route path="store/documents/:id" element={<StockDocumentPage />} />
+              <Route path="store/documents/:id/print" element={<StockDocumentPrintPage />} />
               <Route path="store/stock" element={<StockPage />} />
               <Route path="store/ledger" element={<StockLedgerPage />} />
               <Route path="sales/orders" element={<OrdersPage />} />
@@ -116,23 +120,29 @@ createRoot(document.getElementById('root')!).render(
               <Route path="sales/credit-notes" element={<CreditNotesPage />} />
               <Route path="sales/credit-notes/new" element={<CreditNotePage />} />
               <Route path="sales/credit-notes/:id" element={<CreditNotePage />} />
+              <Route path="sales/credit-notes/:id/print" element={<CreditNotePrintPage />} />
               <Route path="sales/receipts" element={<ReceiptsPage />} />
               <Route path="sales/receipts/new" element={<ReceiptPage />} />
               <Route path="sales/receipts/:id" element={<ReceiptPage />} />
+              <Route path="sales/receipts/:id/print" element={<ReceiptPrintPage />} />
               <Route path="sales/receivables" element={<ReceivablesPage />} />
               <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="setup/approvals" element={<ApprovalLevelsPage />} />
               <Route path="expenses" element={<ClaimsPage kind={claimKinds.expenses} />} />
               <Route path="expenses/new" element={<ExpensePage />} />
               <Route path="expenses/:id" element={<ExpensePage />} />
+              <Route path="expenses/:id/print" element={<ExpensePrintPage />} />
               <Route path="travel" element={<ClaimsPage kind={claimKinds.travel} />} />
               <Route path="travel/new" element={<TravelPage />} />
               <Route path="travel/:id" element={<TravelPage />} />
+              <Route path="travel/:id/print" element={<TravelPrintPage />} />
               <Route path="advances" element={<ClaimsPage kind={claimKinds.advances} />} />
               <Route path="advances/new" element={<AdvancePage />} />
               <Route path="advances/:id" element={<AdvancePage />} />
+              <Route path="advances/:id/print" element={<AdvancePrintPage />} />
               <Route path="reimbursements" element={<ClaimsPage kind={claimKinds.reimbursements} />} />
               <Route path="reimbursements/:id" element={<ReimbursementPage />} />
+              <Route path="reimbursements/:id/print" element={<ReimbursementPrintPage />} />
               <Route path="people/allocations" element={<AllocationsPage />} />
               <Route path="people/timesheets" element={<TimesheetsPage />} />
               <Route path="people/cost" element={<EmployeeCostPage />} />

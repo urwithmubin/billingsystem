@@ -19,6 +19,9 @@ export function CompanyForm({ company, onSaved }: Props) {
     timeZone: company?.timeZone ?? 'Asia/Kolkata',
     email: company?.email ?? '',
     phone: company?.phone ?? '',
+    line1: company?.address.line1 ?? '',
+    line2: company?.address.line2 ?? '',
+    postalCode: company?.address.postalCode ?? '',
     city: company?.address.city ?? '',
     state: company?.address.state ?? '',
     country: company?.address.country ?? 'IN',
@@ -34,7 +37,7 @@ export function CompanyForm({ company, onSaved }: Props) {
         ...form,
         baseCurrencyId,
         status: form.active ? 1 : 2,
-        address: { line1: company?.address.line1 ?? null, line2: company?.address.line2 ?? null, city: form.city, state: form.state, postalCode: company?.address.postalCode ?? null, country: form.country || null },
+        address: { line1: form.line1 || null, line2: form.line2 || null, city: form.city, state: form.state, postalCode: form.postalCode || null, country: form.country || null },
         rowVersion: company?.rowVersion,
       }
       return company ? api<Company>(`/companies/${company.id}`, json(body, 'PUT')) : api<Company>('/companies', json(body))
@@ -88,11 +91,20 @@ export function CompanyForm({ company, onSaved }: Props) {
         <Field label="Phone" error={err('phone')}>
           <Input value={form.phone} onChange={set('phone')} />
         </Field>
+        <Field label="Address line 1" className="sm:col-span-2" hint="Printed at the top of invoices and other documents">
+          <Input value={form.line1} onChange={set('line1')} maxLength={200} />
+        </Field>
+        <Field label="Address line 2" className="sm:col-span-2">
+          <Input value={form.line2} onChange={set('line2')} maxLength={200} />
+        </Field>
         <Field label="City">
           <Input value={form.city} onChange={set('city')} />
         </Field>
         <Field label="State">
           <Input value={form.state} onChange={set('state')} />
+        </Field>
+        <Field label="PIN code">
+          <Input value={form.postalCode} onChange={set('postalCode')} maxLength={20} />
         </Field>
         <Field label="Country" error={err('address.country')} hint="2-letter code">
           <Input value={form.country} onChange={set('country')} maxLength={2} />

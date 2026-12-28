@@ -1,3 +1,4 @@
+import { addressLines } from '../../lib/address'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, json } from '../../lib/api'
@@ -10,6 +11,7 @@ const money = (v: number | null | undefined) => (v == null ? '–' : Number(v).t
 
 const addressFields = (prefix: string, label: string) => [
   { name: `${prefix}.line1`, label: `${label} line 1`, span: true },
+  { name: `${prefix}.line2`, label: `${label} line 2`, span: true },
   { name: `${prefix}.city`, label: 'City' },
   { name: `${prefix}.state`, label: 'State', hint: 'Decides CGST+SGST vs IGST' },
   { name: `${prefix}.postalCode`, label: 'PIN code' },
@@ -208,7 +210,9 @@ export const masterConfigs: Record<string, MasterConfig> = {
       { header: 'State', cell: (r) => r.billingAddress.state ?? '–', className: 'hidden md:table-cell' },
       { header: 'Terms', cell: (r) => `${r.paymentTermsDays} days`, className: 'hidden lg:table-cell' },
     ],
-    defaults: { paymentTermsDays: 30, billingAddress: { country: 'IN' } },
+    defaults: { paymentTermsDays: 30, billingAddress: { country: 'IN' }, shippingAddress: {} },
+    // A delivery address that only repeats the billing address is shown blank, so that it follows later changes.
+    toForm: (r) => (addressLines(r.shippingAddress).join() === addressLines(r.billingAddress).join() ? { ...r, shippingAddress: {} } : r),
     fields: [
       { name: 'legalName', label: 'Legal name', required: true, span: true },
       { name: 'tradeName', label: 'Trade name' },
@@ -216,6 +220,11 @@ export const masterConfigs: Record<string, MasterConfig> = {
       { name: 'taxRegistrationNo', label: 'GSTIN' },
       { name: 'pan', label: 'PAN' },
       ...addressFields('billingAddress', 'Billing address'),
+      { name: 'shippingAddress.line1', label: 'Delivery address line 1', span: true, hint: 'Printed as "Ship to". Leave the delivery boxes blank when it is the billing address' },
+      { name: 'shippingAddress.line2', label: 'Delivery address line 2', span: true },
+      { name: 'shippingAddress.city', label: 'Delivery city' },
+      { name: 'shippingAddress.state', label: 'Delivery state' },
+      { name: 'shippingAddress.postalCode', label: 'Delivery PIN code' },
       { name: 'contactName', label: 'Contact person' },
       { name: 'email', label: 'Email' },
       { name: 'phone', label: 'Phone' },

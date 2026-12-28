@@ -65,6 +65,7 @@ function Editor({ note, invoice }: { note: CreditNote | null; invoice: Invoice }
       <PageHeader sticky back={{ to: `/sales/invoices/${invoice.id}`, label: `Invoice ${invoice.invoiceNo}` }} title={note?.creditNoteNo ?? (note ? 'Draft credit note' : 'New credit note')} status={<>{note && <DocumentStatus status={status} labels={creditNoteStatuses} />}</>} subtitle={<>{invoice.customerName}. Invoice dated {date(invoice.invoiceDate)}, ₹{money(invoice.outstanding)} outstanding.</>} actions={<>
         {editable && <Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate(null)}>Save draft</Button>}
         {editable && note && can('sales.invoices.approve') && <Button disabled={save.isPending} onClick={() => save.mutate('post')}>Post credit note</Button>}
+        {note && status >= 2 && <Button type="button" variant="secondary" icon="print" onClick={() => navigate(`/sales/credit-notes/${note.id}/print`)}>Print / PDF</Button>}
         <ActionMenu items={[
           note && status !== 3 && !(status === 1 && !note.creditNoteNo) && (can('sales.invoices.manage') || can('sales.invoices.cancel')) && { label: 'Cancel credit note…', danger: true, onSelect: () => { setCancelReason(''); setDialog(true) } },
           note && status === 1 && editable && { label: 'Delete draft', danger: true, disabled: remove.isPending, onSelect: () => remove.mutate(undefined) },
