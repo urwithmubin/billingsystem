@@ -61,7 +61,7 @@ export function EwayBillsPage() {
           { key: 'date', header: 'Date', sortable: true, cell: (b) => date(b.documentDate), className: 'whitespace-nowrap hidden sm:table-cell' },
           { key: 'document', header: 'Document', main: true, cell: (b) => <span className="font-medium text-accent-700">{b.documentNo}</span>, className: 'whitespace-nowrap' },
           { key: 'number', header: 'E-way bill number', sortable: true, cell: (b) => b.ewayBillNo?.replace(/(\d{4})(?=\d)/g, '$1 ') ?? '–', className: 'whitespace-nowrap tabular-nums' },
-          { key: 'customer', header: 'Customer name', sortable: true, cell: (b) => b.customerName },
+          { key: 'customer', header: 'Customer name', sortable: true, cell: (b) => b.customerName, className: 'min-w-40' },
           { key: 'status', header: 'Status', cell: (b) => <DocumentStatus status={b.status} labels={ewayStatuses} /> },
           { key: 'validUntil', header: 'Valid until', sortable: true, cell: (b) => date(b.validUntil), className: 'whitespace-nowrap' },
           { key: 'vehicle', header: 'Vehicle', cell: (b) => b.vehicleNo ?? '–', className: 'whitespace-nowrap hidden md:table-cell' },

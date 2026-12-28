@@ -69,7 +69,7 @@ export const navigation: NavGroup[] = [
       { label: 'Delivery challans', to: '/sales/challans', permissions: selling, feature: 'sales', create: { to: '/sales/challans/new', permissions: seller, label: 'Delivery challan' } },
       { label: 'Payments received', to: '/sales/receipts', permissions: ['sales.view', 'sales.receipts.manage'], feature: 'sales', create: { to: '/sales/receipts/new', permissions: ['sales.receipts.manage'], label: 'Payment received' } },
       { label: 'Credit notes', to: '/sales/credit-notes', permissions: sales, feature: 'sales' },
-      { label: 'e-Way bills', to: '/sales/eway-bills', permissions: selling, feature: 'sales' },
+      { label: 'E-way bills', to: '/sales/eway-bills', permissions: selling, feature: 'sales' },
       { label: 'Recurring invoices', to: '/sales/recurring', permissions: ['sales.invoices.manage'], feature: 'sales' },
       { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'], feature: 'sales' },
     ],

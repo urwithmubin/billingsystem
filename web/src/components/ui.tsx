@@ -261,6 +261,7 @@ function MenuButton({ item, close, nested }: { item: MenuItem; close: () => void
 export function ActionMenu({ items, label = 'More actions' }: { label?: string; items: (false | null | undefined | MenuItem)[] }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const close = () => { setOpen(false); ref.current?.querySelector('button')?.focus() }
   useEffect(() => {
     if (!open) return
@@ -274,13 +275,21 @@ export function ActionMenu({ items, label = 'More actions' }: { label?: string; 
     document.addEventListener('keydown', key)
     return () => { document.removeEventListener('mousedown', click); document.removeEventListener('keydown', key) }
   }, [open])
+  // Opens towards the middle of the screen: on a phone the button can be at either edge.
+  useLayoutEffect(() => {
+    const menu = panel.current
+    if (!open || !menu || !ref.current) return
+    const fits = ref.current.getBoundingClientRect().right - menu.offsetWidth >= 8
+    menu.style.right = fits ? '0' : 'auto'
+    menu.style.left = fits ? 'auto' : '0'
+  }, [open])
   const shown = items.filter((i) => !!i)
   if (shown.length === 0) return null
   return (
     <div ref={ref} className="relative">
       <Button type="button" variant="secondary" aria-expanded={open} title={label} onClick={() => setOpen(!open)} className="px-2.5"><Icon name="dots" className="size-4" /><span className="sr-only">{label}</span></Button>
       {open && (
-        <div className="absolute top-full right-0 z-20 mt-1.5 max-h-[70dvh] min-w-52 overflow-y-auto rounded-card border border-rule bg-surface p-1.5 shadow-pop max-sm:right-auto max-sm:left-0">
+        <div ref={panel} className="absolute top-full right-0 z-20 mt-1.5 max-h-[70dvh] min-w-52 overflow-y-auto rounded-card border border-rule bg-surface p-1.5 shadow-pop">
           {shown.map((i) => <MenuButton key={i.label} item={i} close={close} />)}
         </div>
       )}

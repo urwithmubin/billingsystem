@@ -16,7 +16,7 @@ export function ChallansPage() {
   return (
     <RecordList<ChallanRow>
       path="/delivery-challans" title="Delivery challans" noun={['challan', 'challans']} statuses={challanStatuses}
-      to={(c) => `/sales/challans/${c.id}`} rowLabel={(c) => c.challanNo ?? 'draft challan'} search="Number, customer, reference or vehicle"
+      to={(c) => `/sales/challans/${c.id}`} rowLabel={(c) => c.challanNo ?? 'draft challan'} search="Number, customer or vehicle"
       actions={manage && <Button type="button" icon="plus" onClick={() => navigate('/sales/challans/new')}>New delivery challan</Button>}
       link={can('sales.invoices.manage') ? {
         label: 'Create one invoice', to: (rows) => `/sales/invoices/new?challanIds=${rows.map((c) => c.id).join(',')}`,
@@ -31,7 +31,7 @@ export function ChallansPage() {
         { key: 'date', header: 'Date', sortable: true, cell: (c) => date(c.challanDate), className: 'whitespace-nowrap hidden sm:table-cell' },
         { key: 'number', header: 'Challan number', sortable: true, main: true, cell: (c) => <span className="font-medium text-accent-700">{c.challanNo ?? 'Draft'}</span>, className: 'whitespace-nowrap' },
         { key: 'reference', header: 'Reference number', cell: (c) => c.referenceNo ?? '–', className: 'hidden lg:table-cell' },
-        { key: 'customer', header: 'Customer name', sortable: true, cell: (c) => c.customerName },
+        { key: 'customer', header: 'Customer name', sortable: true, cell: (c) => c.customerName, className: 'min-w-40' },
         { key: 'status', header: 'Status', cell: (c) => <DocumentStatus status={c.status} labels={challanStatuses} /> },
         { key: 'type', header: 'Purpose', extra: true, cell: (c) => challanTypes[c.challanType] },
         { key: 'order', header: 'Sales order', cell: (c) => c.customerOrderNo ?? '–', className: 'whitespace-nowrap hidden md:table-cell' },

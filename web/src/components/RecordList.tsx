@@ -57,7 +57,7 @@ function ColumnsDialog<T>({ columns, visible, onSave, onClose }: { columns: List
                   else next.delete(c.key)
                   setKeys(next)
                 }} />
-                {c.header}{c.main && <span className="text-muted">, always shown</span>}
+                <span>{c.header}{c.main && <span className="text-muted">, always shown</span>}</span>
               </label>
             ))}
           </div>
@@ -188,7 +188,7 @@ export function RecordList<T extends { id: string; status: number }>({ path, tit
       {message && <Notice tone={message.tone} action={<IconButton icon="x" label="Dismiss" className="-my-1.5" onClick={() => setMessage(null)} />}>{message.text}</Notice>}
       <ListCard
         tabs={<StatusTabs labels={statuses} value={filters.get('status')} onChange={(v) => filters.set('status', v)} />}
-        search={<SearchInput placeholder={searchLabel} value={search} onChange={(e) => { setSearch(e.target.value); reset() }} />}
+        search={<SearchInput className="w-full sm:w-80" placeholder={searchLabel} value={search} onChange={(e) => { setSearch(e.target.value); reset() }} />}
         filters={<>
           {byCustomer && (
             <Select aria-label="Customer" className="w-44" value={filters.get('customerId')} onChange={(e) => filters.set('customerId', e.target.value)}>
@@ -201,7 +201,7 @@ export function RecordList<T extends { id: string; status: number }>({ path, tit
         count={busy ? `${busy}…` : rows.data ? count(rows.data.total, ...noun) : ''}
       >
         {chosen.length > 0 && (
-          <div role="region" aria-label="Picked rows" className="-mx-5 -mt-5 mb-5 flex flex-wrap items-center gap-2 border-b border-rule bg-accent-50 px-5 py-2">
+          <div role="region" aria-label="Picked rows" className="-mx-5 -mt-5 flex flex-wrap items-center gap-2 border-b border-rule bg-accent-50 px-5 py-2">
             <p className="mr-2 text-sm font-medium text-accent-800" aria-live="polite">{chosen.length} picked</p>
             {link && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => {
               const problem = link.problem(chosen)

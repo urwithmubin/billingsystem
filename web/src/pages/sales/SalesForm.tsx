@@ -125,6 +125,7 @@ export function TotalsCard({ document: d, label, children }: { document: SalesDo
 }
 
 export function NotesCard({ header, onChange, err, editable, document: name }: { header: SalesHeader; onChange: (h: SalesHeader) => void; err: (name: string) => string[] | undefined; editable: boolean; document: string }) {
+  if (!editable && !header.remarks && !header.terms) return null
   return (
     <Card title="Notes and terms">
       <fieldset disabled={!editable} className="space-y-4">
@@ -182,7 +183,7 @@ export function LinesCard<L extends SalesLine>({ lines, onChange, blank, editabl
             <thead className="table-head">
               <tr>
                 {rule !== 'goods' && <th scope="col" className="px-3 py-2 pl-5">Type</th>}
-                <th scope="col" className={`px-3 py-2 ${rule === 'goods' ? 'pl-5' : ''}`}>Item and description</th>
+                <th scope="col" className={`w-2/5 px-3 py-2 ${rule === 'goods' ? 'pl-5' : ''}`}>Item and description</th>
                 <th scope="col" className="px-3 py-2">Qty</th>
                 <th scope="col" className="px-3 py-2">Unit</th>
                 <th scope="col" className="px-3 py-2">Rate</th>
@@ -201,7 +202,7 @@ export function LinesCard<L extends SalesLine>({ lines, onChange, blank, editabl
                   <tr key={i}>
                     {rule !== 'goods' && (
                       <td className="px-3 py-2 pl-5">
-                        <Select aria-label={`${n} type`} className="w-32" value={l.itemKind ?? ''} onChange={(e) => set(i, { itemKind: (Number(e.target.value) || null) as SalesLine['itemKind'], materialId: null, serviceId: null, uomId: null, taxCategoryId: null })}>
+                        <Select aria-label={`${n} type`} className="w-28" value={l.itemKind ?? ''} onChange={(e) => set(i, { itemKind: (Number(e.target.value) || null) as SalesLine['itemKind'], materialId: null, serviceId: null, uomId: null, taxCategoryId: null })}>
                           <option value={2}>Service</option>
                           <option value={1}>Material</option>
                           {rule === 'scope' && <option value="">Description</option>}
@@ -222,7 +223,7 @@ export function LinesCard<L extends SalesLine>({ lines, onChange, blank, editabl
                           {items.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
                         </Select>
                       )}
-                      <Input aria-label={`${n} description`} aria-invalid={wrong(i, 'description')} placeholder={l.itemKind === null ? 'Description' : 'Description (defaults to the item name)'} value={l.description ?? ''} onChange={(e) => set(i, { description: e.target.value || null })} />
+                      <Input aria-label={`${n} description`} aria-invalid={wrong(i, 'description')} className="w-full min-w-56" placeholder={l.itemKind === null ? 'Description' : 'Description (defaults to the item name)'} value={l.description ?? ''} onChange={(e) => set(i, { description: e.target.value || null })} />
                       {l.hsnSac && <div className="text-xs text-muted">{l.itemKind === 2 ? 'SAC' : 'HSN'} {l.hsnSac}</div>}
                     </td>
                     <td className="px-3 py-2"><Input aria-label={`${n} quantity`} aria-invalid={wrong(i, 'quantity')} className="w-20" type="number" step="any" min="0" value={l.quantity ?? ''} onChange={(e) => set(i, { quantity: numberOf(e.target.value) })} /></td>
@@ -235,7 +236,7 @@ export function LinesCard<L extends SalesLine>({ lines, onChange, blank, editabl
                     <td className="px-3 py-2"><Input aria-label={`${n} rate`} aria-invalid={wrong(i, 'rate')} className="w-28" type="number" step="any" min="0" value={l.rate ?? ''} onChange={(e) => set(i, { rate: numberOf(e.target.value) })} /></td>
                     <td className="px-3 py-2"><Input aria-label={`${n} discount`} aria-invalid={wrong(i, 'discountPercent')} className="w-20" type="number" step="any" min="0" max="100" value={l.discountPercent ?? ''} onChange={(e) => set(i, { discountPercent: numberOf(e.target.value) })} /></td>
                     <td className="px-3 py-2">
-                      <Select aria-label={`${n} tax`} aria-invalid={wrong(i, 'taxCategoryId')} className="w-32" value={l.taxCategoryId ?? ''} onChange={(e) => set(i, { taxCategoryId: e.target.value || null })}>
+                      <Select aria-label={`${n} tax`} aria-invalid={wrong(i, 'taxCategoryId')} className="w-28" value={l.taxCategoryId ?? ''} onChange={(e) => set(i, { taxCategoryId: e.target.value || null })}>
                         <option value="">No tax</option>
                         {taxCategories.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                       </Select>

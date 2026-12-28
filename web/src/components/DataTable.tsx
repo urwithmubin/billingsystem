@@ -96,9 +96,9 @@ export function DataTable<T extends { id: string }>({ rows, columns, loading, er
           <tr>
             {pick && (
               <th scope="col" className={cx('bg-sunken', pickCell)}>
-                <input type="checkbox" aria-label="Pick all on this page" className="block" disabled={!rows?.length} checked={all}
+                <label className="-my-1 -ml-5 grid size-11 place-items-center"><input type="checkbox" aria-label="Pick all on this page" disabled={!rows?.length} checked={all}
                   ref={(el) => { if (el) el.indeterminate = !all && !!rows?.some((r) => selected.has(r.id)) }}
-                  onChange={(e) => toggle(rows!.map((r) => r.id), e.target.checked)} />
+                  onChange={(e) => toggle(rows!.map((r) => r.id), e.target.checked)} /></label>
               </th>
             )}
             {columns.map((c, i) => {
@@ -110,7 +110,7 @@ export function DataTable<T extends { id: string }>({ rows, columns, loading, er
                   className={cx('bg-sunken px-3 py-2.5', look(c, i), onWidths && !(i === main && pick) && 'relative', onWidths && 'sm:relative')}>
                   {c.sortable && onSort ? (
                     <button type="button" onClick={() => onSort({ key: c.key!, desc: sorted ? !sort!.desc : !!right })}
-                      className={cx('-my-1 inline-flex max-w-full items-center gap-1 rounded py-1 hover:text-ink', sorted && 'text-ink', right && 'flex-row-reverse')}>
+                      className={cx('-my-1 inline-flex max-w-full items-center align-top gap-1 rounded py-1 hover:text-ink', sorted && 'text-ink', right && 'flex-row-reverse')}>
                       <span className="truncate">{c.header}</span>
                       <Icon name="chevron" className={cx('size-3.5 shrink-0', !sorted && 'opacity-0', sort?.desc ? 'rotate-90' : '-rotate-90')} />
                     </button>
