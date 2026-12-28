@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Platform.Modules.Core.Domain;
 using Platform.Modules.Finance.Domain;
 
 namespace Platform.Modules.Finance.Services;
@@ -160,11 +161,13 @@ public sealed class FinancialStatements(Books books)
             accounts.Sum(a => a.Amount), accounts);
     }
 
-    /// <summary>Net profit of a period, for the year-end page.</summary>
-    public async Task<decimal> NetProfitAsync(Guid companyId, DateOnly from, DateOnly to, CancellationToken ct)
+    /// <summary>Net profit of each year for its own company, for the year-end page.</summary>
+    public async Task<Dictionary<Guid, decimal>> NetProfitsAsync(IQueryable<FinancialYear> years, CancellationToken ct)
     {
         var ids = (await books.ChartAsync(ct)).IdsOf(AccountNature.Income, AccountNature.Expense);
-        return await (await books.PostingsAsync(companyId, ct)).Where(p => p.Date >= from && p.Date <= to && ids.Contains(p.AccountId)).SumAsync(p => p.Credit - p.Debit, ct);
+        var postings = (await books.PostingsAsync(null, ct)).Where(p => ids.Contains(p.AccountId));
+        return await years.SelectMany(y => postings.Where(p => p.CompanyId == y.CompanyId && p.Date >= y.StartDate && p.Date <= y.EndDate), (y, p) => new { y.Id, Amount = p.Credit - p.Debit })
+            .GroupBy(x => x.Id).Select(g => new { g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
     }
 
     /// <summary>Groups with their accounts, depth first; what is zero in both columns is left out.</summary>

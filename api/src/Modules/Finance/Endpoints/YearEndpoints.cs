@@ -34,9 +34,7 @@ internal static class YearEndpoints
         {
             var q = db.Set<FinancialYear>().AsNoTracking().Include(y => y.Company).AsQueryable();
             if (await access.AllowedCompanyIdsAsync(ct) is { } allowed) q = q.Where(y => allowed.Contains(y.CompanyId));
-            var result = new List<YearDto>();
-            foreach (var y in await q.OrderBy(y => y.Company!.LegalName).ThenByDescending(y => y.StartDate).Take(50).ToListAsync(ct)) result.Add(await ToDtoAsync(db, statements, y, ct));
-            return result;
+            return await ToDtosAsync(db, statements, q.OrderBy(y => y.Company!.LegalName).ThenByDescending(y => y.StartDate), ct);
         }).RequirePermission(Permissions.Finance.View, Permissions.Finance.AccountsManage);
 
         group.MapPost("/{id:guid}/close", (Guid id, YearActionRequest r, PlatformDbContext db, IAccessControl access, IAuditLog audit, TimeProvider clock, FinancialStatements statements, CancellationToken ct) =>
@@ -70,14 +68,21 @@ internal static class YearEndpoints
         year.IsClosed = closed;
         audit.Record("FinancialYear", year.Id, closed ? "CLOSE" : "REOPEN", string.IsNullOrWhiteSpace(r.Remarks) ? null : r.Remarks.Trim());
         await db.SaveChangesAsync(ct);
-        return Results.Ok(await ToDtoAsync(db, statements, year, ct));
+        return Results.Ok((await ToDtosAsync(db, statements, db.Set<FinancialYear>().AsNoTracking().Include(y => y.Company).Where(y => y.Id == id), ct)).Single());
     }
 
-    private static async Task<YearDto> ToDtoAsync(PlatformDbContext db, FinancialStatements statements, FinancialYear y, CancellationToken ct) => new(
-        y.Id, y.CompanyId, y.Company!.LegalName, y.Code, y.StartDate, y.EndDate, y.IsClosed, await statements.NetProfitAsync(y.CompanyId, y.StartDate, y.EndDate, ct),
-        await db.Set<JournalVoucher>().CountAsync(v => v.CompanyId == y.CompanyId && v.Status == VoucherStatus.Draft && v.VoucherDate >= y.StartDate && v.VoucherDate <= y.EndDate, ct),
-        await db.Set<Invoice>().CountAsync(i => i.CompanyId == y.CompanyId && (i.Status == InvoiceStatus.Draft || i.Status == InvoiceStatus.Submitted || i.Status == InvoiceStatus.Approved)
-            && i.InvoiceDate >= y.StartDate && i.InvoiceDate <= y.EndDate, ct),
-        await db.Set<Expense>().CountAsync(e => e.CompanyId == y.CompanyId && (e.Status == ClaimStatus.Draft || e.Status == ClaimStatus.Submitted)
-            && e.DocumentDate >= y.StartDate && e.DocumentDate <= y.EndDate, ct));
+    /// <summary>Counts and profits are fetched for all the years at once, so the number of queries does not grow with them.</summary>
+    private static async Task<List<YearDto>> ToDtosAsync(PlatformDbContext db, FinancialStatements statements, IQueryable<FinancialYear> years, CancellationToken ct)
+    {
+        var drafts = await years.SelectMany(y => db.Set<JournalVoucher>().Where(v => v.CompanyId == y.CompanyId && v.Status == VoucherStatus.Draft
+            && v.VoucherDate >= y.StartDate && v.VoucherDate <= y.EndDate), (y, _) => y.Id).GroupBy(id => id).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var invoices = await years.SelectMany(y => db.Set<Invoice>().Where(i => i.CompanyId == y.CompanyId
+            && (i.Status == InvoiceStatus.Draft || i.Status == InvoiceStatus.Submitted || i.Status == InvoiceStatus.Approved)
+            && i.InvoiceDate >= y.StartDate && i.InvoiceDate <= y.EndDate), (y, _) => y.Id).GroupBy(id => id).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var expenses = await years.SelectMany(y => db.Set<Expense>().Where(e => e.CompanyId == y.CompanyId && (e.Status == ClaimStatus.Draft || e.Status == ClaimStatus.Submitted)
+            && e.DocumentDate >= y.StartDate && e.DocumentDate <= y.EndDate), (y, _) => y.Id).GroupBy(id => id).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var profits = await statements.NetProfitsAsync(years, ct);
+        return [.. (await years.ToListAsync(ct)).Select(y => new YearDto(y.Id, y.CompanyId, y.Company!.LegalName, y.Code, y.StartDate, y.EndDate, y.IsClosed,
+            profits.GetValueOrDefault(y.Id), drafts.GetValueOrDefault(y.Id), invoices.GetValueOrDefault(y.Id), expenses.GetValueOrDefault(y.Id)))];
+    }
 }

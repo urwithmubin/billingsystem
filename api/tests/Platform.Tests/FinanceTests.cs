@@ -270,6 +270,9 @@ public sealed class FinanceTests(PlatformFactory factory)
         Assert.Equal((-300m, 1_000m), (profit.Amount, profit.Previous));
         Assert.Equal((700m, 1_000m), (bs.Equity.Amount, bs.Equity.Previous));
 
+        // Every year is listed, however many the companies have between them.
+        for (var y = 2040; y < 2100; y++)
+            Assert.True((await admin.PostAsJsonAsync($"/api/v1/companies/{company.Id}/financial-years", new FinancialYearRequest($"{y}", Day(4, 1, y), Day(3, 31, y + 1)))).IsSuccessStatusCode);
         var years = (await admin.GetFromJsonAsync<List<YearDto>>($"{Api}/years"))!.Where(y => y.CompanyId == company.Id).ToDictionary(y => y.Code);
         Assert.Equal((1_000m, -300m), (years["2024-25"].NetProfit, years["2025-26"].NetProfit));
         Task<HttpResponseMessage> Set(string code, string action, string? why = null) => admin.PostAsJsonAsync($"{Api}/years/{years[code].Id}/{action}", new YearActionRequest(why));
