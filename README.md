@@ -21,6 +21,7 @@ api/
   src/Modules/Core/            tenants, currencies, companies, branches, financial years
   src/Modules/Auth/            users, roles, permissions, sign-in, tenant provisioning
   src/Modules/Masters/         customers, vendors, materials, services, UOM, brands, taxes, projects
+  src/Modules/Finance/         chart of accounts, general ledger, vouchers, financial statements, bank reconciliation
   tests/Platform.Tests/        API tests against a real PostgreSQL database
 web/                           React app
 deploy/                        docker compose for the full stack, backup and restore scripts

@@ -60,6 +60,17 @@ import { EmployeeClaimsPage } from './pages/reports/EmployeeClaimsPage'
 import { MessageLogPage } from './pages/setup/MessageLogPage'
 import { MessagingPage } from './pages/setup/MessagingPage'
 import { CreditNotePage } from './pages/sales/CreditNotePage'
+import { DayBookPage } from './pages/finance/DayBookPage'
+import { LedgerPage } from './pages/finance/LedgerPage'
+import { TrialBalancePage } from './pages/finance/TrialBalancePage'
+import { BalanceSheetPage, CashFlowPage, ProfitLossPage } from './pages/finance/StatementsPages'
+import { VouchersPage } from './pages/finance/VouchersPage'
+import { VoucherPage } from './pages/finance/VoucherPage'
+import { VoucherPrintPage } from './pages/finance/VoucherPrintPage'
+import { ChartOfAccountsPage } from './pages/finance/ChartOfAccountsPage'
+import { PostingRulesPage } from './pages/finance/PostingRulesPage'
+import { ReconciliationPage } from './pages/finance/ReconciliationPage'
+import { FinancialYearsPage } from './pages/finance/FinancialYearsPage'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -153,6 +164,20 @@ createRoot(document.getElementById('root')!).render(
               <Route path="reports/statements" element={<StatementPage />} />
               <Route path="reports/tax" element={<TaxSummaryPage />} />
               <Route path="reports/claims" element={<EmployeeClaimsPage />} />
+              <Route path="finance/day-book" element={<DayBookPage />} />
+              <Route path="finance/ledgers" element={<LedgerPage />} />
+              <Route path="finance/trial-balance" element={<TrialBalancePage />} />
+              <Route path="finance/profit-loss" element={<ProfitLossPage />} />
+              <Route path="finance/balance-sheet" element={<BalanceSheetPage />} />
+              <Route path="finance/cash-flow" element={<CashFlowPage />} />
+              <Route path="finance/vouchers" element={<VouchersPage />} />
+              <Route path="finance/vouchers/new" element={<VoucherPage />} />
+              <Route path="finance/vouchers/:id" element={<VoucherPage />} />
+              <Route path="finance/vouchers/:id/print" element={<VoucherPrintPage />} />
+              <Route path="finance/accounts" element={<ChartOfAccountsPage />} />
+              <Route path="finance/posting-rules" element={<PostingRulesPage />} />
+              <Route path="finance/reconciliation" element={<ReconciliationPage />} />
+              <Route path="finance/years" element={<FinancialYearsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

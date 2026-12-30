@@ -219,7 +219,7 @@ approved, rejected, paid, settled, completed, cancelled. Numbers (EXP, TRV, ADV,
 
 ## Reports, dashboard and notifications
 
-The `Reports` module reads across the other modules and owns no tables.
+The `Reports` module reads across the other modules, the general ledger in `Finance` included.
 
 - `ProjectFinance` (PRD sections 23 and 24): revenue is the pre-tax value of posted invoices; cost is material issued
   to the project less returns (moving-average value), employee cost from `EmployeeCostCalculator`, and approved
@@ -339,6 +339,31 @@ One endpoint filter on the `/api/v1` group enforces it, so modules stay unaware 
 Auth, notifications, the subscription endpoint and platform administration are never blocked. Tenants created by
 platform admins start on TRIAL; the web hides navigation sections outside the plan and shows a banner from seven days
 before the end date.
+
+## Finance (general ledger)
+
+The `Finance` module (schema `finance`, API under `/finance`, part of the `reports` subscription feature) keeps the books in the app.
+
+- **The ledger is derived, not stored.** `Books` composes one SQL query over the posted invoices, credit notes, receipts,
+  expenses, vendor payments, reimbursements, advances and stock movements, plus posted vouchers. There is no copy to drift or
+  to back-fill: documents from before the module are in the books. A cancelled document leaves the books at its own date.
+  Every report sums this one query, so they agree with each other.
+- **Chart of accounts**: standard groups (their nature and place lay out the statements) and accounts are created the first time
+  a tenant opens the books, and an account for each expense category. Accounts with a `SystemKey` are posted to by documents and
+  cannot be deleted or moved. Customers, vendors and employees are parties inside control accounts, not accounts.
+- **Posting rules** say which cash or bank account each payment mode uses (per company if wanted) and which account each expense
+  category goes to. The ledger reads them when it is queried, so a change also moves past documents, closed years included.
+- **Stock** uses the periodic method: each movement shifts value between "Stock in hand" and "Change in stock", and opening stock
+  goes against "Opening balance difference" until an opening voucher explains it. Goods received before their bill is entered
+  raise profit until it is.
+- **Vouchers** (journal, payment, receipt, contra, opening) are drafts until posted; posting checks that they balance and use the
+  right kind of account, and takes a number (`JV`, `PV`, `RV`, `CV`, `OB`). An opening voucher holds the balances at the start of
+  its day, so it counts from the day before. Vouchers with a party show on that party's statement, and all are in the voucher export.
+- **Year end**: income and expense accounts start each financial year at zero and earlier profit is computed into "Profit brought
+  forward", so closing posts nothing. It sets `FinancialYear.IsClosed`, which every module checks before posting or cancelling.
+- **Bank reconciliation** stores only the date each entry reached the bank (`finance.bank_clearances`).
+- Permissions: `finance.view`, `finance.vouchers.manage`, `finance.accounts.manage`. New tenants' Finance Manager and Auditor
+  roles have them; add them to the roles of older tenants by hand. Company access limits every figure.
 
 ## Accounting integration readiness
 

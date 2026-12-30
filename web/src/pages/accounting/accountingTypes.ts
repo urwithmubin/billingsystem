@@ -22,6 +22,7 @@ export const mappingTypes: Record<string, { label: string; hint: string }> = {
   'payment-mode': { label: 'Bank & cash', hint: 'Where money comes in and goes out, by payment mode.' },
   project: { label: 'Projects', hint: 'Cost centres. Unmapped projects use their code.' },
   general: { label: 'General', hint: 'Sales and the rounding-off ledger.' },
+  account: { label: 'Accounts', hint: 'Accounts used by vouchers entered by hand.' },
 }
 
 /** Ledger types that must be mapped before an export. Projects fall back to their code. */
@@ -31,8 +32,12 @@ export const sourceLinks: Record<string, (id: string) => string> = {
   invoice: (id) => `/sales/invoices/${id}`,
   'credit-note': (id) => `/sales/credit-notes/${id}`,
   receipt: (id) => `/sales/receipts/${id}`,
+  'vendor-payment': (id) => `/expenses/${id}`,
   expense: (id) => `/expenses/${id}`,
   reimbursement: (id) => `/reimbursements/${id}`,
   advance: (id) => `/advances/${id}`,
   'advance-refund': (id) => `/advances/${id}`,
+  stock: (id) => `/store/documents/${id}`,
+  'stock-reversal': (id) => `/store/documents/${id}`,
+  voucher: (id) => `/finance/vouchers/${id}`,
 }
