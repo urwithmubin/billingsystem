@@ -241,7 +241,7 @@ public sealed class SalesTests(PlatformFactory factory)
         var x = await ArrangeAsync();
         var order = await Read<CustomerOrderDto>(await x.Admin.PostAsJsonAsync("/api/v1/customer-orders", new CustomerOrderRequest(
             CustomerOrderType.PurchaseOrder, "ACME/PO/77", Day, x.CompanyId, x.OtherStateCustomer, null, new DateOnly(2026, 4, 1), new DateOnly(2027, 3, 31),
-            10_000, true, null, [new OrderLineModel(x.MaterialId, null, "Patch cords", null, 10, 1000)], null)));
+            10_000, true, null, [new SalesLineRequest(x.MaterialId, null, "Patch cords", null, 10, 1000)], null)));
         Assert.Equal(CustomerOrderStatus.Draft, order.Status);
         Assert.Contains("customerOrderId", await Problem(await x.Admin.PostAsJsonAsync("/api/v1/invoices", Invoice(x, x.OtherStateCustomer, orderId: order.Id)), HttpStatusCode.BadRequest));
 

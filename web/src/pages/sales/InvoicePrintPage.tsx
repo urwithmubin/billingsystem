@@ -42,7 +42,8 @@ export function InvoicePrintPage() {
       <Meta rows={[
         ['Invoice number', invoice.invoiceNo ?? 'Draft'], ['Invoice date', date(invoice.invoiceDate)], ['Due date', date(invoice.dueDate)],
         ['Place of supply', stateWithCode(invoice.placeOfSupply)], ['Your PO / WO', invoice.customerReference], ['Project', invoice.projectCode],
-        ['Payment terms', days > 0 ? `${days} days` : 'Due on invoice date'], ['Tax payable on reverse charge', invoice.additionTotal > 0 && 'No'],
+        ['Payment terms', days > 0 ? `${days} days` : 'Due on invoice date'], ['Delivery challan', invoice.challans?.map((c) => c.number).join(', ')], ['E-way bill', invoice.ewayBill?.number],
+        ['Tax payable on reverse charge', invoice.additionTotal > 0 && 'No'],
       ]} />
       {customer && (
         <div className="parties">

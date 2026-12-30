@@ -42,4 +42,7 @@ public static class DocumentTypes
     public const string ReceiptVoucher = "RV";
     public const string ContraVoucher = "CV";
     public const string OpeningVoucher = "OB";
+    public const string Quote = "QT";
+    public const string SalesOrder = "SO";
+    public const string DeliveryChallan = "DC";
 }

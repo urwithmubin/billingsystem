@@ -28,6 +28,7 @@ public sealed class InvoiceService(
     DocumentPeriods periods,
     INumberGenerator numbers,
     ApprovalEngine approvals,
+    SalesLinks links,
     IAuditLog audit,
     TimeProvider clock)
 {
@@ -53,6 +54,12 @@ public sealed class InvoiceService(
         if (customer is null) { v.Add("customerId", "Unknown customer."); return v; }
         if (customer.Status != RecordStatus.Active) v.Add("customerId", "This customer is inactive.");
 
+        if (invoice.CustomerId != Guid.Empty && (invoice.CustomerId != customer.Id || invoice.CompanyId != company.Id)
+            && (invoice.QuoteId is not null || await db.Set<DeliveryChallan>().AnyAsync(c => c.InvoiceId == invoice.Id, ct)))
+        {
+            v.Add("customerId", "This invoice was made from a quote or delivery challans, so its customer and company cannot change.");
+        }
+
         if (r.ProjectId is { } projectId)
         {
             var project = await db.Set<Project>().AsNoTracking().SingleOrDefaultAsync(p => p.Id == projectId, ct);
@@ -63,8 +70,8 @@ public sealed class InvoiceService(
         if (r.CustomerOrderId is { } orderId)
         {
             var order = await db.Set<CustomerOrder>().AsNoTracking().SingleOrDefaultAsync(o => o.Id == orderId, ct);
-            if (order is null || order.CustomerId != customer.Id || order.CompanyId != company.Id) v.Add("customerOrderId", "Pick a PO or work order of this customer.");
-            else if (order.Status != CustomerOrderStatus.Active) v.Add("customerOrderId", "This PO or work order is not active.");
+            if (order is null || order.CustomerId != customer.Id || order.CompanyId != company.Id) v.Add("customerOrderId", "Pick an order of this customer.");
+            else if (order.Status != CustomerOrderStatus.Active) v.Add("customerOrderId", "This order is not active.");
         }
         else if (customer.RequiresPurchaseOrder)
         {
@@ -285,6 +292,8 @@ public sealed class InvoiceService(
             await approvals.CloseAsync(ApprovalKind.Invoice, invoice, reason, ct);
         }
 
+        await links.ReleaseQuoteAsync(invoice.QuoteId, QuoteStatus.Invoiced, ct);
+        await links.ReleaseChallansAsync(invoice.Id, ct);
         invoice.Status = InvoiceStatus.Cancelled;
         invoice.CancelledAt = clock.GetUtcNow();
         invoice.CancelReason = reason!.Trim();

@@ -44,8 +44,8 @@ public static class Permissions
 
     public static class Sales
     {
-        [Describe("Sales", "View customer POs, work orders, invoices and receipts")] public const string View = "sales.view";
-        [Describe("Sales", "Create and edit customer POs and work orders")] public const string OrdersManage = "sales.orders.manage";
+        [Describe("Sales", "View quotes, sales orders, challans, invoices and receipts")] public const string View = "sales.view";
+        [Describe("Sales", "Create and edit quotes, sales orders, delivery challans and e-way bills")] public const string OrdersManage = "sales.orders.manage";
         [Describe("Sales", "Create and edit draft invoices")] public const string InvoicesManage = "sales.invoices.manage";
         [Describe("Sales", "Approve and post invoices")] public const string InvoicesApprove = "sales.invoices.approve";
         [Describe("Sales", "Cancel posted invoices")] public const string InvoicesCancel = "sales.invoices.cancel";
