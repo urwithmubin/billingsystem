@@ -1,4 +1,5 @@
 using Platform.Modules.Masters.Domain;
+using Platform.Modules.Masters.Services;
 using Platform.Modules.Sales.Domain;
 
 namespace Platform.Modules.Sales.Endpoints;
@@ -50,7 +51,8 @@ public sealed record InvoiceDto(
     decimal ReceivedAmount, decimal Outstanding, string? Remarks, string? Terms, InvoiceStatus Status, int? PendingApprovalLevel,
     DateTimeOffset? ApprovedAt, DateTimeOffset? PostedAt, string? CancelReason,
     List<InvoiceLineDto> Lines, List<InvoiceTaxLineDto> TaxLines, List<InvoiceAllocationDto> Allocations, uint RowVersion,
-    decimal CreditedAmount = 0, List<InvoiceCreditNoteDto>? CreditNotes = null, List<InvoiceBankAccountDto>? BankAccounts = null);
+    decimal CreditedAmount = 0, List<InvoiceCreditNoteDto>? CreditNotes = null, List<InvoiceBankAccountDto>? BankAccounts = null,
+    PartyDto? Customer = null);
 
 /// <summary>An account of the company the customer can pay into, as it is now (not a copy kept with the invoice).</summary>
 public sealed record InvoiceBankAccountDto(Guid Id, string BankName, string? BranchName, string AccountName, string AccountNo, string? Ifsc);
@@ -68,13 +70,14 @@ public sealed record CreditNoteLineRequest(int InvoiceLineNo, decimal? Quantity,
 public sealed record CreditNoteRequest(Guid InvoiceId, DateOnly CreditNoteDate, string? Reason, List<CreditNoteLineRequest>? Lines, uint? RowVersion);
 
 public sealed record CreditNoteLineDto(int LineNo, int InvoiceLineNo, string Description, string? HsnSac, decimal Quantity, decimal TaxableAmount,
-    decimal TaxAmount, decimal LineTotal);
+    decimal TaxAmount, decimal LineTotal, string? UomCode);
 
 public sealed record CreditNoteDto(
     Guid Id, string? CreditNoteNo, DateOnly CreditNoteDate, Guid CompanyId, Guid CustomerId, string CustomerCode, string CustomerName,
     Guid InvoiceId, string? InvoiceNo, DateOnly InvoiceDate, Guid? ProjectId, string? ProjectCode, string Reason, SupplyType SupplyType,
     decimal TaxableTotal, decimal AdditionTotal, decimal GrossTotal, decimal DeductionTotal, decimal NetTotal, CreditNoteStatus Status,
-    DateTimeOffset? PostedAt, string? CancelReason, List<CreditNoteLineDto> Lines, List<InvoiceTaxLineDto> TaxLines, uint RowVersion);
+    DateTimeOffset? PostedAt, string? CancelReason, List<CreditNoteLineDto> Lines, List<InvoiceTaxLineDto> TaxLines, uint RowVersion,
+    string? PlaceOfSupply, PartyDto? Customer = null);
 
 public sealed record CreditNoteSummaryDto(
     Guid Id, string? CreditNoteNo, DateOnly CreditNoteDate, string CustomerCode, string CustomerName, string? InvoiceNo, string Reason,
@@ -95,7 +98,8 @@ public sealed record ReceiptAllocationDto(Guid Id, Guid InvoiceId, string? Invoi
 public sealed record ReceiptDto(
     Guid Id, string ReceiptNo, DateOnly ReceiptDate, Guid CompanyId, Guid CustomerId, string CustomerCode, string CustomerName, Guid? ProjectId,
     PaymentMode Mode, string? InstrumentNo, DateOnly? InstrumentDate, string? BankName, decimal Amount, decimal AllocatedAmount, decimal Unallocated,
-    string? Remarks, ReceiptStatus Status, string? CancelReason, List<ReceiptAllocationDto> Allocations, uint RowVersion);
+    string? Remarks, ReceiptStatus Status, string? CancelReason, List<ReceiptAllocationDto> Allocations, uint RowVersion,
+    PartyDto? Customer = null);
 
 public sealed record ReceiptSummaryDto(
     Guid Id, string ReceiptNo, DateOnly ReceiptDate, string CustomerCode, string CustomerName, PaymentMode Mode, string? InstrumentNo,

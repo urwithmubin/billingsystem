@@ -1,4 +1,5 @@
 using Platform.Modules.Expenses.Domain;
+using Platform.Modules.Masters.Services;
 using Platform.Modules.People.Domain;
 using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Http;
@@ -21,7 +22,8 @@ public sealed record ClaimSummaryDto(
 public sealed record ClaimHeaderDto(
     Guid Id, string? DocumentNo, DateOnly DocumentDate, Guid CompanyId, Guid? EmployeeId, string? EmployeeCode, string? EmployeeName, Guid? ProjectId,
     string? ProjectCode, string? Remarks, ClaimStatus Status, int? PendingApprovalLevel, DateTimeOffset? ApprovedAt, string? RejectReason,
-    string? CancelReason, DateOnly? PaidOn, PayoutMode? PaymentMode, string? PaymentReference, Guid? CreatedBy, uint RowVersion);
+    string? CancelReason, DateOnly? PaidOn, PayoutMode? PaymentMode, string? PaymentReference, Guid? CreatedBy, uint RowVersion,
+    string? EmployeeDepartment, string? EmployeeDesignation);
 
 // ---------- Expenses ----------
 
@@ -40,7 +42,7 @@ public sealed record ExpenseDto(
     ClaimHeaderDto Header, PayeeType PayeeType, Guid? VendorId, string? VendorName, string? BillNo, Guid? CostCenterId, Guid? AdvanceId, string? AdvanceNo,
     decimal TaxableTotal, decimal TaxTotal, decimal GrossTotal, decimal DeductionTotal, decimal NetTotal,
     List<ExpenseLineDto> Lines, List<ExpenseTaxLineDto> TaxLines, Guid? ReimbursementId, string? ReimbursementNo,
-    decimal PaidAmount = 0, decimal Balance = 0, List<VendorPaymentDto>? Payments = null);
+    decimal PaidAmount = 0, decimal Balance = 0, List<VendorPaymentDto>? Payments = null, PartyDto? Vendor = null);
 
 public sealed record VendorPaymentDto(Guid Id, string PaymentNo, DateOnly PaidOn, decimal Amount, PayoutMode Mode, string? Reference);
 

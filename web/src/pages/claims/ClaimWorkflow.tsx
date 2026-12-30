@@ -55,6 +55,7 @@ type Props<T extends ClaimDoc> = {
 export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, subtitle, canPay, payBalance, canSettle, extraButtons, inlineFields = [] }: Props<T>) {
   const { can } = useAccess()
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [reason, setReason] = useState('')
   const [paidOn, setPaidOn] = useState(today())
@@ -85,6 +86,7 @@ export function ClaimToolbar<T extends ClaimDoc>({ kind, doc, claim, editable, s
         {(status === 3 || (status === 9 && payBalance != null)) && canPay && can('expenses.pay') && <Button type="button" onClick={() => open('pay')}>Record payment…</Button>}
         {status === 5 && canSettle && can('expenses.pay') && <Button type="button" onClick={() => open('settle')}>Settle…</Button>}
         {extraButtons}
+        {h && status >= 2 && <Button type="button" variant="secondary" icon="print" onClick={() => navigate(`${kind.route}/${h.id}/print`)}>Print / PDF</Button>}
         <ActionMenu items={[
           doc && [1, 2, 3, 4].includes(status) && !(status === 1 && !h?.documentNo) && can('expenses.manage', 'expenses.approve', 'expenses.pay') && { label: `Cancel ${kind.singular}…`, danger: true, onSelect: () => open('cancel') },
           doc && status === 1 && !h?.documentNo && editable && { label: 'Delete draft', danger: true, onSelect: () => remove.mutate(undefined) },

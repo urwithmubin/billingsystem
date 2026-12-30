@@ -12,7 +12,9 @@ using Platform.SharedKernel.Tenancy;
 
 namespace Platform.Modules.Core.Endpoints;
 
-public sealed record LetterheadDto(Guid CompanyId, string LegalName, bool HasLogo);
+/// <summary>What is printed about the company at the top of its documents.</summary>
+public sealed record LetterheadDto(Guid CompanyId, string LegalName, bool HasLogo, bool Active, AddressDto Address, string? TaxRegistrationNo, string? Pan,
+    string? Phone, string? Email);
 
 /// <summary>
 /// The logo printed at the top of a company's documents. It is kept as an attachment of a type that has no
@@ -28,10 +30,13 @@ internal static class CompanyLogoEndpoints
     {
         var companies = api.MapGroup("/companies").WithTags("Company logo");
 
-        // Heads printed reports, which cover every company the user can see.
+        // Heads every printed document. Inactive companies are included because their old documents can still be printed.
         companies.MapGet("/letterheads", async (PlatformDbContext db, IAccessControl access, CancellationToken ct) =>
-            await (await CoreEndpoints.VisibleCompanies(db, access, ct)).AsNoTracking().Where(c => c.Status == RecordStatus.Active).OrderBy(c => c.Code)
-                .Select(c => new LetterheadDto(c.Id, c.LegalName, db.Set<Attachment>().Any(a => a.EntityType == EntityType && a.EntityId == c.Id)))
+            await (await CoreEndpoints.VisibleCompanies(db, access, ct)).AsNoTracking().OrderBy(c => c.Code)
+                .Select(c => new LetterheadDto(c.Id, c.LegalName, db.Set<Attachment>().Any(a => a.EntityType == EntityType && a.EntityId == c.Id),
+                    c.Status == RecordStatus.Active,
+                    new AddressDto(c.Address.Line1, c.Address.Line2, c.Address.City, c.Address.State, c.Address.PostalCode, c.Address.Country),
+                    c.TaxRegistrationNo, c.Pan, c.Phone, c.Email))
                 .ToListAsync(ct));
 
         companies.MapGet("/{companyId:guid}/logo", async (Guid companyId, PlatformDbContext db, IFileStore store, IAccessControl access, CancellationToken ct) =>

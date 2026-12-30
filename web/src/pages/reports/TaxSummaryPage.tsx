@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
-import { money } from '../../lib/format'
+import { money, today } from '../../lib/format'
 import { useUrlFilters } from '../../components/ListFilters'
 import { Card, Field, Input } from '../../components/ui'
 import { ReportHeader, Totals } from './ReportHeader'
@@ -19,7 +19,7 @@ export function TaxSummaryPage() {
 
   return (
     <div className="space-y-6">
-      <ReportHeader title="Tax summary" subtitle="Posted invoices less credit notes, and approved expenses, by tax. Defaults to this month." path={path} fileName="tax-summary" />
+      <ReportHeader title="Tax summary" subtitle="Posted invoices less credit notes, and approved expenses, by tax. Defaults to this month." path={path} fileName="tax-summary" endsToday defaultFrom={`${(filters.get('to') || today()).slice(0, 7)}-01`} />
       <div className="filter-bar">
         <Field label="From"><Input type="date" value={filters.get('from')} onChange={(e) => filters.set('from', e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={filters.get('to')} onChange={(e) => filters.set('to', e.target.value)} /></Field>

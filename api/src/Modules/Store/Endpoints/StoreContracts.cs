@@ -1,3 +1,4 @@
+using Platform.Modules.Masters.Services;
 using Platform.Modules.Store.Domain;
 using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Http;
@@ -30,7 +31,10 @@ public sealed record StockDocumentSummaryDto(
 
 public sealed record StockLineDto(
     Guid Id, int LineNo, Guid MaterialId, string MaterialCode, string MaterialName, Guid? BrandId, Guid UomId, string UomCode,
-    decimal Quantity, decimal BaseQuantity, decimal? UnitCost, Guid? LocationId, Guid? ToLocationId, string? BatchNo, string? Remarks);
+    decimal Quantity, decimal BaseQuantity, decimal? UnitCost, Guid? LocationId, Guid? ToLocationId, string? BatchNo, string? Remarks,
+    string? BrandName, string? LocationCode, string? ToLocationCode);
+
+public sealed record StoreAddressDto(string Code, string Name, string? Address);
 
 public sealed record MovementDto(
     Guid Id, MovementType MovementType, DateOnly MovementDate, Guid MaterialId, string MaterialCode, Guid WarehouseId, string WarehouseCode,
@@ -40,7 +44,9 @@ public sealed record MovementDto(
 public sealed record StockDocumentDto(
     Guid Id, StockDocumentType DocumentType, string? DocumentNo, DateOnly DocumentDate, Guid CompanyId, Guid WarehouseId, string WarehouseCode,
     Guid? ToWarehouseId, Guid? ProjectId, Guid? VendorId, string? ReferenceNo, string? Remarks, StockDocumentStatus Status,
-    DateTimeOffset CreatedAt, DateTimeOffset? ApprovedAt, DateTimeOffset? PostedAt, List<StockLineDto> Lines, List<MovementDto> Movements, uint RowVersion);
+    DateTimeOffset CreatedAt, DateTimeOffset? ApprovedAt, DateTimeOffset? PostedAt, List<StockLineDto> Lines, List<MovementDto> Movements, uint RowVersion,
+    StoreAddressDto Store, StoreAddressDto? ToStore, string? ProjectCode, string? ProjectName, Guid? ProjectCustomerId,
+    PartyDto? Vendor = null, PartyDto? ProjectCustomer = null);
 
 public sealed record StockBalanceDto(
     Guid MaterialId, string MaterialCode, string MaterialName, string BaseUomCode, Guid WarehouseId, string WarehouseCode,
