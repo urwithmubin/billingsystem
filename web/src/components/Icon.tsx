@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export type IconName = 'menu' | 'back' | 'trash' | 'warning' | 'info' | 'print' | 'download' | 'upload' | 'dots' | 'inbox' | 'tick' | 'user' | 'wallet' | 'receipt' | 'search' | 'refresh' | 'star' | 'folder' | 'calendar' | 'x' | 'expand' | 'home' | 'check' | 'tag' | 'box' | 'cart' | 'bag' | 'clock' | 'ledger' | 'chart' | 'gear' | 'building' | 'card' | 'chevron' | 'plus' | 'collapse'
+export type IconName = 'menu' | 'back' | 'trash' | 'warning' | 'info' | 'print' | 'download' | 'upload' | 'dots' | 'inbox' | 'tick' | 'user' | 'wallet' | 'receipt' | 'search' | 'refresh' | 'star' | 'folder' | 'calendar' | 'x' | 'expand' | 'home' | 'check' | 'tag' | 'box' | 'cart' | 'bag' | 'clock' | 'ledger' | 'chart' | 'gear' | 'building' | 'card' | 'chevron' | 'plus' | 'collapse' | 'bank' | 'mail' | 'columns' | 'sort'
 
 const paths: Record<IconName, ReactNode> = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
@@ -38,6 +38,10 @@ const paths: Record<IconName, ReactNode> = {
   card: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
   chevron: <path d="m9 6 6 6-6 6" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  bank: <><path d="M3 9.5 12 4l9 5.5z" /><path d="M6 12.5V17M10 12.5V17M14 12.5V17M18 12.5V17M3.5 20h17" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6 8.5-6" /></>,
+  columns: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16M15 4v16" /></>,
+  sort: <path d="M8 5v14m-3.5-3.5L8 19l3.5-3.5M16 19V5m-3.5 3.5L16 5l3.5 3.5" />,
   collapse: <><path d="m11 17-5-5 5-5" /><path d="m18 17-5-5 5-5" /></>,
 }
 

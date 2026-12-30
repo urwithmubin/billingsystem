@@ -31,7 +31,18 @@ import { StockLedgerPage } from './pages/store/StockLedgerPage'
 import { InvoicesPage } from './pages/sales/InvoicesPage'
 import { InvoicePage } from './pages/sales/InvoicePage'
 import { InvoicePrintPage } from './pages/sales/InvoicePrintPage'
+import { CreditNotePrintPage, ReceiptPrintPage } from './pages/sales/SalesPrintPages'
+import { StockDocumentPrintPage } from './pages/store/StockDocumentPrintPage'
+import { AdvancePrintPage, ExpensePrintPage, ReimbursementPrintPage, TravelPrintPage } from './pages/claims/ClaimPrintPages'
 import { OrdersPage } from './pages/sales/OrdersPage'
+import { OrderPage } from './pages/sales/OrderPage'
+import { QuotesPage } from './pages/sales/QuotesPage'
+import { QuotePage } from './pages/sales/QuotePage'
+import { ChallansPage } from './pages/sales/ChallansPage'
+import { ChallanPage } from './pages/sales/ChallanPage'
+import { EwayBillsPage } from './pages/sales/EwayBillsPage'
+import { EwayBillPage } from './pages/sales/EwayBillPage'
+import { ChallanPrintPage, OrderPrintPage, QuotePrintPage } from './pages/sales/SalesDocumentPrintPages'
 import { ReceiptsPage } from './pages/sales/ReceiptsPage'
 import { ReceiptPage } from './pages/sales/ReceiptPage'
 import { ReceivablesPage } from './pages/sales/ReceivablesPage'
@@ -57,6 +68,17 @@ import { EmployeeClaimsPage } from './pages/reports/EmployeeClaimsPage'
 import { MessageLogPage } from './pages/setup/MessageLogPage'
 import { MessagingPage } from './pages/setup/MessagingPage'
 import { CreditNotePage } from './pages/sales/CreditNotePage'
+import { DayBookPage } from './pages/finance/DayBookPage'
+import { LedgerPage } from './pages/finance/LedgerPage'
+import { TrialBalancePage } from './pages/finance/TrialBalancePage'
+import { BalanceSheetPage, CashFlowPage, ProfitLossPage } from './pages/finance/StatementsPages'
+import { VouchersPage } from './pages/finance/VouchersPage'
+import { VoucherPage } from './pages/finance/VoucherPage'
+import { VoucherPrintPage } from './pages/finance/VoucherPrintPage'
+import { ChartOfAccountsPage } from './pages/finance/ChartOfAccountsPage'
+import { PostingRulesPage } from './pages/finance/PostingRulesPage'
+import { ReconciliationPage } from './pages/finance/ReconciliationPage'
+import { FinancialYearsPage } from './pages/finance/FinancialYearsPage'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -104,9 +126,23 @@ createRoot(document.getElementById('root')!).render(
               <Route path="store/documents" element={<StockDocumentsPage />} />
               <Route path="store/documents/new" element={<StockDocumentPage />} />
               <Route path="store/documents/:id" element={<StockDocumentPage />} />
+              <Route path="store/documents/:id/print" element={<StockDocumentPrintPage />} />
               <Route path="store/stock" element={<StockPage />} />
               <Route path="store/ledger" element={<StockLedgerPage />} />
+              <Route path="sales/quotes" element={<QuotesPage />} />
+              <Route path="sales/quotes/new" element={<QuotePage />} />
+              <Route path="sales/quotes/:id" element={<QuotePage />} />
+              <Route path="sales/quotes/:id/print" element={<QuotePrintPage />} />
               <Route path="sales/orders" element={<OrdersPage />} />
+              <Route path="sales/orders/new" element={<OrderPage />} />
+              <Route path="sales/orders/:id" element={<OrderPage />} />
+              <Route path="sales/orders/:id/print" element={<OrderPrintPage />} />
+              <Route path="sales/challans" element={<ChallansPage />} />
+              <Route path="sales/challans/new" element={<ChallanPage />} />
+              <Route path="sales/challans/:id" element={<ChallanPage />} />
+              <Route path="sales/challans/:id/print" element={<ChallanPrintPage />} />
+              <Route path="sales/eway-bills" element={<EwayBillsPage />} />
+              <Route path="sales/eway-bills/:id" element={<EwayBillPage />} />
               <Route path="sales/invoices" element={<InvoicesPage />} />
               <Route path="sales/recurring" element={<RecurringInvoicesPage />} />
               <Route path="reports/schedules" element={<ReportSchedulesPage />} />
@@ -116,23 +152,29 @@ createRoot(document.getElementById('root')!).render(
               <Route path="sales/credit-notes" element={<CreditNotesPage />} />
               <Route path="sales/credit-notes/new" element={<CreditNotePage />} />
               <Route path="sales/credit-notes/:id" element={<CreditNotePage />} />
+              <Route path="sales/credit-notes/:id/print" element={<CreditNotePrintPage />} />
               <Route path="sales/receipts" element={<ReceiptsPage />} />
               <Route path="sales/receipts/new" element={<ReceiptPage />} />
               <Route path="sales/receipts/:id" element={<ReceiptPage />} />
+              <Route path="sales/receipts/:id/print" element={<ReceiptPrintPage />} />
               <Route path="sales/receivables" element={<ReceivablesPage />} />
               <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="setup/approvals" element={<ApprovalLevelsPage />} />
               <Route path="expenses" element={<ClaimsPage kind={claimKinds.expenses} />} />
               <Route path="expenses/new" element={<ExpensePage />} />
               <Route path="expenses/:id" element={<ExpensePage />} />
+              <Route path="expenses/:id/print" element={<ExpensePrintPage />} />
               <Route path="travel" element={<ClaimsPage kind={claimKinds.travel} />} />
               <Route path="travel/new" element={<TravelPage />} />
               <Route path="travel/:id" element={<TravelPage />} />
+              <Route path="travel/:id/print" element={<TravelPrintPage />} />
               <Route path="advances" element={<ClaimsPage kind={claimKinds.advances} />} />
               <Route path="advances/new" element={<AdvancePage />} />
               <Route path="advances/:id" element={<AdvancePage />} />
+              <Route path="advances/:id/print" element={<AdvancePrintPage />} />
               <Route path="reimbursements" element={<ClaimsPage kind={claimKinds.reimbursements} />} />
               <Route path="reimbursements/:id" element={<ReimbursementPage />} />
+              <Route path="reimbursements/:id/print" element={<ReimbursementPrintPage />} />
               <Route path="people/allocations" element={<AllocationsPage />} />
               <Route path="people/timesheets" element={<TimesheetsPage />} />
               <Route path="people/cost" element={<EmployeeCostPage />} />
@@ -143,6 +185,20 @@ createRoot(document.getElementById('root')!).render(
               <Route path="reports/statements" element={<StatementPage />} />
               <Route path="reports/tax" element={<TaxSummaryPage />} />
               <Route path="reports/claims" element={<EmployeeClaimsPage />} />
+              <Route path="finance/day-book" element={<DayBookPage />} />
+              <Route path="finance/ledgers" element={<LedgerPage />} />
+              <Route path="finance/trial-balance" element={<TrialBalancePage />} />
+              <Route path="finance/profit-loss" element={<ProfitLossPage />} />
+              <Route path="finance/balance-sheet" element={<BalanceSheetPage />} />
+              <Route path="finance/cash-flow" element={<CashFlowPage />} />
+              <Route path="finance/vouchers" element={<VouchersPage />} />
+              <Route path="finance/vouchers/new" element={<VoucherPage />} />
+              <Route path="finance/vouchers/:id" element={<VoucherPage />} />
+              <Route path="finance/vouchers/:id/print" element={<VoucherPrintPage />} />
+              <Route path="finance/accounts" element={<ChartOfAccountsPage />} />
+              <Route path="finance/posting-rules" element={<PostingRulesPage />} />
+              <Route path="finance/reconciliation" element={<ReconciliationPage />} />
+              <Route path="finance/years" element={<FinancialYearsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

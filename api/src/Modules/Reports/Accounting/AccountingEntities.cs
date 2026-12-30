@@ -31,7 +31,10 @@ public static class MappingTypes
     public const string Project = "project";
     public const string General = "general";
 
-    public static readonly string[] All = [Customer, Vendor, Employee, Tax, ExpenseCategory, PaymentMode, Project, General];
+    /// <summary>An account of our own chart, for vouchers entered by hand.</summary>
+    public const string Account = "account";
+
+    public static readonly string[] All = [Customer, Vendor, Employee, Tax, ExpenseCategory, PaymentMode, Project, General, Account];
 }
 
 /// <summary>A batch of documents handed to the accounting system. Each document is exported once.</summary>

@@ -162,6 +162,16 @@ transaction as the change that caused the message; `EmailDispatcher` sends with 
 
 The `Sales` module (`sales` schema) follows PRD sections 17 to 19.
 
+- Quotes, orders and delivery challans share `SalesDocument` and `SalesPricing`, which copies the customer's details and works out
+  discounts and taxes by the same rules as invoices. The path is quote, sales order, delivery challan, invoice; every step is optional.
+- Quotes (`/quotes`, `QT/{FY}/{SEQ}`, numbered on first save): draft, sent, accepted or declined, then ordered or invoiced. "Expired" is
+  worked out from the validity date and never stored. An order or invoice created with `quoteId` claims the quote; cancelling or deleting it
+  frees the quote. Preferences (`quote_preferences`) and custom fields (`quote_custom_fields`, values in `quotes.custom_fields` jsonb) are per tenant.
+- Sales orders are `customer_orders` with type 3 (`SO/{FY}/{SEQ}`), beside the customers' POs and work orders.
+- Delivery challans (`/delivery-challans`, `DC/{FY}/{SEQ}` at issue) are for goods only. Issuing one against an order row-locks the order and
+  refuses more than is left, in base units. They record the delivery and do not move stock. An invoice created with `challanIds` claims them.
+- E-way bills (`/eway-bills`) belong to one posted invoice or issued challan. There is no connection to the government portal: the app lists
+  what is missing, makes the portal's bulk JSON file (`EwayBillRules.PortalFile`) and records the number the user gets there.
 - Customer POs and work orders carry an approved pre-tax value, validity dates and `BilledAmount`. Posting an
   invoice locks the order row, checks validity, and refuses to bill past the remaining value unless the user has
   `sales.invoices.overbill`. Customers can require a PO/WO on every invoice.
@@ -219,7 +229,7 @@ approved, rejected, paid, settled, completed, cancelled. Numbers (EXP, TRV, ADV,
 
 ## Reports, dashboard and notifications
 
-The `Reports` module reads across the other modules and owns no tables.
+The `Reports` module reads across the other modules, the general ledger in `Finance` included.
 
 - `ProjectFinance` (PRD sections 23 and 24): revenue is the pre-tax value of posted invoices; cost is material issued
   to the project less returns (moving-average value), employee cost from `EmployeeCostCalculator`, and approved
@@ -339,6 +349,31 @@ One endpoint filter on the `/api/v1` group enforces it, so modules stay unaware 
 Auth, notifications, the subscription endpoint and platform administration are never blocked. Tenants created by
 platform admins start on TRIAL; the web hides navigation sections outside the plan and shows a banner from seven days
 before the end date.
+
+## Finance (general ledger)
+
+The `Finance` module (schema `finance`, API under `/finance`, part of the `reports` subscription feature) keeps the books in the app.
+
+- **The ledger is derived, not stored.** `Books` composes one SQL query over the posted invoices, credit notes, receipts,
+  expenses, vendor payments, reimbursements, advances and stock movements, plus posted vouchers. There is no copy to drift or
+  to back-fill: documents from before the module are in the books. A cancelled document leaves the books at its own date.
+  Every report sums this one query, so they agree with each other.
+- **Chart of accounts**: standard groups (their nature and place lay out the statements) and accounts are created the first time
+  a tenant opens the books, and an account for each expense category. Accounts with a `SystemKey` are posted to by documents and
+  cannot be deleted or moved. Customers, vendors and employees are parties inside control accounts, not accounts.
+- **Posting rules** say which cash or bank account each payment mode uses (per company if wanted) and which account each expense
+  category goes to. The ledger reads them when it is queried, so a change also moves past documents, closed years included.
+- **Stock** uses the periodic method: each movement shifts value between "Stock in hand" and "Change in stock", and opening stock
+  goes against "Opening balance difference" until an opening voucher explains it. Goods received before their bill is entered
+  raise profit until it is.
+- **Vouchers** (journal, payment, receipt, contra, opening) are drafts until posted; posting checks that they balance and use the
+  right kind of account, and takes a number (`JV`, `PV`, `RV`, `CV`, `OB`). An opening voucher holds the balances at the start of
+  its day, so it counts from the day before. Vouchers with a party show on that party's statement, and all are in the voucher export.
+- **Year end**: income and expense accounts start each financial year at zero and earlier profit is computed into "Profit brought
+  forward", so closing posts nothing. It sets `FinancialYear.IsClosed`, which every module checks before posting or cancelling.
+- **Bank reconciliation** stores only the date each entry reached the bank (`finance.bank_clearances`).
+- Permissions: `finance.view`, `finance.vouchers.manage`, `finance.accounts.manage`. New tenants' Finance Manager and Auditor
+  roles have them; add them to the roles of older tenants by hand. Company access limits every figure.
 
 ## Accounting integration readiness
 

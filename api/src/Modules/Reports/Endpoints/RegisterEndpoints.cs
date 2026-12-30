@@ -2,9 +2,15 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Platform.Modules.Core.Domain;
 using Platform.Modules.Expenses.Domain;
+using Platform.Modules.Finance.Domain;
+using Platform.Modules.Finance.Services;
 using Platform.Modules.Masters.Domain;
+using Platform.Modules.Masters.Services;
 using Platform.Modules.Sales.Domain;
+using Platform.Modules.Sales.Endpoints;
+using Platform.SharedKernel.Domain;
 using Platform.SharedKernel.Http;
 using Platform.SharedKernel.Persistence;
 using Platform.SharedKernel.Security;
@@ -27,7 +33,8 @@ public sealed record ExpenseRegisterRow(
 public sealed record StatementLine(DateOnly Date, string Type, string? DocumentNo, string Detail, decimal Debit, decimal Credit, decimal Balance);
 
 public sealed record StatementDto(Guid PartyId, string PartyCode, string PartyName, DateOnly From, DateOnly To, decimal Opening, decimal Debits,
-    decimal Credits, decimal Closing, List<StatementLine> Lines);
+    decimal Credits, decimal Closing, List<StatementLine> Lines,
+    List<Guid> CompanyIds, PartyDto? Party = null, List<InvoiceBankAccountDto>? BankAccounts = null);
 
 public sealed record TaxSummaryRow(string Section, string Code, string Name, decimal Rate, decimal BaseAmount, decimal Amount);
 
@@ -152,14 +159,19 @@ internal static class RegisterEndpoints
 
             // Debit: what the customer owes us (invoice net after TDS); credit: receipts and credit notes.
             var entries = new List<Entry>();
-            entries.AddRange((await invoices.Select(i => new { i.InvoiceDate, i.InvoiceNo, i.DueDate, i.NetTotal }).ToListAsync(ct))
-                .Select(i => new Entry(i.InvoiceDate, 1, "Invoice", i.InvoiceNo, $"Due {i.DueDate:dd MMM yyyy}", i.NetTotal, 0)));
-            entries.AddRange((await notes.Select(n => new { n.CreditNoteDate, n.CreditNoteNo, n.Reason, n.NetTotal, InvoiceNo = n.Invoice!.InvoiceNo }).ToListAsync(ct))
-                .Select(n => new Entry(n.CreditNoteDate, 2, "Credit note", n.CreditNoteNo, $"Against {n.InvoiceNo}: {n.Reason}", 0, n.NetTotal)));
-            entries.AddRange((await receipts.Select(r => new { r.ReceiptDate, r.ReceiptNo, r.Mode, r.InstrumentNo, r.Amount }).ToListAsync(ct))
-                .Select(r => new Entry(r.ReceiptDate, 3, "Receipt", r.ReceiptNo, $"{r.Mode}{(r.InstrumentNo is null ? "" : $" {r.InstrumentNo}")}", 0, r.Amount)));
+            entries.AddRange((await invoices.Select(i => new { i.InvoiceDate, i.InvoiceNo, i.DueDate, i.NetTotal, i.CompanyId }).ToListAsync(ct))
+                .Select(i => new Entry(i.InvoiceDate, 1, "Invoice", i.InvoiceNo, $"Due {i.DueDate:dd MMM yyyy}", i.NetTotal, 0, i.CompanyId)));
+            entries.AddRange((await notes.Select(n => new { n.CreditNoteDate, n.CreditNoteNo, n.Reason, n.NetTotal, InvoiceNo = n.Invoice!.InvoiceNo, n.CompanyId }).ToListAsync(ct))
+                .Select(n => new Entry(n.CreditNoteDate, 2, "Credit note", n.CreditNoteNo, $"Against {n.InvoiceNo}: {n.Reason}", 0, n.NetTotal, n.CompanyId)));
+            entries.AddRange((await receipts.Select(r => new { r.ReceiptDate, r.ReceiptNo, r.Mode, r.InstrumentNo, r.Amount, r.CompanyId }).ToListAsync(ct))
+                .Select(r => new Entry(r.ReceiptDate, 3, "Receipt", r.ReceiptNo, $"{r.Mode}{(r.InstrumentNo is null ? "" : $" {r.InstrumentNo}")}", 0, r.Amount, r.CompanyId)));
+            entries.AddRange(await VoucherEntriesAsync(db, customerId, allowed, ct));
             var statement = Build(customer.Id, customer.Code, customer.LegalName, from, to ?? Today(clock), entries);
-            return Export.File(statement.Lines, format, $"statement-{customer.Code}") ?? Results.Ok(statement);
+            if (Export.File(statement.Lines, format, $"statement-{customer.Code}") is { } file) return file;
+            var accounts = await db.Set<CompanyBankAccount>().AsNoTracking()
+                .Where(b => statement.CompanyIds.Contains(b.CompanyId) && b.UseForReceipts && b.Status == RecordStatus.Active).OrderBy(b => b.CreatedAt)
+                .Select(b => new InvoiceBankAccountDto(b.Id, b.BankName, b.BranchName, b.AccountName, b.AccountNo, b.Ifsc)).ToListAsync(ct);
+            return Results.Ok(statement with { Party = await PartyDetails.CustomerAsync(db, customerId, ct), BankAccounts = accounts });
         }).RequirePermission(Permissions.Reports.View, Permissions.Sales.View, Permissions.Sales.ReceiptsManage);
 
         reports.MapGet("/vendor-statement", async (Guid vendorId, DateOnly? from, DateOnly? to, string? format, PlatformDbContext db, IAccessControl access,
@@ -173,18 +185,35 @@ internal static class RegisterEndpoints
             // Credit: bills we owe the vendor (net of TDS); debit: payments made.
             var list = await bills.Select(e => new
             {
-                e.DocumentDate, e.DocumentNo, e.BillNo, e.NetTotal,
+                e.DocumentDate, e.DocumentNo, e.BillNo, e.NetTotal, e.CompanyId,
                 Payments = e.Payments.Select(p => new { p.PaidOn, p.PaymentNo, p.Mode, p.Reference, p.Amount }).ToList(),
             }).ToListAsync(ct);
             var entries = new List<Entry>();
             foreach (var b in list)
             {
-                entries.Add(new Entry(b.DocumentDate, 1, "Bill", b.DocumentNo, b.BillNo is null ? "Vendor bill" : $"Vendor bill {b.BillNo}", 0, b.NetTotal));
-                entries.AddRange(b.Payments.Select(p => new Entry(p.PaidOn, 2, "Payment", p.PaymentNo, $"{p.Mode}{(p.Reference is null ? "" : $" {p.Reference}")} for {b.DocumentNo}", p.Amount, 0)));
+                entries.Add(new Entry(b.DocumentDate, 1, "Bill", b.DocumentNo, b.BillNo is null ? "Vendor bill" : $"Vendor bill {b.BillNo}", 0, b.NetTotal, b.CompanyId));
+                entries.AddRange(b.Payments.Select(p => new Entry(p.PaidOn, 2, "Payment", p.PaymentNo, $"{p.Mode}{(p.Reference is null ? "" : $" {p.Reference}")} for {b.DocumentNo}", p.Amount, 0, b.CompanyId)));
             }
 
+            entries.AddRange(await VoucherEntriesAsync(db, vendorId, await access.AllowedCompanyIdsAsync(ct), ct));
             var statement = Build(vendor.Id, vendor.Code, vendor.LegalName, from, to ?? Today(clock), entries, creditNormal: true);
-            return Export.File(statement.Lines, format, $"statement-{vendor.Code}") ?? Results.Ok(statement);
+            return Export.File(statement.Lines, format, $"statement-{vendor.Code}") ?? Results.Ok(statement with { Party = await PartyDetails.VendorAsync(db, vendorId, ct) });
+        }).RequirePermission(Permissions.Reports.View, Permissions.Expenses.View, Permissions.Expenses.Pay);
+
+        // Claims we owe the employee less advances and payments made to them, from the general ledger.
+        reports.MapGet("/employee-statement", async (Guid employeeId, DateOnly? from, DateOnly? to, string? format, PlatformDbContext db, Books books, TimeProvider clock,
+            CancellationToken ct) =>
+        {
+            var employee = await db.Set<Platform.Modules.People.Domain.Employee>().AsNoTracking().SingleOrDefaultAsync(e => e.Id == employeeId, ct);
+            if (employee is null) return Results.NotFound();
+            var account = (await books.ChartAsync(ct))[AccountKeys.Employees].Id;
+            var postings = await (await books.PostingsAsync(null, ct)).Where(p => p.AccountId == account && p.PartyId == employeeId).ToListAsync(ct);
+            var entries = postings.Select(p => new Entry(p.Date, p.Credit > 0 ? 1 : 2, p.SourceType switch
+            {
+                "expense" => "Expense", "advance" => "Advance", "advance-refund" => "Advance returned", "reimbursement" => "Reimbursement", _ => p.VoucherType,
+            }, p.DocumentNo, p.Narration ?? "", p.Debit, p.Credit, p.CompanyId)).ToList();
+            var statement = Build(employee.Id, employee.Code, employee.Name, from, to ?? Today(clock), entries, creditNormal: true);
+            return Export.File(statement.Lines, format, $"statement-{employee.Code}") ?? Results.Ok(statement);
         }).RequirePermission(Permissions.Reports.View, Permissions.Expenses.View, Permissions.Expenses.Pay);
 
         reports.MapGet("/tax-summary", async (DateOnly? from, DateOnly? to, string? format, PlatformDbContext db, IAccessControl access, TimeProvider clock,
@@ -260,7 +289,20 @@ internal static class RegisterEndpoints
         }).RequirePermission(Permissions.Reports.View, Permissions.Expenses.View);
     }
 
-    private sealed record Entry(DateOnly Date, int Order, string Type, string? DocumentNo, string Detail, decimal Debit, decimal Credit);
+    private sealed record Entry(DateOnly Date, int Order, string Type, string? DocumentNo, string Detail, decimal Debit, decimal Credit, Guid CompanyId);
+
+    /// <summary>What posted vouchers put on the party's account: opening balances, write-offs, adjustments.</summary>
+    private static async Task<IEnumerable<Entry>> VoucherEntriesAsync(PlatformDbContext db, Guid partyId, IReadOnlySet<Guid>? allowed, CancellationToken ct)
+    {
+        var vouchers = db.Set<JournalVoucher>().AsNoTracking().Where(v => v.Status == VoucherStatus.Posted);
+        if (allowed is not null) vouchers = vouchers.Where(v => allowed.Contains(v.CompanyId));
+        var lines = await db.Set<JournalVoucherLine>().AsNoTracking().Where(l => l.PartyId == partyId)
+            .Join(vouchers, l => l.VoucherId, v => v.Id, (l, v) => new { v.VoucherDate, v.VoucherType, v.VoucherNo, v.CompanyId, l.Debit, l.Credit, Text = l.Narration ?? v.Narration ?? v.Reference })
+            .ToListAsync(ct);
+        // Dated like the books: an opening voucher holds the balances at the start of its day.
+        return lines.Select(l => new Entry(l.VoucherType == VoucherType.Opening ? l.VoucherDate.AddDays(-1) : l.VoucherDate, l.VoucherType == VoucherType.Opening ? 0 : 4, l.VoucherType == VoucherType.Opening ? "Opening balance" : l.VoucherType.ToString(),
+            l.VoucherNo, l.Text ?? "", l.Debit, l.Credit, l.CompanyId));
+    }
 
     private sealed record Tax(bool Addition, string Code, string Name, decimal Rate, decimal Base, decimal Amount);
 
@@ -283,7 +325,8 @@ internal static class RegisterEndpoints
         }
 
         var period = lines.Where(l => l.Type != "Opening").ToList();
-        return new StatementDto(id, code, name, start, to, opening, period.Sum(l => l.Debit), period.Sum(l => l.Credit), running, lines);
+        return new StatementDto(id, code, name, start, to, opening, period.Sum(l => l.Debit), period.Sum(l => l.Credit), running, lines,
+            entries.Select(e => e.CompanyId).Distinct().ToList());
     }
 
     private static async Task<IQueryable<T>> Scoped<T>(DbSet<T> set, IAccessControl access, System.Linq.Expressions.Expression<Func<T, Guid>> company, CancellationToken ct)

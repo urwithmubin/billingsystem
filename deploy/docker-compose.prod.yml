@@ -14,7 +14,7 @@ services:
       Security__DataKey: ${DATA_KEY:?set DATA_KEY (32+ random characters)}
       Email__AppUrl: https://${DOMAIN:?set DOMAIN}
       Email__From: ${EMAIL_FROM:?set EMAIL_FROM}
-      Email__FromName: ${EMAIL_FROM_NAME:-Billing Platform}
+      Email__FromName: ${EMAIL_FROM_NAME:-Profit}
       Email__Smtp__Host: ${SMTP_HOST:-}
       Email__Smtp__Port: ${SMTP_PORT:-587}
       Email__Smtp__Username: ${SMTP_USERNAME:-}

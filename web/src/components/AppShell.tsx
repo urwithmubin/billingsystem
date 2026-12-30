@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../lib/auth'
 import { useAccess } from '../lib/access'
+import { APP_NAME, Mark } from './Brand'
 import { IconButton } from './ui'
 import { NotificationBell } from './Notifications'
 import { useSubscription } from '../lib/subscription'
@@ -255,9 +256,9 @@ export function AppShell() {
   return (
     <div className={`min-h-screen lg:grid ${wide ? 'lg:grid-cols-[248px_1fr]' : 'lg:grid-cols-[76px_1fr]'} print:block`}>
       <aside className={`sidebar print:hidden fixed inset-y-0 left-0 z-30 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-none ${showWide ? 'w-62' : 'w-[76px]'} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        <Link to="/" onClick={close} className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-white/5 ${showWide ? 'px-4' : 'justify-center'}`} title="Home">
-          <span className="grid size-9 shrink-0 place-items-center rounded-card bg-accent-500 text-base font-bold text-white">B</span>
-          {showWide && <span className="truncate text-[15px] font-semibold tracking-tight text-white">Billing Platform</span>}
+        <Link to="/" onClick={close} className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-white/5 ${showWide ? 'px-4' : 'justify-center'}`} title="Home" aria-label={`${APP_NAME}, home`}>
+          <Mark />
+          {showWide && <span className="truncate text-[15px] font-semibold tracking-tight text-white">{APP_NAME}</span>}
         </Link>
         {showWide
           ? <Wide groups={groups} current={current} active={active} onNavigate={close} />

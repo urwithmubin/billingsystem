@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Core.Domain;
 using Platform.Modules.Core.Services;
 using Platform.Modules.Masters.Domain;
+using Platform.Modules.Masters.Endpoints;
+using Platform.Modules.Masters.Services;
 using Platform.Modules.Sales.Domain;
 using Platform.Modules.Sales.Services;
 using Platform.SharedKernel.Auditing;
@@ -22,7 +24,6 @@ internal static class SalesEndpoints
 
     public static void Map(IEndpointRouteBuilder api)
     {
-        MapOrders(api);
         MapInvoices(api);
         MapCreditNotes(api);
         MapReceipts(api);
@@ -38,156 +39,6 @@ internal static class SalesEndpoints
     }
 
     private static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-
-    // ---------- Customer POs and work orders ----------
-
-    private static IQueryable<CustomerOrderDto> ProjectOrders(IQueryable<CustomerOrder> q) => q.Select(o => new CustomerOrderDto(
-        o.Id, o.OrderType, o.OrderNo, o.CustomerReference, o.OrderDate, o.CompanyId, o.CustomerId, o.Customer!.Code, o.Customer.LegalName,
-        o.ProjectId, o.Project == null ? null : o.Project.Code, o.ValidFrom, o.ValidTo, o.ApprovedValue, o.EnforceValue, o.BilledAmount,
-        o.ApprovedValue - o.BilledAmount, o.Remarks, o.Status,
-        o.Lines.OrderBy(l => l.LineNo).Select(l => new OrderLineDto(l.LineNo, l.MaterialId, l.ServiceId, l.Description, l.UomId, l.Quantity, l.Rate, l.Amount)).ToList(),
-        o.RowVersion));
-
-    private static void MapOrders(IEndpointRouteBuilder api)
-    {
-        var group = api.MapGroup("/customer-orders").WithTags("Customer orders");
-        Task<IQueryable<CustomerOrder>> Orders(PlatformDbContext db, IAccessControl access, CancellationToken ct) =>
-            Visible<CustomerOrder>(db, access, (q, allowed) => q.Where(o => allowed.Contains(o.CompanyId)), ct);
-
-        group.MapGet("/", async ([AsParameters] PageQuery page, Guid? customerId, CustomerOrderStatus? status, CustomerOrderType? type,
-            PlatformDbContext db, IAccessControl access, CancellationToken ct) =>
-        {
-            var q = (await Orders(db, access, ct)).AsNoTracking();
-            if (customerId is not null) q = q.Where(o => o.CustomerId == customerId);
-            if (status is not null) q = q.Where(o => o.Status == status);
-            if (type is not null) q = q.Where(o => o.OrderType == type);
-            if (!string.IsNullOrWhiteSpace(page.Search))
-            {
-                var term = $"%{page.Search.Trim()}%";
-                q = q.Where(o => EF.Functions.ILike(o.OrderNo ?? "", term) || EF.Functions.ILike(o.CustomerReference, term) || EF.Functions.ILike(o.Customer!.LegalName, term));
-            }
-
-            return await ProjectOrders(q.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.Id)).ToPagedAsync(page, ct);
-        }).RequirePermission(View, Permissions.Sales.OrdersManage, Permissions.Sales.InvoicesManage);
-
-        group.MapGet("/{id:guid}", async (Guid id, PlatformDbContext db, IAccessControl access, CancellationToken ct) =>
-            await ProjectOrders((await Orders(db, access, ct)).AsNoTracking().Where(o => o.Id == id)).SingleOrDefaultAsync(ct) is { } dto ? Results.Ok(dto) : Results.NotFound())
-            .RequirePermission(View, Permissions.Sales.OrdersManage, Permissions.Sales.InvoicesManage);
-
-        async Task<IResult> Save(Guid? id, CustomerOrderRequest r, PlatformDbContext db, IAccessControl access, CancellationToken ct)
-        {
-            CustomerOrder? order = null;
-            if (id is not null)
-            {
-                order = await (await Orders(db, access, ct)).Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == id, ct);
-                if (order is null) return Results.NotFound();
-                Concurrency.Expect(db, order, r.RowVersion);
-            }
-
-            var lines = r.Lines ?? [];
-            var v = new Validator().Required("customerReference", r.CustomerReference, 100).MaxLength("remarks", r.Remarks, 1000)
-                .Must(Enum.IsDefined(r.OrderType), "orderType", "Pick PO or work order.")
-                .Must(r.ValidTo is null || r.ValidFrom is null || r.ValidTo >= r.ValidFrom, "validTo", "Must be on or after the start date.");
-            if (!await db.Set<Company>().AnyAsync(c => c.Id == r.CompanyId, ct) || !await access.CanAccessCompanyAsync(r.CompanyId, ct)) v.Add("companyId", "Unknown company.");
-            if (!await db.Set<Customer>().AnyAsync(c => c.Id == r.CustomerId, ct)) v.Add("customerId", "Unknown customer.");
-            if (r.ProjectId is { } projectId && !await db.Set<Project>().AnyAsync(p => p.Id == projectId && p.CompanyId == r.CompanyId, ct)) v.Add("projectId", "Unknown project for this company.");
-            for (var i = 0; i < lines.Count; i++)
-            {
-                v.Required($"lines[{i}].description", lines[i].Description, 500)
-                    .Must(lines[i].Quantity > 0, $"lines[{i}].quantity", "Must be greater than zero.")
-                    .Must(lines[i].Rate >= 0, $"lines[{i}].rate", "Cannot be negative.");
-            }
-
-            var approvedValue = r.ApprovedValue > 0 ? r.ApprovedValue : lines.Sum(l => Math.Round(l.Quantity * l.Rate, 2));
-            v.Must(approvedValue > 0, "approvedValue", "Enter the approved value or add lines.");
-            if (order is not null)
-            {
-                v.Must(order.Status is CustomerOrderStatus.Draft or CustomerOrderStatus.Active, "status", "Closed or cancelled orders cannot be edited.");
-                if (order.Status == CustomerOrderStatus.Active)
-                {
-                    v.Must(order.CustomerId == r.CustomerId && order.CompanyId == r.CompanyId && order.OrderType == r.OrderType, "customerId",
-                        "An active order's customer, company and type cannot change.");
-                    v.Must(approvedValue >= order.BilledAmount, "approvedValue", $"Already billed {order.BilledAmount:0.00}; the value cannot be lower.");
-                }
-            }
-
-            if (!v.IsValid) return Results.ValidationProblem(v.Errors);
-            if (order is null)
-            {
-                order = new CustomerOrder { CustomerReference = "" };
-                db.Add(order);
-            }
-
-            order.OrderType = r.OrderType;
-            order.CustomerReference = r.CustomerReference.Trim();
-            order.OrderDate = r.OrderDate;
-            order.CompanyId = r.CompanyId;
-            order.CustomerId = r.CustomerId;
-            order.ProjectId = r.ProjectId;
-            order.ValidFrom = r.ValidFrom;
-            order.ValidTo = r.ValidTo;
-            order.ApprovedValue = approvedValue;
-            order.EnforceValue = r.EnforceValue ?? order.EnforceValue;
-            order.Remarks = r.Remarks?.Trim();
-            db.RemoveRange(order.Lines);
-            order.Lines.Clear();
-            for (var i = 0; i < lines.Count; i++)
-            {
-                var l = lines[i];
-                var line = new CustomerOrderLine
-                {
-                    CustomerOrderId = order.Id, LineNo = i + 1, MaterialId = l.MaterialId, ServiceId = l.ServiceId, Description = l.Description.Trim(),
-                    UomId = l.UomId, Quantity = l.Quantity, Rate = l.Rate, Amount = Math.Round(l.Quantity * l.Rate, 2, MidpointRounding.AwayFromZero),
-                };
-                order.Lines.Add(line);
-                db.Add(line);
-            }
-
-            await db.SaveChangesAsync(ct);
-            var dto = await ProjectOrders(db.Set<CustomerOrder>().AsNoTracking().Where(o => o.Id == order.Id)).SingleAsync(ct);
-            return id is null ? Results.Created($"/api/v1/customer-orders/{order.Id}", dto) : Results.Ok(dto);
-        }
-
-        group.MapPost("/", (CustomerOrderRequest r, PlatformDbContext db, IAccessControl access, CancellationToken ct) => Save(null, r, db, access, ct))
-            .RequirePermission(Permissions.Sales.OrdersManage);
-        group.MapPut("/{id:guid}", (Guid id, CustomerOrderRequest r, PlatformDbContext db, IAccessControl access, CancellationToken ct) => Save(id, r, db, access, ct))
-            .RequirePermission(Permissions.Sales.OrdersManage);
-
-        group.MapPost("/{id:guid}/{action:regex(^(activate|close|cancel)$)}", async (Guid id, string action, ActionRequest? r, PlatformDbContext db,
-            IAccessControl access, DocumentPeriods periods, INumberGenerator numbers, IAuditLog audit, CancellationToken ct) =>
-        {
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-            var order = await (await Orders(db, access, ct)).SingleOrDefaultAsync(o => o.Id == id, ct);
-            if (order is null) return Results.NotFound();
-            Concurrency.Expect(db, order, r?.RowVersion);
-            switch (action)
-            {
-                case "activate":
-                    Require(order.Status == CustomerOrderStatus.Draft, "Only draft orders can be activated.");
-                    var customerCode = await db.Set<Customer>().Where(c => c.Id == order.CustomerId).Select(c => c.Code).SingleAsync(ct);
-                    var context = await periods.ContextAsync(order.CompanyId, null, order.OrderDate, customerCode: customerCode, ct: ct);
-                    order.OrderNo ??= await numbers.NextAsync(order.OrderType == CustomerOrderType.PurchaseOrder ? DocumentTypes.CustomerPo : DocumentTypes.WorkOrder, context, ct);
-                    order.Status = CustomerOrderStatus.Active;
-                    break;
-                case "close":
-                    Require(order.Status == CustomerOrderStatus.Active, "Only active orders can be closed.");
-                    order.Status = CustomerOrderStatus.Closed;
-                    break;
-                default:
-                    Require(order.Status is CustomerOrderStatus.Draft or CustomerOrderStatus.Active, "This order is already closed or cancelled.");
-                    Require(!string.IsNullOrWhiteSpace(r?.Remarks), "Give a reason for cancelling.", "remarks");
-                    Require(!await db.Set<Invoice>().AnyAsync(i => i.CustomerOrderId == id && i.Status != InvoiceStatus.Cancelled, ct),
-                        "Invoices exist against this order. Close it instead.");
-                    order.Status = CustomerOrderStatus.Cancelled;
-                    break;
-            }
-
-            audit.Record("CustomerOrder", order.Id, action.ToUpperInvariant(), r?.Remarks);
-            await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-            return Results.Ok(await ProjectOrders(db.Set<CustomerOrder>().AsNoTracking().Where(o => o.Id == id)).SingleAsync(ct));
-        }).RequirePermission(Permissions.Sales.OrdersManage);
-    }
 
     // ---------- Invoices ----------
 
@@ -209,7 +60,7 @@ internal static class SalesEndpoints
                 l.TaxAmount, l.LineTotal)).ToList(),
             i.TaxLines.OrderBy(t => t.Kind).ThenBy(t => t.LineNo).ThenBy(t => t.Code)
                 .Select(t => new InvoiceTaxLineDto(t.LineNo, t.Kind, t.TaxId, t.Code, t.Name, t.Rate, t.BaseAmount, t.Amount)).ToList(),
-            new List<InvoiceAllocationDto>(), i.RowVersion, i.CreditedAmount, null, null)).SingleOrDefaultAsync(ct);
+            new List<InvoiceAllocationDto>(), i.RowVersion, i.CreditedAmount, null, null, null)).SingleOrDefaultAsync(ct);
         if (dto is null) return null;
 
         var allocations = await (from a in db.Set<ReceiptAllocation>().AsNoTracking()
@@ -222,7 +73,28 @@ internal static class SalesEndpoints
         var bankAccounts = await db.Set<CompanyBankAccount>().AsNoTracking()
             .Where(b => b.CompanyId == dto.CompanyId && b.UseForReceipts && b.Status == RecordStatus.Active).OrderBy(b => b.CreatedAt)
             .Select(b => new InvoiceBankAccountDto(b.Id, b.BankName, b.BranchName, b.AccountName, b.AccountNo, b.Ifsc)).ToListAsync(ct);
-        return dto with { Allocations = allocations, CreditNotes = creditNotes, BankAccounts = bankAccounts };
+        return dto with
+        {
+            Allocations = allocations, CreditNotes = creditNotes, BankAccounts = bankAccounts, Customer = await BilledCustomer(db, id, ct),
+            Quote = await db.Set<Invoice>().AsNoTracking().Where(i => i.Id == id && i.QuoteId != null)
+                .Select(i => new LinkedDocumentDto(i.Quote!.Id, i.Quote.QuoteNo, i.Quote.QuoteDate, (int)i.Quote.Status)).SingleOrDefaultAsync(ct),
+            Challans = await db.Set<DeliveryChallan>().AsNoTracking().Where(c => c.InvoiceId == id).OrderBy(c => c.ChallanNo)
+                .Select(c => new LinkedDocumentDto(c.Id, c.ChallanNo, c.ChallanDate, (int)ChallanStatus.Invoiced)).ToListAsync(ct),
+            EwayBill = await EwayBillEndpoints.LinkAsync(db, e => e.InvoiceId == id, ct),
+        };
+    }
+
+    /// <summary>The customer as billed on the invoice; only the contact details, PAN and delivery address come from the master.</summary>
+    private static async Task<PartyDto?> BilledCustomer(PlatformDbContext db, Guid invoiceId, CancellationToken ct)
+    {
+        var billed = await db.Set<Invoice>().AsNoTracking().Where(i => i.Id == invoiceId).Select(i => new
+        {
+            i.CustomerId, i.CustomerName, i.CustomerTaxNo,
+            Address = new AddressModel(i.BillingAddress.Line1, i.BillingAddress.Line2, i.BillingAddress.City, i.BillingAddress.State, i.BillingAddress.PostalCode, i.BillingAddress.Country),
+        }).SingleAsync(ct);
+        return await PartyDetails.CustomerAsync(db, billed.CustomerId, ct) is { } customer
+            ? customer with { Name = billed.CustomerName, TaxRegistrationNo = billed.CustomerTaxNo, Address = billed.Address }
+            : null;
     }
 
     private static void MapInvoices(IEndpointRouteBuilder api)
@@ -262,13 +134,22 @@ internal static class SalesEndpoints
             await (await Invoices(db, access, ct)).AnyAsync(i => i.Id == id, ct) ? Results.Ok(await InvoiceDetail(db, id, ct)) : Results.NotFound())
             .RequirePermission(View, Permissions.Sales.InvoicesManage, Permissions.Sales.InvoicesApprove);
 
-        group.MapPost("/", async (InvoiceRequest r, PlatformDbContext db, InvoiceService service, CancellationToken ct) =>
+        group.MapPost("/", async (InvoiceRequest r, PlatformDbContext db, InvoiceService service, SalesLinks links, CancellationToken ct) =>
         {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var invoice = new Invoice();
             var v = await service.ApplyAsync(invoice, r, ct);
             if (!v.IsValid) return Results.ValidationProblem(v.Errors);
             db.Add(invoice);
+            if (r.QuoteId is { } quoteId)
+            {
+                await links.ClaimQuoteAsync(quoteId, invoice.CompanyId, invoice.CustomerId, QuoteStatus.Invoiced, ct);
+                invoice.QuoteId = quoteId;
+            }
+
+            if (r.ChallanIds is { Count: > 0 } challans) await links.ClaimChallansAsync(challans, invoice, ct);
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.Created($"/api/v1/invoices/{invoice.Id}", await InvoiceDetail(db, invoice.Id, ct));
         }).RequirePermission(Permissions.Sales.InvoicesManage);
 
@@ -283,11 +164,13 @@ internal static class SalesEndpoints
             return Results.Ok(await InvoiceDetail(db, id, ct));
         }).RequirePermission(Permissions.Sales.InvoicesManage);
 
-        group.MapDelete("/{id:guid}", async (Guid id, PlatformDbContext db, IAccessControl access, CancellationToken ct) =>
+        group.MapDelete("/{id:guid}", async (Guid id, PlatformDbContext db, IAccessControl access, SalesLinks links, CancellationToken ct) =>
         {
             var invoice = await LoadInvoice(db, access, id, ct);
             if (invoice is null) return Results.NotFound();
             Require(invoice.Status == InvoiceStatus.Draft && invoice.InvoiceNo is null, "Only unnumbered drafts can be deleted. Cancel the invoice instead.");
+            await links.ReleaseQuoteAsync(invoice.QuoteId, QuoteStatus.Invoiced, ct);
+            await links.ReleaseChallansAsync(invoice.Id, ct);
             db.Remove(invoice);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
@@ -319,16 +202,19 @@ internal static class SalesEndpoints
 
     // ---------- Credit notes ----------
 
-    private static async Task<CreditNoteDto?> CreditNoteDetail(PlatformDbContext db, Guid id, CancellationToken ct) =>
-        await db.Set<CreditNote>().AsNoTracking().Where(n => n.Id == id).Select(n => new CreditNoteDto(
+    private static async Task<CreditNoteDto?> CreditNoteDetail(PlatformDbContext db, Guid id, CancellationToken ct)
+    {
+        var dto = await db.Set<CreditNote>().AsNoTracking().Where(n => n.Id == id).Select(n => new CreditNoteDto(
             n.Id, n.CreditNoteNo, n.CreditNoteDate, n.CompanyId, n.CustomerId, n.Customer!.Code, n.Customer.LegalName, n.InvoiceId, n.Invoice!.InvoiceNo,
             n.Invoice.InvoiceDate, n.ProjectId, n.Invoice.Project == null ? null : n.Invoice.Project.Code, n.Reason, n.SupplyType, n.TaxableTotal,
             n.AdditionTotal, n.GrossTotal, n.DeductionTotal, n.NetTotal, n.Status, n.PostedAt, n.CancelReason,
             n.Lines.OrderBy(l => l.LineNo).Select(l => new CreditNoteLineDto(l.LineNo, l.InvoiceLineNo, l.Description, l.HsnSac, l.Quantity, l.TaxableAmount,
-                l.TaxAmount, l.LineTotal)).ToList(),
+                l.TaxAmount, l.LineTotal, n.Invoice.Lines.Where(x => x.LineNo == l.InvoiceLineNo).Select(x => x.Uom == null ? null : x.Uom.Code).FirstOrDefault())).ToList(),
             n.TaxLines.OrderBy(t => t.Kind).ThenBy(t => t.LineNo).ThenBy(t => t.Code)
                 .Select(t => new InvoiceTaxLineDto(t.LineNo, t.Kind, t.TaxId, t.Code, t.Name, t.Rate, t.BaseAmount, t.Amount)).ToList(),
-            n.RowVersion)).SingleOrDefaultAsync(ct);
+            n.RowVersion, n.Invoice.PlaceOfSupply, null)).SingleOrDefaultAsync(ct);
+        return dto is null ? null : dto with { Customer = await BilledCustomer(db, dto.InvoiceId, ct) };
+    }
 
     private static void MapCreditNotes(IEndpointRouteBuilder api)
     {
@@ -416,12 +302,15 @@ internal static class SalesEndpoints
 
     // ---------- Receipts ----------
 
-    private static async Task<ReceiptDto?> ReceiptDetail(PlatformDbContext db, Guid id, CancellationToken ct) =>
-        await db.Set<Receipt>().AsNoTracking().Where(r => r.Id == id).Select(r => new ReceiptDto(
+    private static async Task<ReceiptDto?> ReceiptDetail(PlatformDbContext db, Guid id, CancellationToken ct)
+    {
+        var dto = await db.Set<Receipt>().AsNoTracking().Where(r => r.Id == id).Select(r => new ReceiptDto(
             r.Id, r.ReceiptNo, r.ReceiptDate, r.CompanyId, r.CustomerId, r.Customer!.Code, r.Customer.LegalName, r.ProjectId, r.Mode, r.InstrumentNo,
             r.InstrumentDate, r.BankName, r.Amount, r.AllocatedAmount, r.Amount - r.AllocatedAmount, r.Remarks, r.Status, r.CancelReason,
             r.Allocations.OrderBy(a => a.CreatedAt).Select(a => new ReceiptAllocationDto(a.Id, a.InvoiceId, a.Invoice!.InvoiceNo, a.AllocatedOn, a.Amount, a.IsReversed)).ToList(),
-            r.RowVersion)).SingleOrDefaultAsync(ct);
+            r.RowVersion, null)).SingleOrDefaultAsync(ct);
+        return dto is null ? null : dto with { Customer = await PartyDetails.CustomerAsync(db, dto.CustomerId, ct) };
+    }
 
     private static void MapReceipts(IEndpointRouteBuilder api)
     {

@@ -44,8 +44,8 @@ public static class Permissions
 
     public static class Sales
     {
-        [Describe("Sales", "View customer POs, work orders, invoices and receipts")] public const string View = "sales.view";
-        [Describe("Sales", "Create and edit customer POs and work orders")] public const string OrdersManage = "sales.orders.manage";
+        [Describe("Sales", "View quotes, sales orders, challans, invoices and receipts")] public const string View = "sales.view";
+        [Describe("Sales", "Create and edit quotes, sales orders, delivery challans and e-way bills")] public const string OrdersManage = "sales.orders.manage";
         [Describe("Sales", "Create and edit draft invoices")] public const string InvoicesManage = "sales.invoices.manage";
         [Describe("Sales", "Approve and post invoices")] public const string InvoicesApprove = "sales.invoices.approve";
         [Describe("Sales", "Cancel posted invoices")] public const string InvoicesCancel = "sales.invoices.cancel";
@@ -70,6 +70,13 @@ public static class Permissions
     public static class Reports
     {
         [Describe("Reports", "View dashboards and reports")] public const string View = "reports.view";
+    }
+
+    public static class Finance
+    {
+        [Describe("Finance", "View the books: day book, ledgers, trial balance and financial statements")] public const string View = "finance.view";
+        [Describe("Finance", "Enter, post and cancel vouchers, and reconcile bank accounts")] public const string VouchersManage = "finance.vouchers.manage";
+        [Describe("Finance", "Edit the chart of accounts and posting rules, and close financial years")] public const string AccountsManage = "finance.accounts.manage";
     }
 
     public static class Accounting

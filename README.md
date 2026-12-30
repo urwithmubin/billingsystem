@@ -1,6 +1,6 @@
-# Billing: Business Management & Project Cost Platform
+# Profit: Every Project. Every Rupee. Controlled.
 
-A multi-tenant SaaS platform for service providers, material suppliers, contractors and project-based
+A business management and project cost platform (multi-tenant SaaS) for service providers, material suppliers, contractors and project-based
 businesses: masters, store, invoicing, receipts, expenses, approvals and project profitability.
 The product requirements live in the master PRD; the delivery plan is in
 [docs/build-plan.md](docs/build-plan.md).
@@ -21,6 +21,7 @@ api/
   src/Modules/Core/            tenants, currencies, companies, branches, financial years
   src/Modules/Auth/            users, roles, permissions, sign-in, tenant provisioning
   src/Modules/Masters/         customers, vendors, materials, services, UOM, brands, taxes, projects
+  src/Modules/Finance/         chart of accounts, general ledger, vouchers, financial statements, bank reconciliation
   tests/Platform.Tests/        API tests against a real PostgreSQL database
 web/                           React app
 deploy/                        docker compose for the full stack, backup and restore scripts

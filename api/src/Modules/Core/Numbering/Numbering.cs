@@ -35,6 +35,9 @@ public static class NumberingDefaults
     public static IReadOnlyList<(string DocumentType, string Name, string Pattern)> Rules { get; } =
     [
         (DocumentTypes.Invoice, "Sales invoice", "INV/{FY}/{BRANCH}/{SEQ}"),
+        (DocumentTypes.Quote, "Quote", "QT/{FY}/{SEQ}"),
+        (DocumentTypes.SalesOrder, "Sales order", "SO/{FY}/{SEQ}"),
+        (DocumentTypes.DeliveryChallan, "Delivery challan", "DC/{FY}/{SEQ}"),
         (DocumentTypes.Receipt, "Receipt", "REC/{FY}/{BRANCH}/{SEQ}"),
         (DocumentTypes.CreditNote, "Credit note", "CN/{FY}/{BRANCH}/{SEQ}"),
         (DocumentTypes.VendorPayment, "Vendor payment", "VP/{FY}/{SEQ}"),
@@ -50,6 +53,11 @@ public static class NumberingDefaults
         (DocumentTypes.Advance, "Employee advance", "ADV/{FY}/{SEQ}"),
         (DocumentTypes.Reimbursement, "Reimbursement", "RMB/{FY}/{SEQ}"),
         (DocumentTypes.VendorBill, "Vendor bill", "VB/{FY}/{SEQ}"),
+        (DocumentTypes.JournalVoucher, "Journal voucher", "JV/{FY}/{SEQ}"),
+        (DocumentTypes.PaymentVoucher, "Payment voucher", "PV/{FY}/{SEQ}"),
+        (DocumentTypes.ReceiptVoucher, "Receipt voucher", "RV/{FY}/{SEQ}"),
+        (DocumentTypes.ContraVoucher, "Contra voucher", "CV/{FY}/{SEQ}"),
+        (DocumentTypes.OpeningVoucher, "Opening balance voucher", "OB/{FY}/{SEQ}"),
     ];
 }
 

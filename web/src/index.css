@@ -4,6 +4,7 @@
  * waive: 63 ("CODE · Name" in pickers is how records are named here) · 19 (an en dash marks an empty value in a table or picker) · 39a (locked fields change fill, ink and cursor; opacity only hides browser chrome) */
 @import "tailwindcss";
 @import "@fontsource-variable/inter/index.css";
+@import "./print/print.css";
 
 /* The design system. Every colour, face and radius in the app comes from here; design.md says how to use them. */
 @theme {

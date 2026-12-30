@@ -25,10 +25,16 @@ Use the tokens, never a hex value or a stock Tailwind colour such as `slate-500`
 
 - **Every page** starts with `PageHeader` (title, status, one line of help, actions). A page or dialog has one primary button.
 - **List**: `ListCard` with `StatusTabs`, `SearchInput` and filters on one line, then `DataTable` and `Pager`. Rows open the record.
-- **Master, order, user or role form**: `Modal sheet`, with the buttons in `DialogFooter`.
-- **Document** (invoice, expense, credit note): `PageHeader sticky back`, details beside totals, then the lines at full width, then
+- **Document list with options** (quotes, sales orders, delivery challans, e-way bills): `RecordList`. It adds picking rows, sorting, column
+  choice and widths, export, and the "List options" menu to the list pattern. A page passes its columns, its own menu items and its bulk actions.
+- **Master, user or role form**: `Modal sheet`, with the buttons in `DialogFooter`.
+- **Document** (quote, order, challan, invoice, expense, credit note): `PageHeader sticky back`, details beside totals, then the lines at full width, then
   notes, history and attachments. Less-used and destructive actions go in `ActionMenu`.
+  Sales documents share `PartyCard`, `LinesCard`, `TotalsCard`, `NotesCard` and `LinkedCard` from `pages/sales/SalesForm.tsx`.
 - **Report**: `ReportHeader`, a `.filter-bar`, the table in a `Card`, then `Totals`.
+- **Print**: a document prints from its own `/print` page, built from the parts in `web/src/print/PrintSheet.tsx`: letterhead, title band, `Meta`,
+  two `PartyBlock`s, `Items`, `Totals` beside the words, then `Signatures`. A report prints through `ReportHeader`, which adds the letterhead,
+  title and period; `print.css` restyles its table. Every page is A4 with the border and page number. Do not print a blank label.
 - **Figures**: `Stat` inside a `.stat-strip`, not a row of separate boxes.
 - **Switching views**: `Tabs` or `LinkTabs`, never a row of primary and secondary buttons.
 - **Messages**: `Notice` (info, good, warn, bad). `PageState` while a record loads or when it cannot.

@@ -100,6 +100,39 @@ public sealed class SalesTests(PlatformFactory factory)
     }
 
     [Fact]
+    public async Task Sales_documents_carry_what_their_prints_need()
+    {
+        var x = await ArrangeAsync();
+        var delivery = new AddressModel("Plot 9", null, "Hubballi", "Karnataka", "580020", "IN");
+        var billing = new AddressModel("12 Palace Road", "Near Clock Tower", "Mysuru", "Karnataka", "570001", "IN");
+        var request = new CustomerRequest($"P{x.Suffix}", "Print Buyer Ltd", null, null, "29AAAAA0000A1Z5", "AAAAA0000A", billing, delivery, "Asha", "asha@buyer.test", "080 1234",
+            30, null, null, null, null, null);
+        var customer = await Read<CustomerDto>(await x.Admin.PostAsJsonAsync("/api/v1/customers", request));
+        var invoice = await CreatePosted(x.Admin, Invoice(x, customer.Id));
+        var note = await Read<CreditNoteDto>(await x.Admin.PostAsJsonAsync("/api/v1/credit-notes",
+            new CreditNoteRequest(invoice.Id, Day, "Returned", [new CreditNoteLineRequest(1, 1, null)], null)));
+        var receipt = await Read<ReceiptDto>(await x.Admin.PostAsJsonAsync("/api/v1/receipts", new ReceiptRequest(Day, x.CompanyId, null, customer.Id, null,
+            PaymentMode.Bank, "UTR1", null, null, 100, null, null)));
+
+        // The customer moves and changes contact: old invoices keep the billed name and address, with the new contact.
+        await Read<CustomerDto>(await x.Admin.PutAsJsonAsync($"/api/v1/customers/{customer.Id}", request with
+        {
+            LegalName = "Renamed Ltd", BillingAddress = billing with { Line1 = "1 New Road" }, ContactName = "Ravi", RowVersion = customer.RowVersion,
+        }));
+
+        // Someone who may only see sales can still print, although the customer master is closed to them.
+        var viewer = await factory.CreateUserClientAsync(x.Admin, [Permissions.Sales.View], false, [x.CompanyId]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync($"/api/v1/customers/{customer.Id}")).StatusCode);
+        var printed = (await viewer.GetFromJsonAsync<InvoiceDto>($"/api/v1/invoices/{invoice.Id}"))!.Customer!;
+        Assert.Equal(("Print Buyer Ltd", billing, delivery, "Ravi", "AAAAA0000A"), (printed.Name, printed.Address, printed.ShippingAddress, printed.ContactName, printed.Pan));
+
+        var credit = (await viewer.GetFromJsonAsync<CreditNoteDto>($"/api/v1/credit-notes/{note.Id}"))!;
+        Assert.Equal((printed.Name, printed.Address, "Karnataka"), (credit.Customer!.Name, credit.Customer.Address, credit.PlaceOfSupply));
+        Assert.Equal("PCS", Assert.Single(credit.Lines).UomCode);
+        Assert.Equal("Renamed Ltd", (await viewer.GetFromJsonAsync<ReceiptDto>($"/api/v1/receipts/{receipt.Id}"))!.Customer!.Name);
+    }
+
+    [Fact]
     public async Task Credit_notes_reverse_gst_at_invoice_rates_and_reduce_outstanding()
     {
         var x = await ArrangeAsync();
@@ -208,7 +241,7 @@ public sealed class SalesTests(PlatformFactory factory)
         var x = await ArrangeAsync();
         var order = await Read<CustomerOrderDto>(await x.Admin.PostAsJsonAsync("/api/v1/customer-orders", new CustomerOrderRequest(
             CustomerOrderType.PurchaseOrder, "ACME/PO/77", Day, x.CompanyId, x.OtherStateCustomer, null, new DateOnly(2026, 4, 1), new DateOnly(2027, 3, 31),
-            10_000, true, null, [new OrderLineModel(x.MaterialId, null, "Patch cords", null, 10, 1000)], null)));
+            10_000, true, null, [new SalesLineRequest(x.MaterialId, null, "Patch cords", null, 10, 1000)], null)));
         Assert.Equal(CustomerOrderStatus.Draft, order.Status);
         Assert.Contains("customerOrderId", await Problem(await x.Admin.PostAsJsonAsync("/api/v1/invoices", Invoice(x, x.OtherStateCustomer, orderId: order.Id)), HttpStatusCode.BadRequest));
 

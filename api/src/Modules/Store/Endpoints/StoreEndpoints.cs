@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Core.Domain;
 using Platform.Modules.Masters.Domain;
+using Platform.Modules.Masters.Services;
 using Platform.Modules.Store.Domain;
 using Platform.Modules.Store.Services;
 using Platform.SharedKernel.Http;
@@ -190,12 +191,22 @@ internal static class StoreEndpoints
             .Select(d => new StockDocumentDto(d.Id, d.DocumentType, d.DocumentNo, d.DocumentDate, d.CompanyId, d.WarehouseId, d.Warehouse!.Code,
                 d.ToWarehouseId, d.ProjectId, d.VendorId, d.ReferenceNo, d.Remarks, d.Status, d.CreatedAt, d.ApprovedAt, d.PostedAt,
                 d.Lines.OrderBy(l => l.LineNo).Select(l => new StockLineDto(l.Id, l.LineNo, l.MaterialId, l.Material!.Code, l.Material.Name, l.BrandId,
-                    l.UomId, l.Uom!.Code, l.Quantity, l.BaseQuantity, l.UnitCost, l.LocationId, l.ToLocationId, l.BatchNo, l.Remarks)).ToList(),
-                new List<MovementDto>(), d.RowVersion))
+                    l.UomId, l.Uom!.Code, l.Quantity, l.BaseQuantity, l.UnitCost, l.LocationId, l.ToLocationId, l.BatchNo, l.Remarks,
+                    db.Set<Brand>().Where(b => b.Id == l.BrandId).Select(b => b.Name).FirstOrDefault(),
+                    db.Set<StoreLocation>().Where(x => x.Id == l.LocationId).Select(x => x.Code).FirstOrDefault(),
+                    db.Set<StoreLocation>().Where(x => x.Id == l.ToLocationId).Select(x => x.Code).FirstOrDefault())).ToList(),
+                new List<MovementDto>(), d.RowVersion, new StoreAddressDto(d.Warehouse.Code, d.Warehouse.Name, d.Warehouse.Address),
+                d.ToWarehouse == null ? null : new StoreAddressDto(d.ToWarehouse.Code, d.ToWarehouse.Name, d.ToWarehouse.Address),
+                d.Project == null ? null : d.Project.Code, d.Project == null ? null : d.Project.Name, d.Project == null ? null : d.Project.CustomerId, null, null))
             .SingleOrDefaultAsync(ct);
         if (dto is null) return null;
         var movements = await Movements(db, db.Set<StockMovement>().AsNoTracking().Where(m => m.SourceDocumentId == id)).ToListAsync(ct);
-        return dto with { Movements = movements };
+        return dto with
+        {
+            Movements = movements,
+            Vendor = await PartyDetails.VendorAsync(db, dto.VendorId, ct),
+            ProjectCustomer = await PartyDetails.CustomerAsync(db, dto.ProjectCustomerId, ct),
+        };
     }
 
     private static IQueryable<MovementDto> Movements(PlatformDbContext db, IQueryable<StockMovement> source) =>

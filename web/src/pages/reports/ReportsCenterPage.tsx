@@ -8,10 +8,18 @@ import { PageHeader, SearchInput } from '../../components/ui'
 type Report = { name: string; to: string; category: string; about: string; permissions: string[]; feature?: string }
 
 const reportsView = ['reports.view']
-const categories = ['Sales', 'Receivables', 'Purchases & expenses', 'Projects & timesheets', 'Taxes', 'Inventory'] as const
+const books = ['finance.view']
+const categories = ['Financial statements', 'Books of account', 'Sales', 'Receivables', 'Purchases & expenses', 'Projects & timesheets', 'Taxes', 'Inventory'] as const
 
 /** Every report the app has, grouped the way the Reports Center lists them. */
 const reports: Report[] = [
+  { name: 'Profit and loss', to: '/finance/profit-loss', category: 'Financial statements', about: 'Income less costs for a period, beside the year before.', permissions: books, feature: 'reports' },
+  { name: 'Balance sheet', to: '/finance/balance-sheet', category: 'Financial statements', about: 'What the business owns and owes on a day.', permissions: books, feature: 'reports' },
+  { name: 'Cash flow', to: '/finance/cash-flow', category: 'Financial statements', about: 'Where money in cash and bank came from and went.', permissions: books, feature: 'reports' },
+  { name: 'Day book', to: '/finance/day-book', category: 'Books of account', about: 'Every entry of a day or period with its debits and credits.', permissions: books, feature: 'reports' },
+  { name: 'Ledgers', to: '/finance/ledgers', category: 'Books of account', about: 'Entries of any account with a running balance.', permissions: books, feature: 'reports' },
+  { name: 'Trial balance', to: '/finance/trial-balance', category: 'Books of account', about: 'Opening balance, movement and closing balance of every account.', permissions: books, feature: 'reports' },
+  { name: 'Bank reconciliation', to: '/finance/reconciliation', category: 'Books of account', about: 'Entries that have not reached the bank yet.', permissions: books, feature: 'reports' },
   { name: 'Invoice register', to: '/reports/registers?tab=invoices', category: 'Sales', about: 'Every invoice in a period with taxable value, tax and net.', permissions: ['reports.view', 'sales.view'], feature: 'reports' },
   { name: 'Receipt register', to: '/reports/registers?tab=receipts', category: 'Sales', about: 'Payments received in a period by customer and mode.', permissions: ['reports.view', 'sales.view'], feature: 'reports' },
   { name: 'Customer statement', to: '/reports/statements', category: 'Sales', about: 'Invoices, receipts and credit notes for one customer with a running balance.', permissions: ['reports.view', 'sales.view'], feature: 'reports' },
@@ -19,6 +27,7 @@ const reports: Report[] = [
   { name: 'Expense register', to: '/reports/registers?tab=expenses', category: 'Purchases & expenses', about: 'Every expense and bill in a period.', permissions: ['reports.view', 'expenses.view'], feature: 'reports' },
   { name: 'Vendor summary', to: '/reports/vendors', category: 'Purchases & expenses', about: 'Bills, tax deducted, paid and awaiting payment by vendor.', permissions: reportsView, feature: 'reports' },
   { name: 'Vendor statement', to: '/reports/statements?party=vendor', category: 'Purchases & expenses', about: 'Bills and payments for one vendor with a running balance.', permissions: ['reports.view', 'expenses.view'], feature: 'reports' },
+  { name: 'Employee statement', to: '/reports/statements?party=employee', category: 'Purchases & expenses', about: 'Claims, advances and payments for one employee with a running balance.', permissions: reportsView, feature: 'reports' },
   { name: 'Travel & claims', to: '/reports/claims', category: 'Purchases & expenses', about: 'Travel requests, advances and reimbursements by employee.', permissions: ['reports.view', 'expenses.view'], feature: 'reports' },
   { name: 'Project finance', to: '/reports/projects', category: 'Projects & timesheets', about: 'Revenue, cost, profit and budget use for each project.', permissions: reportsView, feature: 'reports' },
   { name: 'Project employee cost', to: '/people/cost', category: 'Projects & timesheets', about: 'Employee cost booked to each project from timesheets and allocations.', permissions: ['employees.view', 'employees.manage', 'reports.view'], feature: 'reports' },

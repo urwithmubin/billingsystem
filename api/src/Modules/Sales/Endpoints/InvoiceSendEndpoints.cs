@@ -115,7 +115,7 @@ internal static partial class InvoiceSendEndpoints
 
     private static IResult Invalid(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["to"] = [message] });
 
-    private static string Money(decimal amount, string currency) =>
+    internal static string Money(decimal amount, string currency) =>
         $"{currency} {amount.ToString("N2", currency == "INR" ? Lakhs : NumberFormatInfo.InvariantInfo)}";
 
     /// <summary>WhatsApp refuses values with line breaks, tabs or runs of spaces.</summary>

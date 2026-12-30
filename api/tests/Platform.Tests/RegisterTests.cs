@@ -70,6 +70,8 @@ public sealed class RegisterTests(PlatformFactory factory)
         Assert.Equal(["Opening", "Invoice", "Receipt", "Credit note"], statement.Lines.Select(l => l.Type));
         Assert.Equal([11_800m, 17_700m, 9_700m, 8_520m], statement.Lines.Select(l => l.Balance));
         Assert.Equal(8_520m, statement.Closing);
+        Assert.Equal("Mysuru", statement.Party!.Address.City);
+        Assert.Equal(company.Id, Assert.Single(statement.CompanyIds));
 
         // Vendor bill with TDS, paid in part.
         var bill = await Read<ExpenseDto>(await admin.PostAsJsonAsync("/api/v1/expenses", new ExpenseRequest(new DateOnly(2026, 10, 12), company.Id, PayeeType.Vendor, null, vendor.Id,
@@ -84,6 +86,8 @@ public sealed class RegisterTests(PlatformFactory factory)
             new ClaimActionRequest(null, null, new DateOnly(2026, 10, 15), PayoutMode.Bank, "UTR9", 10_000)));
         var vendorStatement = await viewer.GetFromJsonAsync<StatementDto>($"/api/v1/reports/vendor-statement?vendorId={vendor.Id}");
         Assert.Equal([23_200m, 13_200m], vendorStatement!.Lines.Select(l => l.Balance));
+        Assert.Equal("Statement Vendor", vendorStatement.Party!.Name);
+        Assert.Equal("Statement Vendor", bill.Vendor!.Name);
 
         var expenses = await viewer.GetFromJsonAsync<List<ExpenseRegisterRow>>($"/api/v1/reports/expense-register?vendorId={vendor.Id}");
         var expenseRow = Assert.Single(expenses!);

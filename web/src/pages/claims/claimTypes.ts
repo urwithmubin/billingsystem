@@ -1,4 +1,5 @@
 import type { Tone } from '../../components/ui'
+import type { Party } from '../../print/PrintSheet'
 /** Shared by expenses, travel requests, advances and reimbursements (same numbers as the API's ClaimStatus). */
 export const claimStatuses: Record<number, { label: string; tone: Tone }> = {
   1: { label: 'Draft', tone: 'neutral' },
@@ -19,6 +20,7 @@ export type ClaimHeader = {
   projectId: string | null; projectCode: string | null; remarks: string | null; status: number; pendingApprovalLevel: number | null; approvedAt: string | null
   rejectReason: string | null; cancelReason: string | null; paidOn: string | null; paymentMode: number | null; paymentReference: string | null
   createdBy: string | null; rowVersion: number
+  employeeDepartment: string | null; employeeDesignation: string | null
 }
 
 export type ClaimSummary = {
@@ -36,6 +38,7 @@ export type Expense = ClaimDoc & {
   reimbursementId: string | null; reimbursementNo: string | null
   paidAmount: number; balance: number
   payments: { id: string; paymentNo: string; paidOn: string; amount: number; mode: number; reference: string | null }[] | null
+  vendor: Party | null
 }
 export type Travel = ClaimDoc & { purpose: string; fromLocation: string; toLocation: string; departOn: string; returnOn: string; estimatedCost: number; advancedAmount: number }
 export type Advance = ClaimDoc & {

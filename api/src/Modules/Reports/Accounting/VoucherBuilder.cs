@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Expenses.Domain;
+using Platform.Modules.Finance.Domain;
 using Platform.Modules.Masters.Domain;
 using Platform.Modules.People.Domain;
 using Platform.Modules.Sales.Domain;
@@ -18,6 +19,7 @@ public static class SourceTypes
     public const string Reimbursement = "reimbursement";
     public const string Advance = "advance";
     public const string AdvanceRefund = "advance-refund";
+    public const string Voucher = "voucher";
 }
 
 /// <summary>One side of a voucher. <see cref="Ledger"/> is null when the record has no mapping yet.</summary>
@@ -153,6 +155,25 @@ public sealed class VoucherBuilder(PlatformDbContext db, IAccessControl access)
                     $"Unspent balance of advance {a.DocumentNo} returned{(a.RefundReference is null ? "" : $", {a.RefundReference}")}",
                     [Mode(mode, a.RefundAmount, 0), Party(MappingTypes.Employee, a.EmployeeId!.Value, a.Employee.Name, 0, a.RefundAmount)]));
             }
+        }
+
+        // Vouchers entered by hand. A control account's line goes to the customer's, vendor's or employee's own ledger.
+        var journals = await db.Set<JournalVoucher>().AsNoTracking().Include(j => j.Lines).ThenInclude(l => l.Account)
+            .Where(j => j.Status == VoucherStatus.Posted && j.VoucherDate >= from && j.VoucherDate <= to).ToListAsync(ct);
+        var partyIds = journals.SelectMany(j => j.Lines).Select(l => l.PartyId).OfType<Guid>().Distinct().ToList();
+        var parties = partyIds.Count == 0 ? [] : (await db.Set<Customer>().Where(c => partyIds.Contains(c.Id)).Select(c => new { c.Id, Name = c.LegalName }).ToListAsync(ct))
+            .Concat(await db.Set<Vendor>().Where(v => partyIds.Contains(v.Id)).Select(v => new { v.Id, Name = v.LegalName }).ToListAsync(ct))
+            .Concat(await db.Set<Employee>().Where(e => partyIds.Contains(e.Id)).Select(e => new { e.Id, e.Name }).ToListAsync(ct)).ToDictionary(p => p.Id, p => p.Name);
+        foreach (var j in journals.Where(j => Company(j.CompanyId)))
+        {
+            var lines = j.Lines.OrderBy(l => l.LineNo).Select(l => l.PartyId is { } partyId
+                ? Party(l.Account!.PartyKind switch { PartyKind.Customer => MappingTypes.Customer, PartyKind.Vendor => MappingTypes.Vendor, _ => MappingTypes.Employee },
+                    partyId, parties.GetValueOrDefault(partyId, l.Account.Name), l.Debit, l.Credit)
+                : Line(MappingTypes.Account, l.AccountId.ToString(), l.Account!.Name, l.Debit, l.Credit)).ToList();
+            var projectIds = j.Lines.Select(l => l.ProjectId).Distinct().ToList();
+            vouchers.Add(Make(SourceTypes.Voucher, j.Id, j.VoucherNo!, j.VoucherDate, j.VoucherType == VoucherType.Opening ? "Journal" : j.VoucherType.ToString(),
+                lines.FirstOrDefault(l => l.Type != MappingTypes.Account)?.Name ?? lines[0].Name, projectIds.Count == 1 ? CostCentre(projectIds[0]) : null,
+                j.Narration ?? j.Reference ?? $"{j.VoucherType} {j.VoucherNo}", lines));
         }
 
         return [.. vouchers.OrderBy(v => v.Date).ThenBy(v => v.VoucherType).ThenBy(v => v.DocumentNo)];

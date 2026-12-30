@@ -101,8 +101,8 @@ internal static class OnboardingEndpoints
         db.Add(pending);
         // Mail sent outside any tenant goes through the platform tenant's outbox (and shows in its e-mail log).
         using var scope = TenantScope.Begin(await PlatformTenantIdAsync(db, ct));
-        email.Enqueue(mail, "Confirm your e-mail to start your trial",
-            $"Hello {pending.AdminName},\n\nThanks for signing up {pending.CompanyName}. Open this link within 24 hours to create your workspace:\n\n" +
+        email.Enqueue(mail, "Confirm your e-mail to start your Profit trial",
+            $"Hello {pending.AdminName},\n\nThanks for signing up {pending.CompanyName} for Profit. Open this link within 24 hours to create your workspace:\n\n" +
             $"{AppUrl(configuration)}/signup/verify?token={Uri.EscapeDataString(token)}\n\n" +
             $"Your organization code will be {code}; you and your team type it when signing in.\n\nIf you did not sign up, ignore this e-mail.\n",
             MessageCategories.SignupVerify);

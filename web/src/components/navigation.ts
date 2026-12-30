@@ -1,8 +1,8 @@
 import type { IconName } from './Icon'
 
 /**
- * Main menu, laid out as an icon rail: home and customers first, then catalogue, stock, money in, money out,
- * project time, approvals, reports, the accountant's tools and settings.
+ * Main menu, laid out as an icon rail: home first, then catalogue, stock, sales (from the quote to the payment), money out,
+ * project time, approvals, reports, the books, the accountant's tools and settings.
  * `feature` is the subscription module an item belongs to; items outside the tenant's plan are hidden.
  * `adminOnly` items are for tenant admins, whatever the permissions of others.
  * `create` adds a quick "+" button on hover that opens the new-record form; the same entries feed the header's "+" menu.
@@ -17,6 +17,9 @@ const store = ['store.view', 'store.manage']
 const claims = ['expenses.view', 'expenses.manage', 'expenses.approve', 'expenses.pay']
 const projects = ['projects.view', 'projects.manage']
 const sales = ['sales.view', 'sales.invoices.manage', 'sales.invoices.approve']
+const books = ['finance.view']
+const selling = ['sales.view', 'sales.orders.manage', 'sales.invoices.manage']
+const seller = ['sales.orders.manage', 'sales.invoices.manage']
 
 export const platformNavigation: NavGroup[] = [
   { key: 'tenants', link: true, label: 'Tenants', icon: 'building', items: [{ label: 'Tenants', to: '/' }] },
@@ -28,7 +31,6 @@ export const reportPaths = ['/reports', '/people/cost']
 
 export const navigation: NavGroup[] = [
   { key: 'home', link: true, label: 'Home', icon: 'home', items: [{ label: 'Dashboard', to: '/' }] },
-  { key: 'customers', link: true, label: 'Customers', icon: 'user', items: [{ label: 'Customers', to: '/masters/customers', permissions: masters }] },
   {
     key: 'catalog',
     label: 'Product catalog',
@@ -61,18 +63,15 @@ export const navigation: NavGroup[] = [
     label: 'Sales',
     icon: 'cart',
     items: [
-      { label: 'POs & work orders', to: '/sales/orders', permissions: ['sales.view', 'sales.orders.manage', 'sales.invoices.manage'], feature: 'sales' },
+      { label: 'Customers', to: '/masters/customers', permissions: masters },
+      { label: 'Quotes', to: '/sales/quotes', permissions: selling, feature: 'sales', create: { to: '/sales/quotes/new', permissions: seller, label: 'Quote' } },
+      { label: 'Sales orders', to: '/sales/orders', permissions: selling, feature: 'sales', create: { to: '/sales/orders/new', permissions: ['sales.orders.manage'], label: 'Sales order' } },
       { label: 'Invoices', to: '/sales/invoices', permissions: sales, feature: 'sales', create: { to: '/sales/invoices/new', permissions: ['sales.invoices.manage'], label: 'Invoice' } },
-      { label: 'Recurring invoices', to: '/sales/recurring', permissions: ['sales.invoices.manage'], feature: 'sales' },
-      { label: 'Credit notes', to: '/sales/credit-notes', permissions: sales, feature: 'sales' },
-    ],
-  },
-  {
-    key: 'payments',
-    label: 'Payments',
-    icon: 'wallet',
-    items: [
+      { label: 'Delivery challans', to: '/sales/challans', permissions: selling, feature: 'sales', create: { to: '/sales/challans/new', permissions: seller, label: 'Delivery challan' } },
       { label: 'Payments received', to: '/sales/receipts', permissions: ['sales.view', 'sales.receipts.manage'], feature: 'sales', create: { to: '/sales/receipts/new', permissions: ['sales.receipts.manage'], label: 'Payment received' } },
+      { label: 'Credit notes', to: '/sales/credit-notes', permissions: sales, feature: 'sales' },
+      { label: 'E-way bills', to: '/sales/eway-bills', permissions: selling, feature: 'sales' },
+      { label: 'Recurring invoices', to: '/sales/recurring', permissions: ['sales.invoices.manage'], feature: 'sales' },
       { label: 'Receivables', to: '/sales/receivables', permissions: ['sales.view', 'sales.receipts.manage', 'reports.view'], feature: 'sales' },
     ],
   },
@@ -111,11 +110,30 @@ export const navigation: NavGroup[] = [
     items: [{ label: 'Reports Center', to: '/reports', permissions: ['reports.view', 'sales.view', 'expenses.view', 'employees.view'], feature: 'reports', also: reportPaths }],
   },
   {
+    key: 'finance',
+    label: 'Finance',
+    icon: 'bank',
+    items: [
+      { label: 'Day book', to: '/finance/day-book', permissions: books, feature: 'reports' },
+      { label: 'Vouchers', to: '/finance/vouchers', permissions: ['finance.view', 'finance.vouchers.manage'], feature: 'reports', create: { to: '/finance/vouchers/new', permissions: ['finance.vouchers.manage'], label: 'Voucher' } },
+      { label: 'Ledgers', to: '/finance/ledgers', permissions: books, feature: 'reports' },
+      { label: 'Statement of account', to: '/reports/statements', permissions: ['reports.view'], feature: 'reports' },
+      { label: 'Trial balance', to: '/finance/trial-balance', permissions: books, feature: 'reports' },
+      { label: 'Profit and loss', to: '/finance/profit-loss', permissions: books, feature: 'reports' },
+      { label: 'Balance sheet', to: '/finance/balance-sheet', permissions: books, feature: 'reports' },
+      { label: 'Cash flow', to: '/finance/cash-flow', permissions: books, feature: 'reports' },
+      { label: 'Bank reconciliation', to: '/finance/reconciliation', permissions: ['finance.view', 'finance.vouchers.manage'], feature: 'reports' },
+      { label: 'Year end', to: '/finance/years', permissions: ['finance.view', 'finance.accounts.manage'], feature: 'reports' },
+    ],
+  },
+  {
     key: 'accountant',
     label: 'Accountant',
     short: 'Accounts',
     icon: 'ledger',
     items: [
+      { label: 'Chart of accounts', to: '/finance/accounts', permissions: ['finance.view', 'finance.accounts.manage'], feature: 'reports' },
+      { label: 'Posting rules', to: '/finance/posting-rules', permissions: ['finance.view', 'finance.accounts.manage'], feature: 'reports' },
       { label: 'Ledger mapping', to: '/accounting/mappings', permissions: ['accounting.export'], feature: 'reports' },
       { label: 'Voucher export', to: '/accounting/exports', permissions: ['accounting.export'], feature: 'reports' },
       { label: 'Tax categories', to: '/masters/tax-categories', permissions: masters },
